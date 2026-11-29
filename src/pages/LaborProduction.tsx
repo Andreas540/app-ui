@@ -81,9 +81,9 @@ export default function LaborProduction() {
   const [showGraphs, setShowGraphs] = useState(false)
 
   // Expandable sections
-  const [productionOpen, setProductionOpen] = useState(false)
+  const [productionOpen, setProductionOpen] = useState(true)
   const [shortagesOpen, setShortagesOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(true)
+  const [historyOpen, setHistoryOpen] = useState(false)
   // Empty = use the default window for the current granularity.
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
