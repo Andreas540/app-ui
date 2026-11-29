@@ -79,6 +79,11 @@ export default function LaborProduction() {
   const [historyLoading, setHistoryLoading] = useState(false)
   const [granularity, setGranularity] = useState<Granularity>('day')
   const [showGraphs, setShowGraphs] = useState(false)
+
+  // Expandable sections
+  const [productionOpen, setProductionOpen] = useState(false)
+  const [shortagesOpen, setShortagesOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(true)
   // Empty = use the default window for the current granularity.
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
@@ -421,10 +426,25 @@ export default function LaborProduction() {
   // Format selected date for display
   const formattedSelectedDate = formatShortMonthDayYear(selectedDate)
 
+  const sectionHeader = (open: boolean, toggle: () => void, title: string) => (
+    <div
+      onClick={toggle}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}
+    >
+      <span style={{ fontSize: 'var(--expand-icon-size)', color: 'var(--muted)' }}>{open ? '▼' : '▶'}</span>
+      <h3 style={{ margin: 0 }}>{title}</h3>
+    </div>
+  )
+
   return (
+    <>
     <div className="card page-normal">
+      {sectionHeader(productionOpen, () => setProductionOpen(v => !v), t('production.sectionTitle'))}
+
+      {productionOpen && <>
       {/* Statistics at top */}
       <div style={{ 
+        marginTop: 16,
         padding: 16, 
         background: 'rgba(255,255,255,0.05)', 
         borderRadius: 8,
@@ -622,20 +642,10 @@ export default function LaborProduction() {
           )
         })}
 
-        {/* Add product button - below the dropdowns */}
-        <div style={{ marginTop: 8 }}>
-          <button
-            onClick={addProductRow}
-            style={{
-              padding: '4px 12px',
-              fontSize: 20,
-              fontWeight: 'bold',
-              height: 32,
-              minWidth: 32
-            }}
-            title={t('production.addProduct')}
-          >
-            +
+        {/* Add product link - below the dropdowns */}
+        <div style={{ marginTop: 6 }}>
+          <button type="button" className="helper link-btn" onClick={addProductRow}>
+            + {t('production.addProduct')}
           </button>
         </div>
       </div>
@@ -675,9 +685,19 @@ export default function LaborProduction() {
         </button>
       </div>
 
-      {/* Production History */}
-      <div style={{ marginTop: 32, borderTop: '1px solid var(--border)', paddingTop: 24 }}>
-        <h4 style={{ margin: '0 0 12px 0', fontSize: 15, fontWeight: 600 }}>{t('production.history')}</h4>
+      </>}
+    </div>
+
+    {/* Shortages — content comes next */}
+    <div className="card page-normal" style={{ marginTop: 16 }}>
+      {sectionHeader(shortagesOpen, () => setShortagesOpen(v => !v), t('production.shortages'))}
+    </div>
+
+    {/* Production History */}
+    <div className="card page-normal" style={{ marginTop: 16 }}>
+      {sectionHeader(historyOpen, () => setHistoryOpen(v => !v), t('production.history'))}
+
+      {historyOpen && <div style={{ marginTop: 12 }}>
 
         {/* Granularity */}
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -827,7 +847,8 @@ export default function LaborProduction() {
             </div>
           )
         })()}
-      </div>
+      </div>}
     </div>
+    </>
   )
 }

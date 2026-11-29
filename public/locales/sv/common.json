@@ -271,6 +271,8 @@
     "selectDate": "Välj ett datum"
   },
   "production": {
+    "sectionTitle": "Produktion",
+    "shortages": "Brister",
     "statisticsFor": "Statistik för",
     "totalQtyProduced": "Total producerad kvantitet:",
     "totalItemsProduced": "Totalt antal producerade",

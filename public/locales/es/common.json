@@ -271,6 +271,8 @@
     "selectDate": "Por favor selecciona una fecha"
   },
   "production": {
+    "sectionTitle": "Producción",
+    "shortages": "Faltantes",
     "statisticsFor": "Estadísticas para",
     "totalQtyProduced": "Cantidad total producida:",
     "totalItemsProduced": "Total de artículos producidos",

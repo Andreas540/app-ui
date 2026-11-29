@@ -271,6 +271,8 @@
     "selectDate": "Please select a date"
   },
   "production": {
+    "sectionTitle": "Production",
+    "shortages": "Shortages",
     "statisticsFor": "Statistics for",
     "totalQtyProduced": "Total qty produced:",
     "totalItemsProduced": "Total items produced",
