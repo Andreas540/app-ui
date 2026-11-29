@@ -13,6 +13,7 @@ import i18n from '../i18n/config'
 import { DateInput } from '../components/DateInput'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, LabelList, Cell } from 'recharts'
 import { CHART_COLORS } from '../lib/chartColors'
+import ProductionShortages from '../components/ProductionShortages'
 
 type Granularity = 'day' | 'week' | 'month'
 
@@ -55,6 +56,7 @@ export default function LaborProduction() {
   const { timezone } = useLocale()
 
   const [products, setProducts] = useState<Product[]>([])
+  const [materials, setMaterials] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
 
@@ -177,6 +179,7 @@ export default function LaborProduction() {
         setErr(null)
         const { products: bootProducts } = await fetchBootstrap()
         setProducts((bootProducts ?? []).filter(p => p.category !== 'service' && p.category !== 'material'))
+        setMaterials((bootProducts ?? []).filter(p => p.category === 'material'))
       } catch (e: any) {
         setErr(e?.message || String(e))
       } finally {
@@ -691,6 +694,7 @@ export default function LaborProduction() {
     {/* Shortages — content comes next */}
     <div className="card page-normal" style={{ marginTop: 16 }}>
       {sectionHeader(shortagesOpen, () => setShortagesOpen(v => !v), t('production.shortages'))}
+      {shortagesOpen && <ProductionShortages materials={materials} timezone={timezone} />}
     </div>
 
     {/* Production History */}

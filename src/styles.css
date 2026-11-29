@@ -1125,3 +1125,58 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
   .approval-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .approval-controls__sort { grid-column: 1 / -1; }
 }
+
+/* ===================== Production shortages =====================
+   Shortages section on the Production page (ProductionShortages.tsx). */
+.shortage-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 8px;
+}
+.shortage-radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  margin: 0;
+}
+.shortage-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 8px;
+  margin-top: 8px;
+}
+.shortage-input-row > * { min-width: 0; height: 44px; }
+.shortage-list { margin-top: 20px; border-top: 1px solid var(--border); }
+.shortage-item { border-bottom: 1px solid var(--border); }
+.shortage-item__head {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  cursor: pointer;
+  user-select: none;
+}
+.shortage-item__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shortage-item__qty { font-variant-numeric: tabular-nums; }
+.shortage-item__date { white-space: nowrap; }
+.shortage-item__body { padding: 0 0 10px 28px; }
+.shortage-item__body .shortage-radios { margin-top: 0; }
+.shortage-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+.shortage-icon__circle {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid #d1d5db;
+}
