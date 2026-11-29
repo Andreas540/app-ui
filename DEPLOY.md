@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/81_production_shortages.sql` — new table for Production → Shortages
 
 **Applied to production:**
 - Believed current through `db/80_time_approval_sort.sql`.
