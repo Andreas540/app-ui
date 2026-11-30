@@ -172,10 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/81_production_shortages.sql` — new table for Production → Shortages
+- (none)
 
 **Applied to production:**
-- Believed current through `db/80_time_approval_sort.sql`.
+- Believed current through `db/81_production_shortages.sql`.
+- `db/81_production_shortages.sql` — applied 2026-11-29.
 - `db/80_time_approval_sort.sql` — applied 2026-11-26, constraint verified.
 - `db/79_overnight_shift_breaks.sql` — applied 2026-11-26, checksum verified before and after.
 - Verified against the live database on 2026-11-24: `db/75_breaks_outside_shift.sql`
