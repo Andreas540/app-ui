@@ -100,7 +100,7 @@ export default function ProductionShortages({ materials, timezone }: { materials
     try {
       const res = await fetch(`${apiBase()}/api/production-shortages`, {
         method: 'POST',
-        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           kind,
           description: kind === 'misc' ? description.trim() : null,
@@ -123,7 +123,7 @@ export default function ProductionShortages({ materials, timezone }: { materials
   async function patchStatus(id: string, next: Status | null) {
     const res = await fetch(`${apiBase()}/api/production-shortages?id=${id}`, {
       method: 'PATCH',
-      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ status: next }),
     })
     if (!res.ok) throw new Error(t('production.shortageSaveFailed'))

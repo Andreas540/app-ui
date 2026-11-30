@@ -41,7 +41,7 @@ async function list(sql, TENANT_ID) {
 }
 
 async function create(sql, TENANT_ID, authz, event) {
-  const body = JSON.parse(event.body || '{}')
+  const body = parseBody(event)
   const kind = body.kind
   if (kind !== 'misc' && kind !== 'material') return cors(400, { error: 'kind must be misc or material' })
 
@@ -82,7 +82,7 @@ async function create(sql, TENANT_ID, authz, event) {
 async function setStatus(sql, TENANT_ID, event) {
   const id = event.queryStringParameters?.id
   if (!id) return cors(400, { error: 'id required' })
-  const body = JSON.parse(event.body || '{}')
+  const body = parseBody(event)
   const status = body.status ?? null
   if (status !== null && !STATUSES.includes(status)) return cors(400, { error: 'Invalid status' })
 
@@ -104,6 +104,13 @@ async function remove(sql, TENANT_ID, event) {
   `
   if (!rows.length) return cors(404, { error: 'Not found' })
   return cors(200, { ok: true })
+}
+
+function parseBody(event) {
+  const raw = event.isBase64Encoded
+    ? Buffer.from(event.body || '', 'base64').toString('utf8')
+    : event.body
+  return JSON.parse(raw || '{}')
 }
 
 function cors(status, body) {
