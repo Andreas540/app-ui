@@ -27,13 +27,13 @@ type Material = { id: string; name: string }
 const apiBase = () => (import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '')
 
 // Same symbols and colours as supplier and customer orders: an open circle for
-// ordered (supplier "pending"), ► for shipped, ✓ for received. Nothing ticked → no icon.
+// ordered (supplier "pending"), ► for shipped, ✓ for received. Nothing ticked yet →
+// the same circle in red, so shortages still needing action stand out.
 function StatusIcon({ status, title }: { status: Status | null; title?: string }) {
-  if (!status) return <span className="shortage-icon" />
-  if (status === 'ordered') {
+  if (!status || status === 'ordered') {
     return (
       <span className="shortage-icon" title={title}>
-        <span className="shortage-icon__circle" />
+        <span className={status ? 'shortage-icon__circle' : 'shortage-icon__circle shortage-icon__circle--open'} />
       </span>
     )
   }
@@ -140,6 +140,21 @@ export default function ProductionShortages({ materials, timezone }: { materials
     }
   }
 
+  async function deleteRow(id: string) {
+    if (!window.confirm(t('production.shortageConfirmDelete'))) return
+    try {
+      const res = await fetch(`${apiBase()}/api/production-shortages?id=${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      })
+      if (!res.ok) throw new Error(t('production.shortageDeleteFailed'))
+      setRows(rs => rs.filter(r => r.id !== id))
+      setExpandedId(null)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   const createdDate = (ts: string) =>
     formatShortMonthDayYear(new Date(ts).toLocaleDateString('en-CA', { timeZone: timezone }))
 
@@ -212,7 +227,7 @@ export default function ProductionShortages({ materials, timezone }: { materials
           return (
             <div key={r.id} className="shortage-item">
               <div className="shortage-item__head" onClick={() => setExpandedId(open ? null : r.id)}>
-                <StatusIcon status={r.status} title={r.status ? t(`production.shortageStatus_${r.status}`) : undefined} />
+                <StatusIcon status={r.status} title={t(r.status ? `production.shortageStatus_${r.status}` : 'production.shortageStatus_none')} />
                 <span className="shortage-item__name">{name}</span>
                 <span className="shortage-item__qty">{fmtQty(r.qty)}</span>
                 <span className="helper shortage-item__date">{createdDate(r.created_at)}</span>
@@ -220,6 +235,9 @@ export default function ProductionShortages({ materials, timezone }: { materials
               {open && (
                 <div className="shortage-item__body">
                   <StatusRadios name={`shortage-status-${r.id}`} value={r.status} onChange={s => changeRowStatus(r.id, s)} />
+                  <button type="button" className="helper link-btn shortage-item__delete" onClick={() => deleteRow(r.id)}>
+                    {t('delete')}
+                  </button>
                 </div>
               )}
             </div>

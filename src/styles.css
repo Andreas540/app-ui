@@ -1180,3 +1180,5 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
   border-radius: 50%;
   border: 1.5px solid #d1d5db;
 }
+.shortage-icon__circle--open { border-color: #ef4444; }
+.shortage-item__delete { margin-top: 10px; color: var(--color-error); }

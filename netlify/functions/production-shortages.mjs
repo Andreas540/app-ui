@@ -3,6 +3,7 @@
 // GET               — all shortages for the tenant, newest first
 // POST              — create { kind, description?, material_id?, qty?, status? }
 // PATCH ?id=        — set { status } (null | ordered | shipped | received)
+// DELETE ?id=       — remove a shortage
 
 import { resolveAuthz } from './utils/auth.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
@@ -23,6 +24,7 @@ export const handler = withErrorLogging('production-shortages', async (event) =>
   if (event.httpMethod === 'GET')   return list(sql, TENANT_ID)
   if (event.httpMethod === 'POST')  return create(sql, TENANT_ID, authz, event)
   if (event.httpMethod === 'PATCH') return setStatus(sql, TENANT_ID, event)
+  if (event.httpMethod === 'DELETE') return remove(sql, TENANT_ID, event)
   return cors(405, { error: 'Method not allowed' })
 })
 
@@ -94,13 +96,23 @@ async function setStatus(sql, TENANT_ID, event) {
   return cors(200, { ok: true })
 }
 
+async function remove(sql, TENANT_ID, event) {
+  const id = event.queryStringParameters?.id
+  if (!id) return cors(400, { error: 'id required' })
+  const rows = await sql`
+    DELETE FROM production_shortages WHERE id = ${id} AND tenant_id = ${TENANT_ID} RETURNING id
+  `
+  if (!rows.length) return cors(404, { error: 'Not found' })
+  return cors(200, { ok: true })
+}
+
 function cors(status, body) {
   return {
     statusCode: status,
     headers: {
       'content-type': 'application/json',
       'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS',
+      'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
       'access-control-allow-headers': 'content-type,authorization,x-tenant-id',
     },
     body: status === 204 ? '' : JSON.stringify(body),
