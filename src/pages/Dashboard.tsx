@@ -665,18 +665,17 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
     cursor: disabled ? 'default' : 'pointer',
   })
 
-  // Desktop only: the classes span 2 or 3 of the grid's fixed-height rows.
-  const heightClass = (id: string) => dashHeights[id] ? ` dash-h${dashHeights[id]}` : ''
+  // For cards with height buttons. Desktop: span 2 or 3 of the grid's fixed rows.
+  // Mobile: the same heights as fixed pixel values (see .dash-sized in styles.css).
+  const heightClass = (id: string) => ` dash-sized${dashHeights[id] ? ` dash-h${dashHeights[id]}` : ''}`
   const heightButtons = (id: string) => (
-    <div className="desktop-only">
-      <div style={{ display: 'flex', gap: 6 }}>
-        {([2, 3] as const).map(h => (
-          <button key={h} onClick={() => toggleCardHeight(id, h)}
-            className={dashHeights[id] === h ? 'chip-toggle active' : 'chip-toggle'}>
-            {t(`dashboard.heightX${h}`)}
-          </button>
-        ))}
-      </div>
+    <div style={{ display: 'flex', gap: 6 }}>
+      {([2, 3] as const).map(h => (
+        <button key={h} onClick={() => toggleCardHeight(id, h)}
+          className={dashHeights[id] === h ? 'chip-toggle active' : 'chip-toggle'}>
+          {t(`dashboard.heightX${h}`)}
+        </button>
+      ))}
     </div>
   )
 
