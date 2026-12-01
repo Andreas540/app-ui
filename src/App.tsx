@@ -1052,7 +1052,7 @@ useEffect(() => {
                       if (!feat) return null
                       return (
                         <NavLink key={item.id} to={feat.route} end={item.end} onClick={() => setNavOpen(false)}>
-                          {t(item.labelKey, { ns: 'navigation' })}
+                          {t(timeCombined && item.id === 'time-approval' ? 'timeApprovalEntry' : item.labelKey, { ns: 'navigation' })}
                         </NavLink>
                       )
                     })}
