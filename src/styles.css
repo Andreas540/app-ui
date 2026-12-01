@@ -500,6 +500,19 @@ a {
   .grid > .card.dash-h3 { grid-row: span 3; }
 }
 
+/* Mobile has no fixed grid rows, so cards with height buttons get the desktop
+   heights as fixed values: 1, 2 or 3 rows of 380px plus the 16px gaps between.
+   Their content scrolls inside, as on desktop. */
+@media (max-width: 767px) {
+  .grid > .card.dash-sized {
+    height: 380px;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .grid > .card.dash-sized.dash-h2 { height: 776px; }
+  .grid > .card.dash-sized.dash-h3 { height: 1172px; }
+}
+
 /* Small on/off toggle in a card header: Show % and Height x2 / x3 on the Dashboard. */
 .chip-toggle {
   font-size: 11px;
