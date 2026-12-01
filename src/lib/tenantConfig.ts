@@ -42,6 +42,9 @@ export interface TenantConfig {
     customerDetailShowConversation: boolean
     customerDetailShowLog: boolean
     customerDetailOwedBreakdown: boolean
+    /** Tenant Admin > Employees > Other: Time Entry as an expandable section under
+     *  Time Approval, instead of its own page. See isTimePagesCombined(). */
+    timeApprovalEntryCombined: boolean
   }
   booking: {
     serviceTypeLabel: string         // e.g. "Lesson", "Session", "Appointment"
@@ -127,6 +130,7 @@ export const defaultConfig: TenantConfig = {
     customerDetailShowConversation: true,
     customerDetailShowLog: false,
     customerDetailOwedBreakdown: false,
+    timeApprovalEntryCombined: false,
   },
   booking: {
     serviceTypeLabel: 'Session',
@@ -197,6 +201,18 @@ export function getTenantConfig(tenantId: string | null | undefined): TenantConf
   if (Object.keys(businessTypeOverrides).length > 0) result = deepMerge(result, businessTypeOverrides)
   if (Object.keys(dbOverrides).length > 0) result = deepMerge(result, dbOverrides)
   return result
+}
+
+/**
+ * Whether Time Approval and Time Entry show as one page for this user. Only when
+ * the user has both features: someone with just one keeps that page as it is.
+ */
+export function isTimePagesCombined(
+  tenantId: string | null | undefined,
+  hasFeature: (id: any) => boolean,
+): boolean {
+  return getTenantConfig(tenantId).ui.timeApprovalEntryCombined
+    && hasFeature('time-approval') && hasFeature('time-entry')
 }
 
 // ---- Utility types and functions ----

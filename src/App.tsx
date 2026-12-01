@@ -7,7 +7,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, FEATURE_NAV_KEY, buildLetterMap } from './lib/shortcuts'
 import { NAV_ITEMS, NAV_SECTIONS } from './lib/navItems'
 import { AVAILABLE_FEATURES, type FeatureId } from './lib/features'
-import { getTenantConfig } from './lib/tenantConfig'
+import { getTenantConfig, isTimePagesCombined } from './lib/tenantConfig'
 import { getAuthHeaders, listProducts, type ProductWithCost } from './lib/api'
 import QuickSalesCart, { type QuickSalesCartHandle } from './components/QuickSalesCart'
 import { FRONT_PAGE_COMPONENTS } from './lib/frontPages'
@@ -63,6 +63,7 @@ import LaborProduction from './pages/LaborProduction'
 import TimeEntry from './pages/TimeEntry'
 import EmployeeManagement from './pages/EmployeeManagement'
 import TimeApproval from './pages/TimeApproval'
+import TimeApprovalEntryPage from './pages/TimeApprovalEntryPage'
 import TimeEntrySimple from './pages/TimeEntrySimple'
 import { useIdleTimeout, clearIdleActivity } from './hooks/useIdleTimeout'
 import { useIdleLock, clearIdleLockActivity } from './hooks/useIdleLock'
@@ -946,7 +947,12 @@ useEffect(() => {
             const hiddenNav: Set<string> = (() => {
               try { return new Set<string>(JSON.parse(localStorage.getItem('userSettings') || '{}').hiddenNavItems || []) } catch { return new Set<string>() }
             })()
-            const canAccess = (featureId: string) => hasFeature(featureId as any) && !hiddenNav.has(featureId)
+            // On the combined page Time Entry lives under Time Approval, so it has no
+            // menu item of its own. The /time-entry route stays for links and shortcuts.
+            const timeCombined = isTimePagesCombined(activeTenantId, hasFeature)
+            const canAccess = (featureId: string) =>
+              hasFeature(featureId as any) && !hiddenNav.has(featureId) &&
+              !(timeCombined && featureId === 'time-entry')
 
             if (user?.businessType === 'physical_store') {
               return (
@@ -1198,7 +1204,7 @@ useEffect(() => {
                 {hasFeature('production') && <Route path="/labor-production" element={<LaborProduction />} />}
                 {hasFeature('time-entry') && <Route path="/time-entry" element={<TimeEntry />} />}
                 {hasFeature('employees') && <Route path="/employees" element={<EmployeeManagement />} />}
-                {hasFeature('time-approval') && <Route path="/time-approval" element={<TimeApproval />} />}
+                {hasFeature('time-approval') && <Route path="/time-approval" element={isTimePagesCombined(activeTenantId, hasFeature) ? <TimeApprovalEntryPage /> : <TimeApproval />} />}
 
                 {/* Booking module */}
                 {hasFeature('quick-sales') && <Route path="/pos/quick-sales" element={<QuickSalesPage />} />}
