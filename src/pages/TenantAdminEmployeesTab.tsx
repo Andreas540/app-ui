@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { useAuth } from '../contexts/AuthContext'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -33,6 +34,7 @@ function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netli
 
 export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubTab?: EmployeeSubTab }) {
   const { t } = useTranslation()
+  const { refreshConfig } = useAuth()
   const [subTab, setSubTab] = useState<EmployeeSubTab>(initialSubTab ?? 'time-approval')
 
   const SUB_TABS: { id: EmployeeSubTab; label: string }[] = [
@@ -73,8 +75,15 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const [sortDone, setSortDone] = useState('')
   const sortChanged = !!sortLoaded && (sortLoaded.sort !== sortBy || sortLoaded.desc !== sortDesc)
 
+  // Time Approval and Time Entry as one page or two. Stored in tenants.ui_config.
+  const [combined, setCombined] = useState(false)
+  const [combinedLoaded, setCombinedLoaded] = useState<boolean | null>(null)
+  const [combinedSaving, setCombinedSaving] = useState(false)
+  const [combinedDone, setCombinedDone] = useState('')
+  const combinedChanged = combinedLoaded !== null && combinedLoaded !== combined
+
   useEffect(() => { loadUsers() }, [])
-  useEffect(() => { if (subTab === 'other') loadSortSettings() }, [subTab])
+  useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
   useEffect(() => { if (subTab === 'breaks') loadBreakSettings() }, [subTab])
@@ -150,6 +159,57 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
       alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
     } finally {
       setSortSaving(false)
+    }
+  }
+
+  async function fetchUiConfig(): Promise<Record<string, any>> {
+    const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getUiConfig`, { headers: getAuthHeaders() })
+    if (!res.ok) throw new Error(t('tenantAdmin.employees.saveFailed'))
+    const data = await res.json()
+    return data.uiConfig && typeof data.uiConfig === 'object' ? data.uiConfig : {}
+  }
+
+  async function loadCombinedSetting() {
+    try {
+      setCombinedDone('')
+      const cfg = await fetchUiConfig()
+      const value = cfg.ui?.timeApprovalEntryCombined === true
+      setCombined(value)
+      setCombinedLoaded(value)
+    } catch { /* leaves the defaults showing; nothing is saved without a click */ }
+  }
+
+  async function saveCombinedSetting() {
+    if (!combinedChanged) return
+    try {
+      setCombinedSaving(true)
+      // ui_config is saved whole, so read the current copy and change only this
+      // key — anything another admin saved in UI Settings is kept.
+      const cfg = await fetchUiConfig()
+      const updated = { ...cfg, ui: { ...(cfg.ui || {}), timeApprovalEntryCombined: combined } }
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'updateUiConfig', uiConfig: updated }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
+      }
+      // Same as UI Settings: the menu and the /time-approval route read the
+      // config from userData, so this applies at once without a reload.
+      try {
+        const stored = JSON.parse(localStorage.getItem('userData') || '{}')
+        stored.uiConfig = updated
+        localStorage.setItem('userData', JSON.stringify(stored))
+      } catch { /* ignore */ }
+      refreshConfig()
+      setCombinedLoaded(combined)
+      setCombinedDone(t('saved'))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
+    } finally {
+      setCombinedSaving(false)
     }
   }
 
@@ -404,6 +464,46 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
             {sortSaving ? t('saving') : t('saveChanges')}
           </button>
           {sortDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{sortDone}</span>}
+        </div>
+
+        <h4 style={{ marginTop: 32, marginBottom: 6 }}>{t('tenantAdmin.employees.timePagesTitle')}</h4>
+        <p style={{ marginTop: 0, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          {t('tenantAdmin.employees.timePagesDesc')}
+        </p>
+
+        <div style={{ marginBottom: 16, maxWidth: 360 }}>
+          <div className="seg-bar seg-bar--fill">
+            <button
+              type="button"
+              className={`seg${!combined ? ' active' : ''}`}
+              onClick={() => { setCombinedDone(''); setCombined(false) }}
+            >
+              {t('tenantAdmin.employees.timePagesSeparate')}
+            </button>
+            <button
+              type="button"
+              className={`seg${combined ? ' active' : ''}`}
+              onClick={() => { setCombinedDone(''); setCombined(true) }}
+            >
+              {t('tenantAdmin.employees.timePagesCombined')}
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            className={combinedChanged ? 'primary' : ''}
+            onClick={saveCombinedSetting}
+            disabled={!combinedChanged || combinedSaving}
+            style={{
+              height: 36, padding: '0 20px', fontSize: 13,
+              opacity: combinedChanged ? 1 : 0.5,
+              cursor: combinedChanged ? 'pointer' : 'not-allowed',
+            }}
+          >
+            {combinedSaving ? t('saving') : t('saveChanges')}
+          </button>
+          {combinedDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{combinedDone}</span>}
         </div>
       </>)}
 

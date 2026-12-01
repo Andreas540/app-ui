@@ -6,6 +6,7 @@ import { type FeatureId } from '../lib/features'
 import { ALL_SHORTCUTS, DEFAULT_SHORTCUTS, FEATURE_NAV_KEY } from '../lib/shortcuts'
 import { useTheme, skinSupportedModes } from '../lib/theme'
 import { NAV_ITEMS, NAV_SECTIONS } from '../lib/navItems'
+import { isTimePagesCombined } from '../lib/tenantConfig'
 
 export default function Settings() {
   const { t } = useTranslation()
@@ -472,7 +473,9 @@ export default function Settings() {
         {NAV_SECTIONS.map(section => {
           const items = NAV_ITEMS.filter(item =>
             item.section === section.id &&
-            (item.id === 'contact' || hasFeature(item.id as any))
+            (item.id === 'contact' || hasFeature(item.id as any)) &&
+            // Not in the menu at all while it sits under Time Approval, so no switch for it.
+            !(item.id === 'time-entry' && isTimePagesCombined(localStorage.getItem('activeTenantId') ?? user?.tenantId, hasFeature))
           )
           if (items.length === 0) return null
           return (

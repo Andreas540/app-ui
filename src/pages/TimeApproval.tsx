@@ -10,6 +10,8 @@ import {
 } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
+import { RefreshIcon } from '../components/RefreshIcon'
+import { SectionHeader } from '../components/SectionHeader'
 
 type PeriodMode = 'day' | 'week' | 'month'
 const WEEKS_BACK = 13
@@ -56,8 +58,15 @@ function formatHoursMinutes(decimalHours: number): string {
   if (minutes === 0) return `${hours} hrs`
   return `${hours} hrs ${minutes} min`
 }
-export default function TimeApproval() {
+/**
+ * `section` renders the page as an expandable card, for the combined Time Approval
+ * + Time Entry page (Tenant Admin > Employees > Other). It starts collapsed.
+ * `reloadSignal` reloads the list whenever it changes — the combined page bumps it
+ * after a save or delete in the Time Entry card below.
+ */
+export default function TimeApproval({ section = false, reloadSignal = 0 }: { section?: boolean; reloadSignal?: number } = {}) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   const { fmtMoney } = useCurrency()
   const { timezone } = useLocale()
 
@@ -165,6 +174,12 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
   useEffect(() => {
   loadTimeEntries()
 }, [selectedEmployeeId, rangeFrom, rangeTo])
+
+  // Skips the initial 0: the effect above already loads on mount.
+  useEffect(() => {
+    if (reloadSignal) loadTimeEntries()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadSignal])
 
   async function loadEmployees() {
     try {
@@ -465,10 +480,18 @@ const stats = useMemo(() => {
   // is blocked from — otherwise "approve selected" would fail partway through.
   const pendingEntries = roleScopedEntries.filter(e => !e.approved && !excludedEmployeeIds.has(e.employee_id))
 
+  const sectionHeader = section && (
+    <div style={{ marginBottom: open ? 16 : 0 }}>
+      <SectionHeader open={open} onToggle={() => setOpen(v => !v)} title={t('timeApproval.title')} />
+    </div>
+  )
+
+  if (section && !open) return <div className="card page-normal">{sectionHeader}</div>
+
   if (loading && timeEntries.length === 0) {
-    return <div className="card page-normal"><p>{t('loading')}</p></div>
+    return <div className="card page-normal">{sectionHeader}<p>{t('loading')}</p></div>
   }
-  if (err) return <div className="card page-normal"><p style={{ color: 'var(--color-error)' }}>{t('error')}: {err}</p></div>
+  if (err) return <div className="card page-normal">{sectionHeader}<p style={{ color: 'var(--color-error)' }}>{t('error')}: {err}</p></div>
 
   const CONTROL_H = 44
 
@@ -504,18 +527,19 @@ const stats = useMemo(() => {
       borderRadius: 8,
       cursor: 'pointer',
       background: 'transparent',
-      fontSize: 24,
+      color: 'var(--text)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
     }}
     title={t('refresh')}
+    aria-label={t('refresh')}
   >
-    🔄
+    <RefreshIcon />
   </button>
 </div>
 
-      <h3>{t('timeApproval.title')}</h3>
+      {section ? sectionHeader : <h3>{t('timeApproval.title')}</h3>}
 
       {/* Filters - Employee and week selector */}
 <div style={{ marginTop: 16 }}>

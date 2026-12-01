@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { todayYMD, formatLongDate, clockMinutes, isOvernight, formatShiftEnd } from '../lib/time'
 import { DateInput } from '../components/DateInput'
+import { SectionHeader } from '../components/SectionHeader'
 
 type Employee = {
   id: string
@@ -114,8 +115,14 @@ function toLocalYMD(date: Date): string {
   return `${yyyy}-${mm}-${dd}`
 }
 
-export default function TimeEntry() {
+/**
+ * `section` renders the page as an expandable card under Time Approval on the
+ * combined page (Tenant Admin > Employees > Other). It starts collapsed.
+ * `onChanged` runs after a save or delete, so that page can reload its approval list.
+ */
+export default function TimeEntry({ section = false, onChanged }: { section?: boolean; onChanged?: () => void } = {}) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   const employeeToken = getEmployeeTokenFromUrl()
   const employeeMode = !!employeeToken
 
@@ -438,6 +445,7 @@ export default function TimeEntry() {
       else if (result.updated) alert(t('timeEntry.entryUpdated'))
 
       await loadTimeEntries()
+      onChanged?.()
       if (!employeeMode && selectedEmployeeId) await loadDayBreaks(++dayRequestRef.current)
       setDraftBreaks(freshDraftRows())
       setNotes('')
@@ -516,6 +524,7 @@ export default function TimeEntry() {
 
       alert(t('timeEntry.entryDeleted'))
       await loadTimeEntries()
+      onChanged?.()
     } catch (e: any) {
       alert(e?.message || t('timeEntry.deleteFailed'))
     }
@@ -658,8 +667,16 @@ export default function TimeEntry() {
     }
   }, [timeEntries])
 
-  if (loading) return <div className="card page-normal"><p>{t('loading')}</p></div>
-  if (err) return <div className="card page-normal"><p style={{ color: 'var(--color-error)' }}>{t('error')} {err}</p></div>
+  const sectionHeader = section && (
+    <div style={{ marginBottom: open ? 16 : 0 }}>
+      <SectionHeader open={open} onToggle={() => setOpen(v => !v)} title={t('timeEntry.title')} />
+    </div>
+  )
+
+  if (section && !open) return <div className="card page-normal">{sectionHeader}</div>
+
+  if (loading) return <div className="card page-normal">{sectionHeader}<p>{t('loading')}</p></div>
+  if (err) return <div className="card page-normal">{sectionHeader}<p style={{ color: 'var(--color-error)' }}>{t('error')} {err}</p></div>
 
   const CONTROL_H = 44
 
@@ -668,12 +685,13 @@ export default function TimeEntry() {
     : employees.find(e => e.id === selectedEmployeeId)
 
   if (!employeeMode && employees.length === 0) {
+    if (section) return <div className="card page-normal">{sectionHeader}<p>{t('timeEntry.noEmployees')}</p></div>
     return <div className="card"><p>{t('timeEntry.noEmployees')}</p></div>
   }
 
   return (
     <div className="card page-normal" ref={formRef} style={{ position: 'relative' }}>
-      <h3>{t('timeEntry.title')}</h3>
+      {section ? sectionHeader : <h3>{t('timeEntry.title')}</h3>}
 
       {!employeeMode && (
         <div style={{ marginTop: 16 }}>
