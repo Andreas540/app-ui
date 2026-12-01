@@ -23,7 +23,7 @@ async function getRecentOrders(event) {
     // Get filter from query parameters
     const filter = event.queryStringParameters?.filter;
 
-    // Get the 15 most recent orders across all customers
+    // The most recent orders across all customers
     const orders = await sql`
       SELECT
         o.id,
@@ -64,7 +64,9 @@ async function getRecentOrders(event) {
         o.notes,
         c.name
       ORDER BY o.order_no DESC, o.id DESC
-      LIMIT 30
+      -- The card shows 30. The 31st only tells it that more exist, so it can offer
+      -- the link to Search Orders.
+      LIMIT 31
     `;
 
     return cors(200, { orders });

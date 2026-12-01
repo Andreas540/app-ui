@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { deliveryVisual } from '../lib/delivery'
 import { useTranslation } from 'react-i18next'
 import { listCustomersWithOwed, type CustomerWithOwed, type Product, getAuthHeaders } from '../lib/api'
 import { getTenantConfig } from '../lib/tenantConfig'
@@ -26,47 +27,6 @@ import {
 // Fixed-but-responsive height: shorter on phones, taller on desktop
 const CHART_HEIGHT_CSS = 260
 
-function getDeliveryVisual(order: any) {
-  const deliveredQty = Number(order.delivered_quantity ?? 0)
-  const totalQty = Number(order.total_qty ?? order.qty ?? 0)
-
-  let status: 'not_delivered' | 'partial' | 'delivered'
-
-  if (order.delivery_status) {
-    status = order.delivery_status as any
-  } else if (totalQty > 0) {
-    if (deliveredQty <= 0) {
-      status = 'not_delivered'
-    } else if (deliveredQty >= totalQty) {
-      status = 'delivered'
-    } else {
-      status = 'partial'
-    }
-  } else {
-    // Fallback if qty missing: use boolean delivered
-    status = order.delivered ? 'delivered' : 'not_delivered'
-  }
-
-  let symbol = '○'
-  let color = '#d1d5db'
-  let label = 'Not delivered'
-
-  if (status === 'delivered') {
-    symbol = '✓'
-    color = '#10b981'
-    label = totalQty
-      ? `Delivered in full (${deliveredQty}/${totalQty})`
-      : 'Delivered in full'
-  } else if (status === 'partial') {
-    symbol = '◐'
-    color = '#f59e0b'
-    label = totalQty
-      ? `Partially delivered (${deliveredQty}/${totalQty})`
-      : 'Partially delivered'
-  }
-
-  return { symbol, color, label, status }
-}
 
 
 type RpsPoint = {
@@ -205,13 +165,44 @@ function ChartSlide({
 const ALL_CARDS    = ALL_DASHBOARD_CARDS
 const ALL_CARD_IDS = ALL_DASHBOARD_CARD_IDS
 
-const LS_DASH_ORDER  = 'dashboard_order'
-const LS_DASH_HIDDEN = 'dashboard_hidden_v2' // hidden-list: only cards the user explicitly deselected
-const LS_DASH_COLS   = 'dashboard_cols'
+const LS_DASH_ORDER   = 'dashboard_order'
+const LS_DASH_HIDDEN  = 'dashboard_hidden_v2' // hidden-list: only cards the user explicitly deselected
+const LS_DASH_COLS    = 'dashboard_cols'
+const LS_DASH_HEIGHTS = 'dashboard_heights'   // { cardId: 2 | 3 }; absent = normal height
+
+// Layout is saved in this browser per user and tenant, so people sharing a browser
+// each keep their own. The flat keys used before are copied over once, to whoever
+// opens the Dashboard first, and then removed.
+function dashKey(base: string): string {
+  let userId = '', tenantId = ''
+  try {
+    const u = JSON.parse(localStorage.getItem('userData') || '{}')
+    userId = u.id || ''
+    tenantId = localStorage.getItem('activeTenantId') || u.tenantId || ''
+  } catch { /* unscoped below */ }
+  const key = `${base}:${userId}:${tenantId}`
+  const legacy = localStorage.getItem(base)
+  if (userId && legacy !== null) {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, legacy)
+    localStorage.removeItem(base)
+  }
+  return key
+}
+
+export type CardHeight = 1 | 2 | 3
+
+function loadDashHeights(): Record<string, CardHeight> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(dashKey(LS_DASH_HEIGHTS)) || '{}')
+    const out: Record<string, CardHeight> = {}
+    for (const [id, h] of Object.entries(raw)) if (h === 2 || h === 3) out[id] = h
+    return out
+  } catch { return {} }
+}
 
 function loadDashOrder(): string[] {
   try {
-    const s = localStorage.getItem(LS_DASH_ORDER)
+    const s = localStorage.getItem(dashKey(LS_DASH_ORDER))
     if (s) {
       const saved: string[] = JSON.parse(s)
       const valid = saved.filter(id => ALL_CARDS.some(c => c.id === id))
@@ -226,7 +217,7 @@ function loadDashOrder(): string[] {
 // New cards added to ALL_CARDS are automatically visible until hidden.
 function loadDashVisible(): string[] {
   try {
-    const h = localStorage.getItem(LS_DASH_HIDDEN)
+    const h = localStorage.getItem(dashKey(LS_DASH_HIDDEN))
     if (h) {
       const hidden: string[] = JSON.parse(h)
       return ALL_CARD_IDS.filter(id => !hidden.includes(id))
@@ -258,7 +249,6 @@ export default function Dashboard() {
   const [ordersLoading, setOrdersLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
   const [ordersErr, setOrdersErr] = useState<string | null>(null)
-  const [orderDisplayCount, setOrderDisplayCount] = useState(5)
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [showOrderModal, setShowOrderModal] = useState(false)
   const [orderFilter, setOrderFilter] = useState<'Most recent' | 'Not delivered'>('Most recent')
@@ -303,10 +293,22 @@ export default function Dashboard() {
   const [dashOrder,    setDashOrder]    = useState<string[]>(loadDashOrder)
   const [dashVisible,  setDashVisible]  = useState<string[]>(loadDashVisible)
   const [dashDropOpen, setDashDropOpen] = useState(false)
-  const [dashCols,     setDashCols]     = useState<2|3>(() => localStorage.getItem(LS_DASH_COLS) === '2' ? 2 : 3)
+  const [dashCols,     setDashCols]     = useState<2|3>(() => localStorage.getItem(dashKey(LS_DASH_COLS)) === '2' ? 2 : 3)
+  const [dashHeights,  setDashHeights]  = useState<Record<string, CardHeight>>(loadDashHeights)
   const dashBtnRef = useRef<HTMLButtonElement>(null)
 
-  function saveDashCols(n: 2|3) { setDashCols(n); localStorage.setItem(LS_DASH_COLS, String(n)) }
+  function saveDashCols(n: 2|3) { setDashCols(n); localStorage.setItem(dashKey(LS_DASH_COLS), String(n)) }
+
+  // Clicking the active height again returns the card to normal height.
+  function toggleCardHeight(id: string, h: 2 | 3) {
+    setDashHeights(prev => {
+      const next = { ...prev }
+      if (next[id] === h) delete next[id]
+      else next[id] = h
+      localStorage.setItem(dashKey(LS_DASH_HEIGHTS), JSON.stringify(next))
+      return next
+    })
+  }
 
   // Load customers data for totals
   useEffect(() => {
@@ -529,8 +531,10 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
     [totalOwedToMe, owedToPartnersExJJ, owedToSuppliers, showOwedToSuppliers]
   )
 
-  // Show orders based on display count
-  const shownOrders = recentOrders.slice(0, orderDisplayCount)
+  // The endpoint returns up to 31: the card shows 30, and a 31st means more exist.
+  const ORDERS_SHOWN = 30
+  const shownOrders = recentOrders.slice(0, ORDERS_SHOWN)
+  const moreOrdersExist = recentOrders.length > ORDERS_SHOWN
 
   // Compact layout constants (same as CustomerDetail)
   const LINE_GAP = 4
@@ -633,7 +637,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
       const next = v.includes(id) ? v.filter(x => x !== id) : [...v, id]
       // Persist as a hidden set so new cards auto-appear
       const hidden = ALL_CARD_IDS.filter(cid => !next.includes(cid as string))
-      localStorage.setItem(LS_DASH_HIDDEN, JSON.stringify(hidden))
+      localStorage.setItem(dashKey(LS_DASH_HIDDEN), JSON.stringify(hidden))
       return next
     })
   }
@@ -645,7 +649,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
       const swap = idx + dir
       if (swap < 0 || swap >= next.length) return prev
       ;[next[idx], next[swap]] = [next[swap], next[idx]]
-      localStorage.setItem(LS_DASH_ORDER, JSON.stringify(next))
+      localStorage.setItem(dashKey(LS_DASH_ORDER), JSON.stringify(next))
       return next
     })
   }
@@ -660,6 +664,21 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     cursor: disabled ? 'default' : 'pointer',
   })
+
+  // Desktop only: the classes span 2 or 3 of the grid's fixed-height rows.
+  const heightClass = (id: string) => dashHeights[id] ? ` dash-h${dashHeights[id]}` : ''
+  const heightButtons = (id: string) => (
+    <div className="desktop-only">
+      <div style={{ display: 'flex', gap: 6 }}>
+        {([2, 3] as const).map(h => (
+          <button key={h} onClick={() => toggleCardHeight(id, h)}
+            className={dashHeights[id] === h ? 'chip-toggle active' : 'chip-toggle'}>
+            {t(`dashboard.heightX${h}`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
     <div className="page-wide">
@@ -853,7 +872,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
                 <div style={{ display:'flex', gap:6, alignItems:'center' }}>
                   {rpsLoading && <span className="helper">Loading…</span>}
                   {rpsErr && <span style={{ color: 'var(--color-error)' }}>{rpsErr}</span>}
-                  <button onClick={() => setShowPct(v => !v)} style={{ fontSize: 11, padding: '2px 8px', height: 22, borderRadius: 4, background: showPct ? 'var(--accent)' : 'transparent', border: '1px solid var(--border)', color: showPct ? '#fff' : 'var(--text-secondary)', cursor: 'pointer' }}>
+                  <button onClick={() => setShowPct(v => !v)} className={showPct ? 'chip-toggle active' : 'chip-toggle'}>
                     {showPct ? t('dashboard.hidePct') : t('dashboard.showPct')}
                   </button>
                   {moveArrows}
@@ -881,20 +900,23 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
           )
 
           if (cardId === 'orders') return (
-            <div key="orders" className="card" style={{ display: 'flex', flexDirection: 'column' }}>
+            <div key="orders" className={`card${heightClass(cardId)}`} style={{ display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', paddingBottom: 8, marginBottom: 12, borderBottom: '1px solid var(--line)' }}>
                 <h3 style={{ margin: 0, fontSize: 16 }}>{t('dashboard.cardOrders')}</h3>
-                {moveArrows}
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {heightButtons(cardId)}
+                  {moveArrows}
+                </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 8 }}>
                 <button className="primary"
-                  onClick={() => { setOrderFilter('Most recent'); setOrderDisplayCount(5) }}
+                  onClick={() => setOrderFilter('Most recent')}
                   aria-pressed={orderFilter === 'Most recent'}
                   style={{ height: 'calc(var(--control-h) * 0.67)' }}>
                   {t('dashboard.mostRecent')}
                 </button>
                 <button className="primary"
-                  onClick={() => { setOrderFilter('Not delivered'); setOrderDisplayCount(5) }}
+                  onClick={() => setOrderFilter('Not delivered')}
                   aria-pressed={orderFilter === 'Not delivered'}
                   style={{ height: 'calc(var(--control-h) * 0.67)' }}>
                   {t('notDelivered')}
@@ -903,22 +925,6 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
               <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
               <div style={{ display:'grid', gridTemplateColumns:'2fr 1fr', gap: 8, alignItems:'center', marginTop: 12 }}>
                 <h3 style={{ margin:0, fontSize: 16 }}>{ordersTitle}</h3>
-                {recentOrders.length > 5 && (
-                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    {orderDisplayCount > 5 && (
-                      <button className="helper" onClick={() => setOrderDisplayCount(5)}
-                        style={{ background:'transparent', border:'none', padding:0, cursor:'pointer' }}>
-                        {t('dashboard.collapse')}
-                      </button>
-                    )}
-                    {orderDisplayCount < 30 && recentOrders.length > orderDisplayCount && (
-                      <button className="helper" onClick={() => setOrderDisplayCount(prev => prev + 5)}
-                        style={{ background:'transparent', border:'none', padding:0, cursor:'pointer' }}>
-                        {t('dashboard.showMore')}
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
               {ordersLoading ? (
                 <p className="helper">{t('dashboard.loadingOrders')}</p>
@@ -942,7 +948,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
                       : paidAmount > 0
                         ? 'var(--color-warning)'
                         : undefined
-                    const { symbol, color, label } = getDeliveryVisual(o)
+                    const { symbol, color, label } = deliveryVisual(o, t)
                     const deliveryIcon = (
                       <div style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'start' }}>
                         <button onClick={(e) => { e.stopPropagation(); handleDeliveryToggle(o.id, !o.delivered) }}
@@ -1001,6 +1007,18 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
                       </div>
                     )
                   })}
+                  {moreOrdersExist && (
+                    <div className="helper" style={{ fontSize: 12, paddingTop: 10 }}>
+                      {t('dashboard.latest30')} —{' '}
+                      <Link
+                        to="/orders/new"
+                        state={{ openOrderSearch: true, orderSearchDelivery: orderFilter === 'Not delivered' ? 'not_delivered' : 'all' }}
+                        style={{ color: 'var(--primary)' }}
+                      >
+                        {t('dashboard.seeAllOrders')}
+                      </Link>
+                    </div>
+                  )}
                 </div>
               )}
               </div>

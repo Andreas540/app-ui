@@ -389,7 +389,11 @@
     "deliveredInFull": "Delivered in full ({{delivered}}/{{total}})",
     "partiallyDelivered": "Partially delivered ({{delivered}}/{{total}})",
     "showMore": "Show 5 more",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "heightX2": "Height x2",
+    "heightX3": "Height x3",
+    "latest30": "Showing the latest 30",
+    "seeAllOrders": "See all in Orders"
   },
   "storeDashboard": {
     "today": "Today",
@@ -2339,5 +2343,40 @@
     "month": "Month",
     "from": "From",
     "to": "To"
+  },
+  "delivery": {
+    "deliveredInFull": "Delivered in full",
+    "deliveredInFullQty": "Delivered in full ({{delivered}}/{{total}})",
+    "partiallyDelivered": "Partially delivered",
+    "partiallyDeliveredQty": "Partially delivered ({{delivered}}/{{total}})",
+    "notDelivered": "Not delivered"
+  },
+  "orderSearch": {
+    "title": "Search Orders",
+    "placeholder": "Customer, order #, product, or scan barcode…",
+    "dateFrom": "Date from",
+    "dateTo": "Date to",
+    "amountFrom": "Amount from",
+    "amountTo": "Amount to",
+    "any": "Any",
+    "paid_all": "All",
+    "paid_paid": "Paid",
+    "paid_unpaid": "Unpaid",
+    "delivery_all": "All",
+    "delivery_delivered": "Delivered",
+    "delivery_not_delivered": "Not delivered",
+    "search": "Search",
+    "clear": "Clear",
+    "noOrders": "No orders found.",
+    "loadFailed": "Failed to load orders",
+    "orderLoadFailed": "Failed to load order",
+    "delivery": "Delivery",
+    "colDate": "Date",
+    "colOrderNo": "Order #",
+    "colCustomer": "Customer",
+    "colProducts": "Products",
+    "colTotal": "Total",
+    "colBalance": "Balance",
+    "showingLast50": "Showing last 50 orders — use search to find older ones."
   }
 }

@@ -494,6 +494,27 @@ a {
     overflow: hidden;
     box-sizing: border-box;
   }
+  /* Dashboard card heights (Height x2 / x3): span 2 or 3 of the fixed 380px rows,
+     so the bottom lines up with the rows beside it. Cards below move along. */
+  .grid > .card.dash-h2 { grid-row: span 2; }
+  .grid > .card.dash-h3 { grid-row: span 3; }
+}
+
+/* Small on/off toggle in a card header: Show % and Height x2 / x3 on the Dashboard. */
+.chip-toggle {
+  font-size: 11px;
+  padding: 2px 8px;
+  height: 22px;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip-toggle.active {
+  background: var(--accent);
+  color: var(--brand-contrast);
 }
 
 .big {

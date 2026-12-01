@@ -27,8 +27,12 @@ async function searchOrders(event) {
     const maxAmount  = params.max_amount != null ? Number(params.max_amount) : null;
     const productId  = params.product_id  || null;
     const customerId = params.customer_id || null;
+    // 'delivered' or 'not_delivered'. Not delivered is the delivered flag being off,
+    // so it includes partly delivered orders — the same set as the Dashboard
+    // Orders card's "Not delivered" list.
+    const delivery   = ['delivered', 'not_delivered'].includes(params.delivery) ? params.delivery : null;
 
-    const hasSearch = q || fromDate || toDate || minAmount != null || maxAmount != null || productId || customerId;
+    const hasSearch = q || fromDate || toDate || minAmount != null || maxAmount != null || productId || customerId || delivery;
 
     const orders = await sql`
       WITH order_totals AS (
@@ -45,6 +49,8 @@ async function searchOrders(event) {
         o.order_no,
         o.order_date::text,
         o.delivered,
+        o.delivered_quantity,
+        o.delivery_status,
         o.notes,
         c.id   AS customer_id,
         c.name AS customer_name,
@@ -72,6 +78,8 @@ async function searchOrders(event) {
           WHERE oi2.order_id = o.id AND oi2.product_id = ${productId}::uuid
         )` : sql``}
         ${customerId ? sql`AND o.customer_id = ${customerId}::uuid` : sql``}
+        ${delivery === 'delivered'     ? sql`AND o.delivered = true`  : sql``}
+        ${delivery === 'not_delivered' ? sql`AND o.delivered = false` : sql``}
       ORDER BY o.order_date DESC, o.order_no DESC
       ${hasSearch ? sql`` : sql`LIMIT 50`}
     `;

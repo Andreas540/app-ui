@@ -389,7 +389,11 @@
     "deliveredInFull": "Entregado completo ({{delivered}}/{{total}})",
     "partiallyDelivered": "Entrega parcial ({{delivered}}/{{total}})",
     "showMore": "Mostrar 5 más",
-    "collapse": "Colapsar"
+    "collapse": "Colapsar",
+    "heightX2": "Altura x2",
+    "heightX3": "Altura x3",
+    "latest30": "Mostrando los últimos 30",
+    "seeAllOrders": "Ver todos en Pedidos"
   },
   "storeDashboard": {
     "today": "Hoy",
@@ -2350,5 +2354,40 @@
     "month": "Mes",
     "from": "Desde",
     "to": "Hasta"
+  },
+  "delivery": {
+    "deliveredInFull": "Entregado por completo",
+    "deliveredInFullQty": "Entregado por completo ({{delivered}}/{{total}})",
+    "partiallyDelivered": "Entregado parcialmente",
+    "partiallyDeliveredQty": "Entregado parcialmente ({{delivered}}/{{total}})",
+    "notDelivered": "No entregado"
+  },
+  "orderSearch": {
+    "title": "Buscar pedidos",
+    "placeholder": "Cliente, n.º de pedido, producto o escanear código…",
+    "dateFrom": "Fecha desde",
+    "dateTo": "Fecha hasta",
+    "amountFrom": "Importe desde",
+    "amountTo": "Importe hasta",
+    "any": "Cualquiera",
+    "paid_all": "Todos",
+    "paid_paid": "Pagados",
+    "paid_unpaid": "Sin pagar",
+    "delivery_all": "Todos",
+    "delivery_delivered": "Entregados",
+    "delivery_not_delivered": "No entregados",
+    "search": "Buscar",
+    "clear": "Limpiar",
+    "noOrders": "No se encontraron pedidos.",
+    "loadFailed": "No se pudieron cargar los pedidos",
+    "orderLoadFailed": "No se pudo cargar el pedido",
+    "delivery": "Entrega",
+    "colDate": "Fecha",
+    "colOrderNo": "Pedido n.º",
+    "colCustomer": "Cliente",
+    "colProducts": "Productos",
+    "colTotal": "Total",
+    "colBalance": "Saldo",
+    "showingLast50": "Mostrando los últimos 50 pedidos — usa la búsqueda para encontrar pedidos anteriores."
   }
 }
