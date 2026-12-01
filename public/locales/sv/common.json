@@ -389,7 +389,11 @@
     "deliveredInFull": "Fullt levererad ({{delivered}}/{{total}})",
     "partiallyDelivered": "Delvis levererad ({{delivered}}/{{total}})",
     "showMore": "Visa 5 till",
-    "collapse": "Dölj"
+    "collapse": "Dölj",
+    "heightX2": "Höjd x2",
+    "heightX3": "Höjd x3",
+    "latest30": "Visar de senaste 30",
+    "seeAllOrders": "Se alla i Ordrar"
   },
   "storeDashboard": {
     "today": "Idag",
@@ -2350,5 +2354,40 @@
     "month": "Månad",
     "from": "Från",
     "to": "Till"
+  },
+  "delivery": {
+    "deliveredInFull": "Helt levererad",
+    "deliveredInFullQty": "Helt levererad ({{delivered}}/{{total}})",
+    "partiallyDelivered": "Delvis levererad",
+    "partiallyDeliveredQty": "Delvis levererad ({{delivered}}/{{total}})",
+    "notDelivered": "Ej levererad"
+  },
+  "orderSearch": {
+    "title": "Sök ordrar",
+    "placeholder": "Kund, ordernr, produkt eller skanna streckkod…",
+    "dateFrom": "Datum från",
+    "dateTo": "Datum till",
+    "amountFrom": "Belopp från",
+    "amountTo": "Belopp till",
+    "any": "Alla",
+    "paid_all": "Alla",
+    "paid_paid": "Betalda",
+    "paid_unpaid": "Obetalda",
+    "delivery_all": "Alla",
+    "delivery_delivered": "Levererade",
+    "delivery_not_delivered": "Ej levererade",
+    "search": "Sök",
+    "clear": "Rensa",
+    "noOrders": "Inga ordrar hittades.",
+    "loadFailed": "Kunde inte ladda ordrar",
+    "orderLoadFailed": "Kunde inte ladda ordern",
+    "delivery": "Leverans",
+    "colDate": "Datum",
+    "colOrderNo": "Order nr",
+    "colCustomer": "Kund",
+    "colProducts": "Produkter",
+    "colTotal": "Totalt",
+    "colBalance": "Saldo",
+    "showingLast50": "Visar de senaste 50 ordrarna — använd sökningen för att hitta äldre."
   }
 }

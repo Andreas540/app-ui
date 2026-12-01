@@ -11,7 +11,7 @@ import { DateInput } from '../components/DateInput'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import ReturnsPage from './ReturnsPage'
-import SearchCustomerOrdersCard from '../components/SearchCustomerOrdersCard'
+import SearchCustomerOrdersCard, { type DeliveryFilter } from '../components/SearchCustomerOrdersCard'
 
 type PartnerRef = { id: string; name: string }
 
@@ -964,7 +964,18 @@ export default function NewOrder() {
       </div>
       </>}
       </div>
-      <SearchCustomerOrdersCard />
+      {(() => {
+        // The Dashboard Orders card links here with router state to open Search
+        // Orders, optionally with a delivery filter preset.
+        const st = location.state as { openOrderSearch?: boolean; orderSearchDelivery?: DeliveryFilter } | null
+        return (
+          <SearchCustomerOrdersCard
+            defaultOpen={!!st?.openOrderSearch}
+            initialDelivery={st?.orderSearchDelivery}
+            scrollIntoView={!!st?.openOrderSearch}
+          />
+        )
+      })()}
     </div>
   )
 }
