@@ -74,7 +74,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
 
   function toggleSort(col: SortCol) {
     if (sortCol === col) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortCol(col); setSortDir(col === 'price' || col === 'cost' ? 'desc' : 'asc') }
+    else { setSortCol(col); setSortDir(col === 'price' || col === 'cost' || col === 'ig' || col.startsWith('col:') ? 'desc' : 'asc') }
   }
 
   function thStyle(col: SortCol, align: 'left' | 'right' = 'left') {
@@ -175,27 +175,40 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   const sorted: Entry[] = useMemo(() => {
     if (sortCol !== 'name') {
       // Flat sort — no category grouping
+      // The value a column shows; null for an empty cell ("—"), which always sorts last.
+      const col = sortCol.startsWith('col:') ? igColumns.find(c => `col:${c.id}` === sortCol) : undefined
+      const num = (x: unknown) => x == null || x === '' ? null : Number(x)
+      const valueOf = (p: ProductWithCost): string | number | null => {
+        switch (sortCol) {
+          case 'variant':   return p.variant || null
+          case 'variant_2': return p.variant_2 || null
+          // The services tab shows Duration in this column, products show Unit tracking.
+          case 'unit':      return listCategory === 'service' ? num(p.duration_minutes) : (p.unit_tracking ?? 'none')
+          case 'price':     return num(p.price_amount)
+          case 'cost':      return num(p.cost)
+          case 'ig':        return num(p.input_goods_cost)
+          default:          return col ? colValue(col, p.id)?.cost ?? null : null
+        }
+      }
       const arr = [...searchFiltered]
       arr.sort((a, b) => {
-        let v = 0
-        if (sortCol === 'variant')   v = (a.variant ?? '').localeCompare(b.variant ?? '')
-        else if (sortCol === 'variant_2') v = (a.variant_2 ?? '').localeCompare(b.variant_2 ?? '')
-        else if (sortCol === 'unit') v = (a.unit_tracking ?? '').localeCompare(b.unit_tracking ?? '')
-        else if (sortCol === 'price') v = Number(a.price_amount ?? 0) - Number(b.price_amount ?? 0)
-        else if (sortCol === 'cost') v = Number(a.cost ?? 0) - Number(b.cost ?? 0)
-        else if (sortCol === 'ig') v = Number(a.input_goods_cost ?? -1) - Number(b.input_goods_cost ?? -1)
-        else if (sortCol.startsWith('col:')) {
-          const col = igColumns.find(c => `col:${c.id}` === sortCol)
-          if (col) v = (colValue(col, a.id)?.cost ?? -1) - (colValue(col, b.id)?.cost ?? -1)
+        const va = valueOf(a), vb = valueOf(b)
+        if (va == null || vb == null) {
+          if (va != null) return -1
+          if (vb != null) return 1
+        } else {
+          const v = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))
+          if (v !== 0) return sortDir === 'asc' ? v : -v
         }
-        return sortDir === 'asc' ? v : -v
+        // Ties (and empty cells) keep name order.
+        return a.name.localeCompare(b.name)
       })
       return arr.map(p => ({ type: 'row' as const, product: p }))
     }
     // Name sort — preserve category grouping
     const dir = sortDir === 'asc' ? 1 : -1
     const uncategorized = searchFiltered.filter(p => !p.product_category).sort((a, b) => dir * a.name.localeCompare(b.name))
-    const cats = [...new Set(searchFiltered.filter(p => p.product_category).map(p => p.product_category!))].sort()
+    const cats = [...new Set(searchFiltered.filter(p => p.product_category).map(p => p.product_category!))].sort((a, b) => dir * a.localeCompare(b))
     return [
       ...uncategorized.map(p => ({ type: 'row' as const, product: p })),
       ...cats.flatMap(cat => [
@@ -203,7 +216,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
         ...searchFiltered.filter(p => p.product_category === cat).sort((a, b) => dir * a.name.localeCompare(b.name)).map(p => ({ type: 'row' as const, product: p })),
       ]),
     ]
-  }, [searchFiltered, sortCol, sortDir])
+  }, [searchFiltered, sortCol, sortDir, listCategory, igColumns, linesByProduct]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Grouped view (products only): within each category section, products with
   // identical names become one expandable row with a sub-row per product. Groups
@@ -222,8 +235,8 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
         if (!byKey.has(k)) byKey.set(k, [])
         byKey.get(k)!.push(p)
       }
-      let keys = [...byKey.keys()]
-      if (sortCol !== 'name') keys = keys.sort((a, b) => a.localeCompare(b))
+      // Map keeps first-appearance order, so groups follow the chosen sort.
+      const keys = [...byKey.keys()]
       for (const k of keys) {
         let members = byKey.get(k)!
         if (members.length === 1) { out.push({ type: 'row', product: members[0] }); continue }
