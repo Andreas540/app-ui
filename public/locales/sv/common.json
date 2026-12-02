@@ -1920,7 +1920,13 @@
     "includeAll": "Inkludera alla beställningar och betalningar",
     "sortByDate": "Sortera efter beställningsdatum",
     "sortByCustomer": "Sortera efter kund",
-    "printToPdf": "Skriv ut till PDF"
+    "printToPdf": "Skriv ut till PDF",
+    "selectOrders": "Välj ordrar",
+    "allOrders": "Alla ordrar",
+    "pendingOrders": "Väntande ordrar",
+    "deliveredOrders": "Levererade ordrar",
+    "sortNewestFirst": "Efter orderdatum (nyast först)",
+    "sortOldestFirst": "Efter orderdatum (äldst först)"
   },
   "modal": {
     "closeTitle": "Stäng"
@@ -2389,5 +2395,29 @@
     "colTotal": "Totalt",
     "colBalance": "Saldo",
     "showingLast50": "Visar de senaste 50 ordrarna — använd sökningen för att hitta äldre."
+  },
+  "customerPrint": {
+    "owedByCustomer": "Kundens skuld",
+    "orders": "Ordrar",
+    "payments": "Betalningar",
+    "storeCredit": "Tillgodo i butik",
+    "service": "Tjänst",
+    "colDate": "Datum",
+    "colProduct": "Produkt",
+    "colPrice": "Pris",
+    "colQuantity": "Antal",
+    "colDelivered": "Levererat",
+    "colNotDelivered": "Ej levererat",
+    "colAmount": "Belopp",
+    "colType": "Typ",
+    "colNotes": "Anteckningar",
+    "total": "Totalt",
+    "noOrders": "Inga ordrar under perioden.",
+    "noPayments": "Inga betalningar under perioden.",
+    "print": "Skriv ut",
+    "close": "Stäng",
+    "generated": "Skapad: {{date}}",
+    "periodCurrentMonth": "Innevarande månad",
+    "allowPopups": "Tillåt popup-fönster för att skriva ut"
   }
 }

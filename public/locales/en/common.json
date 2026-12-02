@@ -1920,7 +1920,13 @@
     "includeAll": "Include all orders and payments",
     "sortByDate": "Sort by order date",
     "sortByCustomer": "Sort by customer",
-    "printToPdf": "Print to PDF"
+    "printToPdf": "Print to PDF",
+    "selectOrders": "Select orders",
+    "allOrders": "All orders",
+    "pendingOrders": "Pending orders",
+    "deliveredOrders": "Delivered orders",
+    "sortNewestFirst": "By order date (newest first)",
+    "sortOldestFirst": "By order date (oldest first)"
   },
   "modal": {
     "closeTitle": "Close"
@@ -2378,5 +2384,29 @@
     "colTotal": "Total",
     "colBalance": "Balance",
     "showingLast50": "Showing last 50 orders — use search to find older ones."
+  },
+  "customerPrint": {
+    "owedByCustomer": "Owed by Customer",
+    "orders": "Orders",
+    "payments": "Payments",
+    "storeCredit": "Store credit available",
+    "service": "Service",
+    "colDate": "Date",
+    "colProduct": "Product",
+    "colPrice": "Price",
+    "colQuantity": "Quantity",
+    "colDelivered": "Delivered",
+    "colNotDelivered": "Not delivered",
+    "colAmount": "Amount",
+    "colType": "Type",
+    "colNotes": "Notes",
+    "total": "Total",
+    "noOrders": "No orders in this period.",
+    "noPayments": "No payments in this period.",
+    "print": "Print",
+    "close": "Close",
+    "generated": "Generated: {{date}}",
+    "periodCurrentMonth": "Current month",
+    "allowPopups": "Please allow popups to print"
   }
 }

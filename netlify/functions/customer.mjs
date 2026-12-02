@@ -164,8 +164,9 @@ async function getCustomer(event) {
       FROM payments p
       LEFT JOIN orders o ON o.id = p.order_id AND o.tenant_id = ${TENANT_ID}
       WHERE p.tenant_id = ${TENANT_ID} AND p.customer_id = ${id}
+      -- No limit: Show all payments, the per-order paid colours and the printout
+      -- all need every payment (orders above are not limited either).
       ORDER BY p.payment_date DESC, p.created_at DESC
-      LIMIT 100
     `
 
     const providerRows = await sql`

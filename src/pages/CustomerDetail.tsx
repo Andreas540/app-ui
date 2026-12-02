@@ -13,6 +13,9 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { COUNTRIES } from '../lib/countries'
 import { useCurrency } from '../lib/useCurrency'
+import PrintDialog from '../components/PrintDialog'
+import type { PrintOptions, PrintSettings } from '../lib/printManager'
+import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
 
 type Platform = 'ios' | 'android' | 'mac' | 'windows' | 'other'
 
@@ -76,6 +79,7 @@ export default function CustomerDetailPage() {
   const [err, setErr] = useState<string | null>(null)
   const [showAllOrders, setShowAllOrders] = useState(false)
   const [showAllPayments, setShowAllPayments] = useState(false)
+  const [printOptions, setPrintOptions] = useState<PrintOptions | null>(null)
   const [showInfo, setShowInfo] = useState(false)
   const [showPageInfo, setShowPageInfo] = useState(false)
   const [showOrdersInfo, setShowOrdersInfo] = useState(false)
@@ -317,6 +321,7 @@ export default function CustomerDetailPage() {
   }
 
   const { fmtMoney, fmtIntMoney, fmtNumber } = useCurrency()
+  const { timezone: printTimezone } = useLocale()
   function phoneHref(p?: string) {
     const s = (p || '').replace(/[^\d+]/g, '')
     return s ? `tel:${s}` : undefined
@@ -458,6 +463,225 @@ export default function CustomerDetailPage() {
   const notDeliveredOrdersTotal = Math.max(0, notDeliveredGrossTotal - notDeliveredPaid - notDeliveredReturnCredits)
   const availableStoreCredit = Number((totals as any).available_store_credit) || 0
 
+  function openPrintDialog() {
+    setPrintOptions({
+      sections: [
+        { id: 'owed',     title: t('customerPrint.owedByCustomer'), selected: true },
+        { id: 'orders',   title: t('customerPrint.orders'),         selected: true },
+        { id: 'payments', title: t('customerPrint.payments'),       selected: true },
+      ],
+    })
+  }
+
+  /**
+   * Builds the printout from the loaded data (every order and every payment) and
+   * opens it in a new window, the same way Partner Detail prints.
+   */
+  function printCustomer(settings: PrintSettings, selectedIds: string[]) {
+    const esc = (v: unknown) => String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+    const num = (v: unknown) => Number(v) || 0
+    const fmtQty = (n: number) => fmtNumber(Math.round(n * 10000) / 10000)
+
+    // Period, as YYYY-MM-DD strings in the tenant's timezone. order_date and
+    // payment_date are DATE columns, so plain string comparison is exact.
+    const today = todayYMD(printTimezone)
+    let from = '', to = ''
+    if (settings.customFrom || settings.customTo) { from = settings.customFrom ?? ''; to = settings.customTo ?? '' }
+    else if (settings.currentMonth)    { from = monthStartYMD(today) }
+    else if (settings.thisYear)        { from = `${today.slice(0, 4)}-01-01` }
+    else if (settings.lastThreeMonths) { from = addMonthsYMD(today, -3) }
+    else if (settings.lastMonth)       { from = monthStartYMD(addMonthsYMD(monthStartYMD(today), -1)); to = monthEndYMD(from) }
+    const inPeriod = (d: string) => {
+      const ymd = String(d ?? '').slice(0, 10)
+      return (!from || ymd >= from) && (!to || ymd <= to)
+    }
+    const periodLabel = settings.customFrom || settings.customTo
+      ? `${settings.customFrom ? formatDate(settings.customFrom) : ''}–${settings.customTo ? formatDate(settings.customTo) : ''}`
+      : settings.currentMonth ? t('customerPrint.periodCurrentMonth')
+      : settings.thisYear ? t('printDialog.thisYear')
+      : settings.lastMonth ? t('printDialog.lastMonth')
+      : settings.lastThreeMonths ? t('printDialog.lastThreeMonths')
+      : t('printDialog.allTime')
+
+    const newestFirst = settings.sortOrder !== 'asc'
+    const byDate = (a: string, b: string) => newestFirst ? b.localeCompare(a) : a.localeCompare(b)
+
+    // Order status, the same rule as everywhere else: delivered / partial /
+    // not_delivered from the database. Pending = not fully delivered.
+    const statusOf = (o: any): string =>
+      o.delivery_status || (o.delivered ? 'delivered' : 'not_delivered')
+    const sel = settings.orderSelection ?? 'all'
+    const printOrders = (orders as any[])
+      .filter(o => inPeriod(o.order_date))
+      .filter(o => sel === 'all' || (sel === 'delivered' ? statusOf(o) === 'delivered' : statusOf(o) !== 'delivered'))
+      .sort((a, b) => byDate(String(a.order_date), String(b.order_date)) ||
+        (newestFirst ? num(b.order_no) - num(a.order_no) : num(a.order_no) - num(b.order_no)))
+
+    // Per-line delivered quantity, always consistent with the order's status.
+    // Lines on orders delivered before per-line tracking (db/39) store 0, so a
+    // delivered order counts every line as delivered and a not-delivered order
+    // none; a partial order uses the stored lines, or, if those are empty, spreads
+    // the order-level quantity over its lines as orders-delivery.mjs does.
+    const lineDelivered = (o: any, items: any[]): number[] => {
+      const status = statusOf(o)
+      if (status === 'delivered') return items.map(i => num(i.qty))
+      if (status !== 'partial') return items.map(() => 0)
+      const stored = items.map(i => Math.min(num(i.delivered_qty), num(i.qty)))
+      if (stored.some(q => q > 0)) return stored
+      let remaining = num(o.delivered_quantity)
+      return items.map(i => { const share = Math.min(num(i.qty), Math.max(0, remaining)); remaining -= share; return share })
+    }
+
+    let ordersTotal = 0
+    const orderRows = printOrders.map(o => {
+      const items: any[] = Array.isArray(o.items) && o.items.length > 0 ? o.items : []
+      if (items.length === 0) {
+        return `<tr><td>${esc(formatDate(o.order_date))}</td><td>—</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${esc(fmtMoney(0))}</td></tr>`
+      }
+      const delivered = lineDelivered(o, items)
+      return items.map((it, idx) => {
+        const qty = num(it.qty)
+        const amount = qty * num(it.unit_price)
+        ordersTotal += amount
+        const cls = idx === items.length - 1 ? '' : ' class="cont"'
+        return `<tr${cls}>
+          <td>${idx === 0 ? esc(formatDate(o.order_date)) : ''}</td>
+          <td>${esc(it.product_name ?? t('customerPrint.service'))}</td>
+          <td class="num">${esc(fmtMoney(num(it.unit_price)))}</td>
+          <td class="num">${esc(fmtQty(qty))}</td>
+          <td class="num">${esc(fmtQty(delivered[idx]))}</td>
+          <td class="num">${esc(fmtQty(Math.max(0, qty - delivered[idx])))}</td>
+          <td class="num">${esc(fmtMoney(amount))}</td>
+        </tr>`
+      }).join('')
+    }).join('')
+
+    // Payments: the same signs as on the page — a payment reduces what is owed,
+    // so it shows negative; a negative amount shows without a minus.
+    const printPayments = (payments as any[])
+      .filter(p => inPeriod(p.payment_date))
+      .sort((a, b) => byDate(String(a.payment_date), String(b.payment_date)))
+    const paymentsTotal = printPayments.reduce((s, p) => s - num(p.amount), 0)
+    const paymentRows = printPayments.map(p => `<tr>
+        <td>${esc(formatDate(p.payment_date))}</td>
+        <td>${esc(tPaymentType(p.payment_type, t))}</td>
+        <td>${esc(p.notes)}</td>
+        <td class="num">${esc(fmtMoney(-num(p.amount)))}</td>
+      </tr>`).join('')
+
+    const showBreakdown = tenantConfig.ui.customerDetailOwedBreakdown && !tenantConfig.ui.multipleOrderRows
+    const owedBlock = selectedIds.includes('owed') ? `
+      <h2>${esc(t('customerPrint.owedByCustomer'))}</h2>
+      <table><tbody>
+        <tr class="strong"><td>${esc(t('customerDetail.totalOwedByCustomer'))}</td><td class="num">${esc(fmtMoney(num((totals as any).owed_to_me)))}</td></tr>
+        ${showBreakdown ? `
+          <tr class="sub"><td>${esc(t('customerDetail.thereofDelivered'))}</td><td class="num">${esc(fmtMoney(deliveredOrdersTotal))}</td></tr>
+          <tr class="sub"><td>${esc(t('customerDetail.thereofNotDelivered'))}</td><td class="num">${esc(fmtMoney(notDeliveredOrdersTotal))}</td></tr>` : ''}
+        ${availableStoreCredit > 0 ? `<tr class="sub"><td>${esc(t('customerPrint.storeCredit'))}</td><td class="num">${esc(fmtMoney(availableStoreCredit))}</td></tr>` : ''}
+      </tbody></table>` : ''
+
+    const selLabel = sel === 'pending' ? ` · ${t('printDialog.pendingOrders')}` : sel === 'delivered' ? ` · ${t('printDialog.deliveredOrders')}` : ''
+    const ordersBlock = selectedIds.includes('orders') ? `
+      <h2>${esc(t('customerPrint.orders') + selLabel)}</h2>
+      <table>
+        <thead><tr>
+          <th>${esc(t('customerPrint.colDate'))}</th>
+          <th>${esc(t('customerPrint.colProduct'))}</th>
+          <th class="num">${esc(t('customerPrint.colPrice'))}</th>
+          <th class="num">${esc(t('customerPrint.colQuantity'))}</th>
+          <th class="num">${esc(t('customerPrint.colDelivered'))}</th>
+          <th class="num">${esc(t('customerPrint.colNotDelivered'))}</th>
+          <th class="num">${esc(t('customerPrint.colAmount'))}</th>
+        </tr></thead>
+        <tbody>
+          ${orderRows || `<tr><td colspan="7" class="empty">${esc(t('customerPrint.noOrders'))}</td></tr>`}
+        </tbody>
+        ${orderRows ? `<tfoot><tr class="total-row"><td colspan="6">${esc(t('customerPrint.total'))}</td><td class="num">${esc(fmtMoney(ordersTotal))}</td></tr></tfoot>` : ''}
+      </table>` : ''
+
+    const paymentsBlock = selectedIds.includes('payments') ? `
+      <h2>${esc(t('customerPrint.payments'))}</h2>
+      <table>
+        <thead><tr>
+          <th>${esc(t('customerPrint.colDate'))}</th>
+          <th>${esc(t('customerPrint.colType'))}</th>
+          <th>${esc(t('customerPrint.colNotes'))}</th>
+          <th class="num">${esc(t('customerPrint.colAmount'))}</th>
+        </tr></thead>
+        <tbody>
+          ${paymentRows || `<tr><td colspan="4" class="empty">${esc(t('customerPrint.noPayments'))}</td></tr>`}
+        </tbody>
+        ${paymentRows ? `<tfoot><tr class="total-row"><td colspan="3">${esc(t('customerPrint.total'))}</td><td class="num">${esc(fmtMoney(paymentsTotal))}</td></tr></tfoot>` : ''}
+      </table>` : ''
+
+    const generated = new Date().toLocaleString(i18n.language, { timeZone: printTimezone })
+    const html = `<!DOCTYPE html>
+<html lang="${esc(i18n.language)}">
+<head>
+  <title>${esc(customer.name)}</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 20px; color: #000; background: #fff; }
+    .controls { display: flex; gap: 12px; margin-bottom: 20px; }
+    .btn { padding: 10px 20px; border: 1px solid #ddd; border-radius: 6px; background: #f5f5f5; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn-primary { background: #2f6df6; color: white; border-color: #2f6df6; }
+    h1 { font-size: 24px; margin-bottom: 4px; }
+    h2 { font-size: 16px; font-weight: 600; margin: 24px 0 12px; }
+    .subtitle { font-size: 14px; color: #666; margin-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 8px 6px; border-bottom: 2px solid #000; font-weight: 600; font-size: 13px; }
+    td { padding: 8px 6px; border-bottom: 1px solid #ddd; font-size: 13px; vertical-align: top; }
+    tr.cont td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr.strong td { font-weight: 600; font-size: 15px; }
+    tr.sub td { color: #555; }
+    .empty { color: #888; }
+    .total-row td { border-top: 2px solid #000; border-bottom: 2px solid #000; font-weight: 600; padding-top: 12px; padding-bottom: 12px; }
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      th, td { padding: 6px 3px; font-size: 11px; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 14px; }
+    }
+    @media print {
+      body { padding: 0; }
+      .controls { display: none; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; }
+    }
+    @page { size: A4; margin: 12mm; }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <button class="btn btn-primary" onclick="window.print()">${esc(t('customerPrint.print'))}</button>
+    <button class="btn" onclick="window.close()">${esc(t('customerPrint.close'))}</button>
+  </div>
+  <h1>${esc(customer.name)}</h1>
+  <div class="subtitle">${esc(t('customerPrint.generated', { date: generated }))} · ${esc(periodLabel)}</div>
+  ${owedBlock}
+  ${ordersBlock}
+  ${paymentsBlock}
+</body>
+</html>`
+
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) { alert(t('customerPrint.allowPopups')); return }
+    const blob = new Blob([html], { type: 'text/html' })
+    const url = URL.createObjectURL(blob)
+    printWindow.location.href = url
+    printWindow.onload = () => {
+      URL.revokeObjectURL(url)
+      printWindow.focus()
+      const isDesktop = printWindow.matchMedia && !printWindow.matchMedia('(max-width: 768px)').matches
+      if (isDesktop) printWindow.print()
+    }
+  }
+
   // Compact layout constants
   const DATE_COL = 55 // px (smaller; pulls middle text left)
   const LINE_GAP = 4  // tighter than default
@@ -476,6 +700,15 @@ export default function CustomerDetailPage() {
         >
           {t('edit')}
         </Link>
+        <button
+          onClick={openPrintDialog}
+          className="helper"
+          style={{ background:'none', border:'none', padding:0, cursor:'pointer', fontSize:14, lineHeight:1 }}
+          title={t('printDialog.printToPdf')}
+          aria-label={t('printDialog.printToPdf')}
+        >
+          🖨️
+        </button>
         <div style={{ flex: 1 }} />
         <button
           onClick={() => navigate('/admin', { state: { openTab: 'ui-settings', uiSection: 'customer-detail' } })}
@@ -1361,6 +1594,16 @@ export default function CustomerDetailPage() {
           onSave={handleDeliverySave}
         />
       )}
+
+      <PrintDialog
+        isOpen={!!printOptions}
+        onClose={() => setPrintOptions(null)}
+        options={printOptions}
+        onPrint={printCustomer}
+        defaultPeriod="all"
+        sortMode="orderDate"
+        orderSelection
+      />
     </div>
   )
 }
