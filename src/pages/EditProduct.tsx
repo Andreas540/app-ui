@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '../contexts/LocaleContext'
 import SuggestInput from '../components/SuggestInput'
+import InputGoodsSection, { type InputGoodsHandle } from '../components/InputGoodsSection'
 import { listProducts, updateProduct, listProductCategories, createProductCategory, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { optLabel } from '../lib/productOptions'
 import { ImagePicker } from '../components/ImagePicker'
@@ -32,6 +33,8 @@ export default function EditProduct() {
   const showVariant     = pageFields.variant             !== false
   const showVariant2    = pageFields.variant_2           !== false
   const showUnitTracking = pageFields.unit_tracking      !== false
+  const showInputGoods   = pageFields.input_goods        !== false
+  const inputGoodsRef = useRef<InputGoodsHandle>(null)
   const preselectedId = searchParams.get('id') || ''
   const [products, setProducts] = useState<ProductWithCost[]>([])
   const [loading, setLoading] = useState(true)
@@ -227,6 +230,8 @@ export default function EditProduct() {
     if (!name) { alert(t('products.alertEnterName')); return }
     const costNum = parseAmount(costStr)
     if (!Number.isFinite(costNum) || costNum < 0) { alert(t('products.alertEnterValidCost')); return }
+    const inputGoodsError = showInputGoods ? inputGoodsRef.current?.validate() : null
+    if (inputGoodsError) { alert(inputGoodsError); return }
 
     if (costOption === 'specific' && !specificDate) {
       alert(t('products.alertSelectDate'))
@@ -253,6 +258,10 @@ export default function EditProduct() {
         product_subcategory: productSubcategory || null,
         ...(type === 'product' ? { sku: sku || null, barcode: barcode || null, variant: variant || null, variant_2: variant2 || null, ...(showUnitTracking ? { unit_tracking: unitTracking } : {}) } : {}),
       })
+      if (showInputGoods && inputGoodsRef.current) {
+        try { await inputGoodsRef.current.save(selected.id) }
+        catch (e: any) { alert(t('products.inputGoodsSaveFailed', { error: e?.message || '' })) }
+      }
       window.dispatchEvent(new Event('product-saved'))
 
       let message = t('products.updatedProduct', { product: res.product.name })
@@ -441,27 +450,6 @@ export default function EditProduct() {
         </div>
       )}
 
-      {type === 'product' && showUnitTracking && (
-        <div style={{ marginTop: 12 }}>
-          <label>{t('products.unitTracking')}</label>
-          <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>
-            {(['none', 'on_promote', 'serialized_intake'] as const).map(mode => (
-              <label key={mode} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-                <input type="radio" name="unit_tracking" value={mode} checked={unitTracking === mode} onChange={() => setUnitTracking(mode)} style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0 }} />
-                <span>
-                  <span style={{ display: 'block', fontWeight: 500 }}>
-                    {mode === 'none' ? t('products.unitTrackingNone') : mode === 'on_promote' ? t('products.unitTrackingOnPromote') : t('products.unitTrackingSerializedIntake')}
-                  </span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>
-                    {mode === 'none' ? t('products.unitTrackingNoneDesc') : mode === 'on_promote' ? t('products.unitTrackingOnPromoteDesc') : t('products.unitTrackingSerializedIntakeDesc')}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
-
       {type === 'product' && (
         <div style={{ marginTop: 12 }}>
           <label>{t('products.servicePrice')}</label>
@@ -558,6 +546,33 @@ export default function EditProduct() {
           )}
         </div>
       </div>
+
+      {/* Input goods — breaks the production cost per unit down */}
+      {showInputGoods && (
+        <InputGoodsSection ref={inputGoodsRef} productId={selected?.id ?? null} productionCost={parseAmount(costStr)} />
+      )}
+
+      {/* Unit tracking — below prices and input goods, as on New Product */}
+      {type === 'product' && showUnitTracking && (
+        <div style={{ marginTop: 12 }}>
+          <label>{t('products.unitTracking')}</label>
+          <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>
+            {(['none', 'on_promote', 'serialized_intake'] as const).map(mode => (
+              <label key={mode} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+                <input type="radio" name="unit_tracking" value={mode} checked={unitTracking === mode} onChange={() => setUnitTracking(mode)} style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0 }} />
+                <span>
+                  <span style={{ display: 'block', fontWeight: 500 }}>
+                    {mode === 'none' ? t('products.unitTrackingNone') : mode === 'on_promote' ? t('products.unitTrackingOnPromote') : t('products.unitTrackingSerializedIntake')}
+                  </span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>
+                    {mode === 'none' ? t('products.unitTrackingNoneDesc') : mode === 'on_promote' ? t('products.unitTrackingOnPromoteDesc') : t('products.unitTrackingSerializedIntakeDesc')}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {allowSupplierAvgCost && (
         <div style={{ marginTop: 20, padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>

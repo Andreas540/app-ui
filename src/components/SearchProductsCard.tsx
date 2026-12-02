@@ -32,11 +32,14 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
 
   const showVariant      = pageFields.variant        !== false
   const showVariant2     = pageFields.variant_2      !== false
-  const showUnitTracking = pageFields.unit_tracking  !== false
+  // Table columns have their own settings, separate from the form fields. Unit tracking
+  // falls back to the form setting, which used to control both; Input goods is opt-in.
+  const showUnitTracking = (pageFields.unit_tracking_list ?? pageFields.unit_tracking) !== false
+  const showInputGoods   = pageFields.input_goods_list === true
   const showProductTab   = pageFields.show_product_tab !== false
   const showServiceTab   = pageFields.show_service_tab !== false
 
-  type SortCol = 'name' | 'variant' | 'variant_2' | 'unit' | 'price' | 'cost'
+  type SortCol = 'name' | 'variant' | 'variant_2' | 'unit' | 'price' | 'cost' | 'ig'
 
   const [open, setOpen]           = useState(defaultOpen || hideHeader)
   const [loading, setLoading]     = useState(false)
@@ -126,6 +129,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
         else if (sortCol === 'unit') v = (a.unit_tracking ?? '').localeCompare(b.unit_tracking ?? '')
         else if (sortCol === 'price') v = Number(a.price_amount ?? 0) - Number(b.price_amount ?? 0)
         else if (sortCol === 'cost') v = Number(a.cost ?? 0) - Number(b.cost ?? 0)
+        else if (sortCol === 'ig') v = Number(a.input_goods_cost ?? -1) - Number(b.input_goods_cost ?? -1)
         return sortDir === 'asc' ? v : -v
       })
       return arr.map(p => ({ type: 'row' as const, product: p }))
@@ -195,7 +199,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   }
 
   // Columns after the image and name columns, for full-width cells.
-  const restCols = (listCategory === 'product' ? (showVariant ? 1 : 0) + (showVariant2 ? 1 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2
+  const restCols = (listCategory === 'product' ? (showVariant ? 1 : 0) + (showVariant2 ? 1 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2 + (showInputGoods ? 1 : 0)
 
   const tabs = ([
     showProductTab && { key: 'product' as const, label: t('products.allProducts') },
@@ -283,6 +287,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                       {listCategory === 'service' && <th onClick={() => toggleSort('unit')} style={thStyle('unit', 'right')}>{t('products.duration')}{thArrow('unit')}</th>}
                       <th onClick={() => toggleSort('price')} style={thStyle('price', 'right')}>{t('products.servicePrice')}{thArrow('price')}</th>
                       <th onClick={() => toggleSort('cost')} style={thStyle('cost', 'right')}>{listCategory === 'service' ? t('products.directServiceCost') : labelProductCost}{thArrow('cost')}</th>
+                      {showInputGoods && <th onClick={() => toggleSort('ig')} style={thStyle('ig', 'right')}>{t('products.inputGoods')}{thArrow('ig')}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -348,6 +353,11 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                             )}
                             {fmtMoney(entry.product.cost ?? 0, 3)}
                           </td>
+                          {showInputGoods && (
+                            <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: entry.product.input_goods_cost != null ? undefined : 'var(--text-secondary)' }}>
+                              {entry.product.input_goods_cost != null ? fmtMoney(Number(entry.product.input_goods_cost)) : '—'}
+                            </td>
+                          )}
                         </tr>
                       )
                     })}

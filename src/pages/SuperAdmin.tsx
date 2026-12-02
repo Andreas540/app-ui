@@ -1682,10 +1682,10 @@ async function handleSaveStripeCustomerId() {
                               onClick={() => {
                                 const existing = (bt.config_defaults as any)?.pages?.[page.id]?.fields ?? {}
                                 const baseDefaults = page.id === 'new-product'
-                                  ? { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true, show_product_tab: true, show_service_tab: true }
+                                  ? { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true, input_goods: true, show_product_tab: true, show_service_tab: true }
                                   : page.id === 'supply-chain'
                                   ? { demand: true, recentDeliveries: true, production: true, notDelivered: true, warehouse: true, inCustoms: true, inTransit: true, orderedFromSuppliers: true }
-                                  : { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true }
+                                  : { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true, input_goods: true }
                                 const merged = { ...baseDefaults, ...existing }
                                 setBtFieldConfig(merged)
                                 if (page.id === 'edit-product') {
@@ -2060,23 +2060,6 @@ async function handleSaveStripeCustomerId() {
                   {/* Configurable: Unit Tracking — product only */}
 
                   </div>
-                  {btPreviewTab === 'product' && (() => {
-                    const showUT = btFieldConfig.unit_tracking !== false
-                    return (
-                      <div style={{ position: 'relative', opacity: showUT ? 1 : 0.35, marginBottom: 12, border: `1px solid ${showUT ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, padding: '8px 10px 4px' }}>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Unit tracking</div>
-                        {[40, 55, 65].map(w => (
-                          <div key={w} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
-                            <div style={{ width: 13, height: 13, borderRadius: '50%', border: '1px solid var(--border)', flexShrink: 0 }} />
-                            <div style={{ height: 8, background: 'var(--border)', borderRadius: 3, opacity: 0.5, width: `${w}%` }} />
-                          </div>
-                        ))}
-                        <button onClick={() => setBtFieldConfig(prev => ({ ...prev, unit_tracking: !showUT }))} style={{ position: 'absolute', top: 6, right: 6, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}>
-                          {showUT ? 'Hide' : 'Show'}
-                        </button>
-                      </div>
-                    )
-                  })()}
 
                   {/* Non-configurable: cost fields */}
                   {btPreviewTab === 'product' ? (
@@ -2112,6 +2095,36 @@ async function handleSaveStripeCustomerId() {
                       </div>
                     </>
                   )}
+                  {(() => {
+                    const igCfg = btPreviewTab === 'service' ? btFieldConfigService : btFieldConfig
+                    const setIgCfg = btPreviewTab === 'service' ? setBtFieldConfigService : setBtFieldConfig
+                    const showIG = igCfg.input_goods !== false
+                    return (
+                      <div style={{ position: 'relative', opacity: showIG ? 1 : 0.35, marginBottom: 12, border: `1px solid ${showIG ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, padding: '8px 10px' }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>▶ {t('products.inputGoods')}</div>
+                        <button onClick={() => setIgCfg(prev => ({ ...prev, input_goods: !showIG }))} style={{ position: 'absolute', top: 6, right: 6, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}>
+                          {showIG ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    )
+                  })()}
+                  {btPreviewTab === 'product' && (() => {
+                    const showUT = btFieldConfig.unit_tracking !== false
+                    return (
+                      <div style={{ position: 'relative', opacity: showUT ? 1 : 0.35, marginBottom: 12, border: `1px solid ${showUT ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, padding: '8px 10px 4px' }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Unit tracking</div>
+                        {[40, 55, 65].map(w => (
+                          <div key={w} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
+                            <div style={{ width: 13, height: 13, borderRadius: '50%', border: '1px solid var(--border)', flexShrink: 0 }} />
+                            <div style={{ height: 8, background: 'var(--border)', borderRadius: 3, opacity: 0.5, width: `${w}%` }} />
+                          </div>
+                        ))}
+                        <button onClick={() => setBtFieldConfig(prev => ({ ...prev, unit_tracking: !showUT }))} style={{ position: 'absolute', top: 6, right: 6, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}>
+                          {showUT ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    )
+                  })()}
                   <div style={{ display: 'flex', gap: 8, opacity: 0.4 }}>
                     <div style={{ height: 36, width: 80, background: 'var(--primary)', borderRadius: 6 }} />
                     <div style={{ height: 36, width: 60, background: 'var(--border)', borderRadius: 6 }} />
@@ -2243,23 +2256,6 @@ async function handleSaveStripeCustomerId() {
                   {/* Configurable: Unit Tracking (product tab only) */}
 
                   </div>
-                  {btPreviewTab === 'product' && (() => {
-                    const showUT = btFieldConfig.unit_tracking !== false
-                    return (
-                      <div style={{ position: 'relative', opacity: showUT ? 1 : 0.35, marginBottom: 12, border: `1px solid ${showUT ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, padding: '8px 10px 4px' }}>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Unit tracking</div>
-                        {[40, 55, 65].map(w => (
-                          <div key={w} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
-                            <div style={{ width: 13, height: 13, borderRadius: '50%', border: '1px solid var(--border)', flexShrink: 0 }} />
-                            <div style={{ height: 8, background: 'var(--border)', borderRadius: 3, opacity: 0.5, width: `${w}%` }} />
-                          </div>
-                        ))}
-                        <button onClick={() => setBtFieldConfig(prev => ({ ...prev, unit_tracking: !showUT }))} style={{ position: 'absolute', top: 6, right: 6, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}>
-                          {showUT ? 'Hide' : 'Show'}
-                        </button>
-                      </div>
-                    )
-                  })()}
 
                   {/* Non-configurable: price/cost fields (layout differs per tab) */}
                   {btPreviewTab === 'product' ? (
@@ -2295,8 +2291,40 @@ async function handleSaveStripeCustomerId() {
                       </div>
                     </>
                   )}
+                  {(() => {
+                    const showIG = btFieldConfig.input_goods !== false
+                    return (
+                      <div style={{ position: 'relative', opacity: showIG ? 1 : 0.35, marginBottom: 12, border: `1px solid ${showIG ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, padding: '8px 10px' }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>▶ {t('products.inputGoods')}</div>
+                        <button onClick={() => setBtFieldConfig(prev => ({ ...prev, input_goods: !showIG }))} style={{ position: 'absolute', top: 6, right: 6, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}>
+                          {showIG ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    )
+                  })()}
+                  {btPreviewTab === 'product' && (() => {
+                    const showUT = btFieldConfig.unit_tracking !== false
+                    return (
+                      <div style={{ position: 'relative', opacity: showUT ? 1 : 0.35, marginBottom: 12, border: `1px solid ${showUT ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, padding: '8px 10px 4px' }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Unit tracking</div>
+                        {[40, 55, 65].map(w => (
+                          <div key={w} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
+                            <div style={{ width: 13, height: 13, borderRadius: '50%', border: '1px solid var(--border)', flexShrink: 0 }} />
+                            <div style={{ height: 8, background: 'var(--border)', borderRadius: 3, opacity: 0.5, width: `${w}%` }} />
+                          </div>
+                        ))}
+                        <button onClick={() => setBtFieldConfig(prev => ({ ...prev, unit_tracking: !showUT }))} style={{ position: 'absolute', top: 6, right: 6, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}>
+                          {showUT ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    )
+                  })()}
 
-                  {/* All products / services table */}
+                  {/* All products / services table — columns have their own settings */}
+                  {(() => {
+                    const showUTList = (btFieldConfig.unit_tracking_list ?? btFieldConfig.unit_tracking) !== false
+                    const showIGList = btFieldConfig.input_goods_list === true
+                    return (
                   <div style={{ marginTop: 16, marginBottom: 12 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
                       {btPreviewTab === 'service' ? 'All services' : 'All products'}
@@ -2305,7 +2333,7 @@ async function handleSaveStripeCustomerId() {
                       <thead>
                         <tr>
                           <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0', borderBottom: '1px solid var(--border)', textAlign: 'left' }}>{t('name')}</th>
-                          {btPreviewTab === 'product' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'left' }}>{t('products.unitTracking')}</th>}
+                          {btPreviewTab === 'product' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'left', opacity: showUTList ? 1 : 0.35 }}>{t('products.unitTracking')}<button onClick={() => setBtFieldConfig(prev => ({ ...prev, unit_tracking_list: !showUTList }))} style={{ display: 'block', marginTop: 2, height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showUTList ? 'Hide' : 'Show'}</button></th>}
                           {btPreviewTab === 'service' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>{t('products.duration')}</th>}
                           <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>{t('products.servicePrice')}</th>
                           <th style={{ fontSize: 11, fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>
@@ -2321,21 +2349,25 @@ async function handleSaveStripeCustomerId() {
                               />
                             )}
                           </th>
+                          <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', opacity: showIGList ? 1 : 0.35 }}>{t('products.inputGoods')}<button onClick={() => setBtFieldConfig(prev => ({ ...prev, input_goods_list: !showIGList }))} style={{ display: 'block', marginTop: 2, marginLeft: 'auto', height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showIGList ? 'Hide' : 'Show'}</button></th>
                         </tr>
                       </thead>
                       <tbody>
                         {[70, 55, 45].map(w => (
                           <tr key={w}>
                             <td style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: `${w}%`, background: 'var(--border)', borderRadius: 3 }} /></td>
-                            {btPreviewTab === 'product' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 28, background: 'var(--border)', borderRadius: 3 }} /></td>}
+                            {btPreviewTab === 'product' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', opacity: showUTList ? 1 : 0.35 }}><div style={{ height: 8, width: 28, background: 'var(--border)', borderRadius: 3 }} /></td>}
                             {btPreviewTab === 'service' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 28, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>}
                             <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
                             <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
+                            <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)', opacity: showIGList ? 1 : 0.35 }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+                    )
+                  })()}
 
                   {/* Non-configurable: image + buttons */}
                   <div style={{ height: 36, background: 'var(--input-bg, #fff)', border: '1px solid var(--border)', borderRadius: 6, opacity: 0.4, marginBottom: 12 }} />

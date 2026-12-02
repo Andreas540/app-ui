@@ -38,7 +38,13 @@ const TENANT_ID = authz.tenantId;
     const rows = await sql`
       SELECT id, name, cost, category, duration_minutes, price_amount, currency, external_service_id,
              product_category, product_subcategory, sku, barcode, variant, variant_2, unit_tracking, cost_method,
-             (image_data IS NOT NULL AND image_data != '') AS has_image
+             (image_data IS NOT NULL AND image_data != '') AS has_image,
+             -- Input goods cost per unit: active recipe × each input good's current cost (null = no recipe)
+             (SELECT SUM(bi.qty_per_unit * COALESCE(mp.cost, 0))
+                FROM product_boms pb
+                JOIN bom_items bi ON bi.bom_id = pb.id
+                JOIN products mp  ON mp.id = bi.input_product_id
+               WHERE pb.tenant_id = ${TENANT_ID} AND pb.product_id = products.id AND pb.is_active) AS input_goods_cost
       FROM products
       WHERE tenant_id = ${TENANT_ID}
         AND (product_kind IS NULL OR product_kind = 'standard')
