@@ -16,6 +16,8 @@ interface PrintDialogProps {
   sortMode?: 'customer' | 'orderDate'
   /** Show "Select orders" (All / Pending / Delivered) while the 'orders' section is ticked. */
   orderSelection?: boolean
+  /** Which "Select orders" option is chosen when the dialog opens. Default: all. */
+  defaultOrderSelection?: 'all' | 'pending' | 'delivered'
 }
 
 export type TimePeriod = 'currentMonth' | 'all' | 'thisYear' | 'lastMonth' | 'lastThreeMonths' | 'custom'
@@ -33,12 +35,12 @@ const checkInput: CSSProperties = {
   cursor: 'pointer', width: 16, height: 16, margin: 0, flexShrink: 0,
 }
 
-export default function PrintDialog({ isOpen, onClose, options, onPrint, defaultPeriod = 'currentMonth', sortMode = 'customer', orderSelection = false }: PrintDialogProps) {
+export default function PrintDialog({ isOpen, onClose, options, onPrint, defaultPeriod = 'currentMonth', sortMode = 'customer', orderSelection = false, defaultOrderSelection = 'all' }: PrintDialogProps) {
   const { t } = useTranslation()
   const [localOptions, setLocalOptions] = useState<PrintOptions | null>(options)
   const [timePeriod, setTimePeriod] = useState<TimePeriod>(defaultPeriod)
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
-  const [orderSel, setOrderSel] = useState<'all' | 'pending' | 'delivered'>('all')
+  const [orderSel, setOrderSel] = useState<'all' | 'pending' | 'delivered'>(defaultOrderSelection)
   const [customFrom, setCustomFrom] = useState('')
   const [customTo,   setCustomTo]   = useState('')
   const [sortByDate, setSortByDate] = useState(false)
@@ -50,7 +52,7 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint, default
     if (isOpen) {
       setTimePeriod(defaultPeriod)
       setSortOrder('desc')
-      setOrderSel('all')
+      setOrderSel(defaultOrderSelection)
       setCustomFrom('')
       setCustomTo('')
       setSortByDate(false)

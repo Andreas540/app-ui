@@ -466,9 +466,10 @@ export default function CustomerDetailPage() {
   function openPrintDialog() {
     setPrintOptions({
       sections: [
-        { id: 'owed',     title: t('customerPrint.owedByCustomer'), selected: true },
+        // Orders only by default; the other two are a tick away.
+        { id: 'owed',     title: t('customerPrint.owedByCustomer'), selected: false },
         { id: 'orders',   title: t('customerPrint.orders'),         selected: true },
-        { id: 'payments', title: t('customerPrint.payments'),       selected: true },
+        { id: 'payments', title: t('customerPrint.payments'),       selected: false },
       ],
     })
   }
@@ -1603,6 +1604,7 @@ export default function CustomerDetailPage() {
         defaultPeriod="all"
         sortMode="orderDate"
         orderSelection
+        defaultOrderSelection="pending"
       />
     </div>
   )
