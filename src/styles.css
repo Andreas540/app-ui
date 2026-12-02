@@ -769,6 +769,15 @@ button.primary:focus-visible,
   text-decoration: none;
 }
 
+/* Input goods rows on New / Edit Product: input good | qty per unit | cost.
+   minmax(0, …) so a long name or a focused field never widens the page on mobile. */
+.input-goods-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
 /* ===================== Segmented Toggle =====================
    The canonical "pick one of these" control. Two shapes:
 

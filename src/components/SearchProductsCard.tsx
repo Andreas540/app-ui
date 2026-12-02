@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { listProducts, type ProductWithCost } from '../lib/api'
+import { listProducts, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import ProductDetailModal from './ProductDetailModal'
-import { getUserPref, setUserPref } from '../lib/userPrefs'
+import { getUserPref, getUserJsonPref, setUserPref } from '../lib/userPrefs'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
 // Remembered per user in this browser (lib/userPrefs).
 const PREF_VIEW   = 'products_list_view'    // 'list' | 'grouped'
 const PREF_IMAGES = 'products_list_images'  // 'on' | 'off'
+const PREF_IG_COLS = 'products_list_ig_columns' // InputGoodColumn[] as JSON
+
+/** A column the user adds to the table: the cost of the listed input goods in each
+ *  product's recipe (qty × the input good's current cost), summed when several match.
+ *  E.g. "Device" collecting Device and Device Big. Totals are not affected. */
+type InputGoodColumn = { id: string; name: string; goodIds: string[] }
+type RecipeLine = { product_id: string; input_product_id: string; input_name: string; qty_per_unit: number; cost: number }
+const isColumns = (v: unknown): v is InputGoodColumn[] =>
+  Array.isArray(v) && v.every(c => c && typeof c.id === 'string' && typeof c.name === 'string' && Array.isArray(c.goodIds))
 
 /** Products group when their names are identical, ignoring only spaces at the
  *  ends and repeated spaces. Case matters: "new product" and "New Product" stay apart. */
@@ -32,11 +41,14 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
 
   const showVariant      = pageFields.variant        !== false
   const showVariant2     = pageFields.variant_2      !== false
-  const showUnitTracking = pageFields.unit_tracking  !== false
+  // Table columns have their own settings, separate from the form fields. Unit tracking
+  // falls back to the form setting, which used to control both; Input goods is opt-in.
+  const showUnitTracking = (pageFields.unit_tracking_list ?? pageFields.unit_tracking) !== false
+  const showInputGoods   = pageFields.input_goods_list === true
   const showProductTab   = pageFields.show_product_tab !== false
   const showServiceTab   = pageFields.show_service_tab !== false
 
-  type SortCol = 'name' | 'variant' | 'variant_2' | 'unit' | 'price' | 'cost'
+  type SortCol = 'name' | 'variant' | 'variant_2' | 'unit' | 'price' | 'cost' | 'ig' | `col:${string}`
 
   const [open, setOpen]           = useState(defaultOpen || hideHeader)
   const [loading, setLoading]     = useState(false)
@@ -49,13 +61,20 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   function setShowImages(v: boolean) { setShowImagesState(v); setUserPref(PREF_IMAGES, v ? 'on' : 'off') }
   function setView(v: 'list' | 'grouped') { setViewState(v); setUserPref(PREF_VIEW, v) }
   const [detailProduct, setDetailProduct] = useState<ProductWithCost | null>(null)
+
+  // Input-good columns, remembered per user in this browser.
+  const [igColumns, setIgColumnsState] = useState<InputGoodColumn[]>(() => getUserJsonPref(PREF_IG_COLS, isColumns, []))
+  function setIgColumns(cols: InputGoodColumn[]) { setIgColumnsState(cols); setUserPref(PREF_IG_COLS, JSON.stringify(cols)) }
+  const [recipeLines, setRecipeLines] = useState<RecipeLine[]>([])
+  // Column editor: null = closed; id '' = a new column.
+  const [colDraft, setColDraft] = useState<InputGoodColumn | null>(null)
   const [sortCol, setSortCol]     = useState<SortCol>('name')
   const [sortDir, setSortDir]     = useState<'asc' | 'desc'>('asc')
   const fetchedRef = useRef(false)
 
   function toggleSort(col: SortCol) {
     if (sortCol === col) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortCol(col); setSortDir(col === 'price' || col === 'cost' ? 'desc' : 'asc') }
+    else { setSortCol(col); setSortDir(col === 'price' || col === 'cost' || col === 'ig' || col.startsWith('col:') ? 'desc' : 'asc') }
   }
 
   function thStyle(col: SortCol, align: 'left' | 'right' = 'left') {
@@ -77,11 +96,49 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
     if (!open || fetchedRef.current) return
     fetchedRef.current = true
     setLoading(true)
-    listProducts()
-      .then(({ products: raw }) => setProducts(raw.filter(p => p.product_kind !== 'addon')))
+    Promise.all([
+      listProducts().then(({ products: raw }) => setProducts(raw.filter(p => p.product_kind !== 'addon'))),
+      fetch(`${BASE}/api/product-bom?all=1`, { headers: getAuthHeaders() })
+        .then(r => r.ok ? r.json() : { items: [] })
+        .then(d => setRecipeLines(d.items ?? [])),
+    ])
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [open])
+
+  const inputGoods = useMemo(() =>
+    products.filter(p => p.category === 'material').sort((a, b) => a.name.localeCompare(b.name)),
+    [products]
+  )
+  const linesByProduct = useMemo(() => {
+    const m = new Map<string, RecipeLine[]>()
+    for (const l of recipeLines) m.set(l.product_id, [...(m.get(l.product_id) ?? []), l])
+    return m
+  }, [recipeLines])
+  /** Cost of a column's input goods in a product's recipe; null when none of them is in it. */
+  function colValue(col: InputGoodColumn, productId: string): { cost: number; names: string } | null {
+    const hits = (linesByProduct.get(productId) ?? []).filter(l => col.goodIds.includes(l.input_product_id))
+    if (!hits.length) return null
+    return {
+      cost: hits.reduce((s, l) => s + l.qty_per_unit * l.cost, 0),
+      names: hits.map(l => `${l.input_name} × ${l.qty_per_unit}`).join(', '),
+    }
+  }
+
+  function saveColDraft() {
+    if (!colDraft) return
+    const name = colDraft.name.trim()
+    if (!name || colDraft.goodIds.length === 0) return
+    const col = { ...colDraft, name, id: colDraft.id || `c${Date.now()}` }
+    setIgColumns(colDraft.id ? igColumns.map(c => c.id === col.id ? col : c) : [...igColumns, col])
+    setColDraft(null)
+  }
+  function deleteColDraft() {
+    if (!colDraft?.id) return
+    setIgColumns(igColumns.filter(c => c.id !== colDraft.id))
+    if (sortCol === `col:${colDraft.id}`) setSortCol('name')
+    setColDraft(null)
+  }
 
   const filtered = useMemo(() =>
     products.filter(p => (p.category ?? 'product') === listCategory),
@@ -118,22 +175,40 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   const sorted: Entry[] = useMemo(() => {
     if (sortCol !== 'name') {
       // Flat sort — no category grouping
+      // The value a column shows; null for an empty cell ("—"), which always sorts last.
+      const col = sortCol.startsWith('col:') ? igColumns.find(c => `col:${c.id}` === sortCol) : undefined
+      const num = (x: unknown) => x == null || x === '' ? null : Number(x)
+      const valueOf = (p: ProductWithCost): string | number | null => {
+        switch (sortCol) {
+          case 'variant':   return p.variant || null
+          case 'variant_2': return p.variant_2 || null
+          // The services tab shows Duration in this column, products show Unit tracking.
+          case 'unit':      return listCategory === 'service' ? num(p.duration_minutes) : (p.unit_tracking ?? 'none')
+          case 'price':     return num(p.price_amount)
+          case 'cost':      return num(p.cost)
+          case 'ig':        return num(p.input_goods_cost)
+          default:          return col ? colValue(col, p.id)?.cost ?? null : null
+        }
+      }
       const arr = [...searchFiltered]
       arr.sort((a, b) => {
-        let v = 0
-        if (sortCol === 'variant')   v = (a.variant ?? '').localeCompare(b.variant ?? '')
-        else if (sortCol === 'variant_2') v = (a.variant_2 ?? '').localeCompare(b.variant_2 ?? '')
-        else if (sortCol === 'unit') v = (a.unit_tracking ?? '').localeCompare(b.unit_tracking ?? '')
-        else if (sortCol === 'price') v = Number(a.price_amount ?? 0) - Number(b.price_amount ?? 0)
-        else if (sortCol === 'cost') v = Number(a.cost ?? 0) - Number(b.cost ?? 0)
-        return sortDir === 'asc' ? v : -v
+        const va = valueOf(a), vb = valueOf(b)
+        if (va == null || vb == null) {
+          if (va != null) return -1
+          if (vb != null) return 1
+        } else {
+          const v = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))
+          if (v !== 0) return sortDir === 'asc' ? v : -v
+        }
+        // Ties (and empty cells) keep name order.
+        return a.name.localeCompare(b.name)
       })
       return arr.map(p => ({ type: 'row' as const, product: p }))
     }
     // Name sort — preserve category grouping
     const dir = sortDir === 'asc' ? 1 : -1
     const uncategorized = searchFiltered.filter(p => !p.product_category).sort((a, b) => dir * a.name.localeCompare(b.name))
-    const cats = [...new Set(searchFiltered.filter(p => p.product_category).map(p => p.product_category!))].sort()
+    const cats = [...new Set(searchFiltered.filter(p => p.product_category).map(p => p.product_category!))].sort((a, b) => dir * a.localeCompare(b))
     return [
       ...uncategorized.map(p => ({ type: 'row' as const, product: p })),
       ...cats.flatMap(cat => [
@@ -141,7 +216,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
         ...searchFiltered.filter(p => p.product_category === cat).sort((a, b) => dir * a.name.localeCompare(b.name)).map(p => ({ type: 'row' as const, product: p })),
       ]),
     ]
-  }, [searchFiltered, sortCol, sortDir])
+  }, [searchFiltered, sortCol, sortDir, listCategory, igColumns, linesByProduct]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Grouped view (products only): within each category section, products with
   // identical names become one expandable row with a sub-row per product. Groups
@@ -160,8 +235,8 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
         if (!byKey.has(k)) byKey.set(k, [])
         byKey.get(k)!.push(p)
       }
-      let keys = [...byKey.keys()]
-      if (sortCol !== 'name') keys = keys.sort((a, b) => a.localeCompare(b))
+      // Map keeps first-appearance order, so groups follow the chosen sort.
+      const keys = [...byKey.keys()]
       for (const k of keys) {
         let members = byKey.get(k)!
         if (members.length === 1) { out.push({ type: 'row', product: members[0] }); continue }
@@ -195,7 +270,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   }
 
   // Columns after the image and name columns, for full-width cells.
-  const restCols = (listCategory === 'product' ? (showVariant ? 1 : 0) + (showVariant2 ? 1 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2
+  const restCols = (listCategory === 'product' ? (showVariant ? 1 : 0) + (showVariant2 ? 1 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2 + (showInputGoods ? 1 : 0) + igColumns.length
 
   const tabs = ([
     showProductTab && { key: 'product' as const, label: t('products.allProducts') },
@@ -262,7 +337,45 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                     <button type="button" className={`seg seg--sm${view === 'grouped' ? ' active' : ''}`} onClick={() => setView('grouped')}>{t('products.viewGrouped')}</button>
                   </div>
                 )}
+                {inputGoods.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {igColumns.map(c => (
+                      <button key={c.id} type="button" className={`chip-toggle${colDraft?.id === c.id ? ' active' : ''}`} onClick={() => setColDraft(colDraft?.id === c.id ? null : { ...c })}>
+                        {c.name} ✎
+                      </button>
+                    ))}
+                    <button type="button" className="helper link-btn" onClick={() => setColDraft(colDraft && !colDraft.id ? null : { id: '', name: '', goodIds: [] })}>
+                      + {t('products.addColumn')}
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {colDraft && (
+                <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+                  <label>{t('products.columnName')}</label>
+                  <input type="text" value={colDraft.name} autoFocus onChange={e => setColDraft({ ...colDraft, name: e.target.value })} style={{ width: '100%' }} />
+                  <div className="helper" style={{ margin: '8px 0 4px' }}>{t('products.columnGoods')}</div>
+                  <div style={{ display: 'grid', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+                    {inputGoods.map(g => (
+                      <label key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', margin: 0 }}>
+                        <input
+                          type="checkbox"
+                          checked={colDraft.goodIds.includes(g.id)}
+                          onChange={e => setColDraft({ ...colDraft, goodIds: e.target.checked ? [...colDraft.goodIds, g.id] : colDraft.goodIds.filter(x => x !== g.id) })}
+                          style={{ width: 18, height: 18, flexShrink: 0 }}
+                        />
+                        <span>{g.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                    <button type="button" className="primary" onClick={saveColDraft} disabled={!colDraft.name.trim() || colDraft.goodIds.length === 0}>{t('save')}</button>
+                    <button type="button" onClick={() => setColDraft(null)}>{t('cancel')}</button>
+                    {colDraft.id && <button type="button" onClick={deleteColDraft} style={{ color: 'var(--color-error)' }}>{t('products.removeColumn')}</button>}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Table */}
@@ -282,6 +395,8 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                       {listCategory === 'product' && showUnitTracking && <th onClick={() => toggleSort('unit')} style={thStyle('unit')}>{t('products.unitTracking')}{thArrow('unit')}</th>}
                       {listCategory === 'service' && <th onClick={() => toggleSort('unit')} style={thStyle('unit', 'right')}>{t('products.duration')}{thArrow('unit')}</th>}
                       <th onClick={() => toggleSort('price')} style={thStyle('price', 'right')}>{t('products.servicePrice')}{thArrow('price')}</th>
+                      {igColumns.map(c => <th key={c.id} onClick={() => toggleSort(`col:${c.id}`)} style={thStyle(`col:${c.id}`, 'right')}>{c.name}{thArrow(`col:${c.id}`)}</th>)}
+                      {showInputGoods && <th onClick={() => toggleSort('ig')} style={thStyle('ig', 'right')}>{t('products.inputGoods')}{thArrow('ig')}</th>}
                       <th onClick={() => toggleSort('cost')} style={thStyle('cost', 'right')}>{listCategory === 'service' ? t('products.directServiceCost') : labelProductCost}{thArrow('cost')}</th>
                     </tr>
                   </thead>
@@ -340,6 +455,19 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                             </td>
                           )}
                           <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{entry.product.price_amount != null ? fmtMoney(entry.product.price_amount) : '—'}</td>
+                          {igColumns.map(c => {
+                            const v = colValue(c, entry.product.id)
+                            return (
+                              <td key={c.id} title={v?.names} style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: v ? undefined : 'var(--text-secondary)' }}>
+                                {v ? fmtMoney(v.cost) : '—'}
+                              </td>
+                            )
+                          })}
+                          {showInputGoods && (
+                            <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: entry.product.input_goods_cost != null ? undefined : 'var(--text-secondary)' }}>
+                              {entry.product.input_goods_cost != null ? fmtMoney(Number(entry.product.input_goods_cost)) : '—'}
+                            </td>
+                          )}
                           <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                             {entry.product.cost_method && entry.product.cost_method !== 'manual' && (
                               <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 10, background: 'var(--primary-light, #dbeafe)', color: 'var(--primary, #2563eb)', fontWeight: 600, marginRight: 6 }}>

@@ -6,8 +6,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { useCurrency } from '../lib/useCurrency'
 
-type MaterialProduct = { id: string; name: string; category: string }
+type MaterialProduct = { id: string; name: string; category: string; cost?: number | null }
 
 type BomItem = {
   id: number
@@ -26,6 +27,10 @@ function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netli
 
 export default function TenantAdminRecipesTab() {
   const { t } = useTranslation()
+  const { fmtMoney, fmtInput, parseAmount } = useCurrency()
+  // Input-good costs keep up to 3 decimals (products.cost is numeric(11,3)).
+  const costDecimals = (c: number) => Math.abs(Math.round(c * 100) - c * 100) < 1e-9 ? 2 : 3
+  const cleanCost = (s: string) => s.replace(/[^\d.,]/g, '')
 
   // ── All products (products + services) and materials ───────────────────────
   const [allProducts, setAllProducts] = useState<MaterialProduct[]>([])
@@ -34,9 +39,11 @@ export default function TenantAdminRecipesTab() {
 
   // ── Materials section ───────────────────────────────────────────────────────
   const [newMatName, setNewMatName] = useState('')
+  const [newMatCost, setNewMatCost] = useState('')
   const [savingMat, setSavingMat] = useState(false)
   const [editingMatId, setEditingMatId] = useState<string | null>(null)
   const [editingMatName, setEditingMatName] = useState('')
+  const [editingMatCost, setEditingMatCost] = useState('')
   const [deletingMatId, setDeletingMatId] = useState<string | null>(null)
 
   // ── Recipes section ─────────────────────────────────────────────────────────
@@ -74,7 +81,7 @@ export default function TenantAdminRecipesTab() {
       const res = await fetch(`${apiBase()}/api/product`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-        body: JSON.stringify({ name, cost: 0, category: 'material' }),
+        body: JSON.stringify({ name, cost: parseAmount(newMatCost), category: 'material' }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -82,6 +89,7 @@ export default function TenantAdminRecipesTab() {
         return
       }
       setNewMatName('')
+      setNewMatCost('')
       await loadProducts()
     } finally {
       setSavingMat(false)
@@ -96,7 +104,7 @@ export default function TenantAdminRecipesTab() {
       const res = await fetch(`${apiBase()}/api/product`, {
         method: 'PUT',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-        body: JSON.stringify({ id, name }),
+        body: JSON.stringify({ id, name, cost: parseAmount(editingMatCost) }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -218,7 +226,8 @@ export default function TenantAdminRecipesTab() {
   return (
     <div>
       {/* ── Materials ──────────────────────────────────────────────────────── */}
-      <h4 style={{ margin: '0 0 8px' }}>{t('tenantAdmin.recipes.materialsHeader')}</h4>
+      <h4 style={{ margin: '0 0 4px' }}>{t('tenantAdmin.recipes.materialsHeader')}</h4>
+      <p className="helper" style={{ margin: '0 0 8px' }}>{t('products.inputGoodsCostNote')}</p>
 
       {loadingProducts ? (
         <p style={{ color: 'var(--muted)', fontSize: 14 }}>{t('loading')}</p>
@@ -249,7 +258,19 @@ export default function TenantAdminRecipesTab() {
                             if (e.key === 'Enter') renameMaterial(m.id)
                             if (e.key === 'Escape') setEditingMatId(null)
                           }}
-                          style={{ height: 32, flex: 1, maxWidth: 240 }}
+                          style={{ height: 32, flex: 1, minWidth: 0, maxWidth: 240 }}
+                        />
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder={t('products.inputGoodCost')}
+                          value={editingMatCost}
+                          onChange={e => setEditingMatCost(cleanCost(e.target.value))}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') renameMaterial(m.id)
+                            if (e.key === 'Escape') setEditingMatId(null)
+                          }}
+                          style={{ height: 32, width: 90, minWidth: 0 }}
                         />
                         <button onClick={() => renameMaterial(m.id)} disabled={savingMat} style={{ height: 32, padding: '0 10px' }}>
                           {t('save')}
@@ -261,8 +282,11 @@ export default function TenantAdminRecipesTab() {
                     ) : (
                       <>
                         <span style={{ flex: 1 }}>{m.name}</span>
+                        <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                          {fmtMoney(Number(m.cost) || 0, costDecimals(Number(m.cost) || 0))}
+                        </span>
                         <button
-                          onClick={() => { setEditingMatId(m.id); setEditingMatName(m.name) }}
+                          onClick={() => { setEditingMatId(m.id); setEditingMatName(m.name); setEditingMatCost(fmtInput(Number(m.cost) || 0, costDecimals(Number(m.cost) || 0))) }}
                           style={{ height: 32, padding: '0 10px', fontSize: 12 }}
                         >
                           {t('edit')}
@@ -290,7 +314,16 @@ export default function TenantAdminRecipesTab() {
               value={newMatName}
               onChange={e => setNewMatName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && createMaterial()}
-              style={{ height: CONTROL_H, flex: 1, maxWidth: 280 }}
+              style={{ height: CONTROL_H, flex: 1, minWidth: 0, maxWidth: 280 }}
+            />
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder={t('products.inputGoodCost')}
+              value={newMatCost}
+              onChange={e => setNewMatCost(cleanCost(e.target.value))}
+              onKeyDown={e => e.key === 'Enter' && createMaterial()}
+              style={{ height: CONTROL_H, width: 110, minWidth: 0 }}
             />
             <button
               className="primary"

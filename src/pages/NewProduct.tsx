@@ -1,5 +1,5 @@
 // src/pages/NewProduct.tsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { createProduct, listProducts, listProductCategories, createProductCategory, listCoverageProducts, type ProductWithCost, type CoverageProduct, getAuthHeaders } from '../lib/api'
@@ -7,6 +7,7 @@ import AddOnProductForm from './AddOnProductForm'
 import { ImagePicker } from '../components/ImagePicker'
 import SearchProductsCard from '../components/SearchProductsCard'
 import SuggestInput from '../components/SuggestInput'
+import InputGoodsSection, { type InputGoodsHandle } from '../components/InputGoodsSection'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
@@ -92,6 +93,8 @@ export default function NewProduct() {
   const showVariant     = pageFields.variant             !== false
   const showVariant2    = pageFields.variant_2           !== false
   const showUnitTracking = pageFields.unit_tracking      !== false
+  const showInputGoods   = pageFields.input_goods        !== false
+  const inputGoodsRef = useRef<InputGoodsHandle>(null)
   const showProductTab  = pageFields.show_product_tab    !== false
   const showServiceTab  = pageFields.show_service_tab    !== false
 
@@ -221,6 +224,8 @@ export default function NewProduct() {
     const costNum = parseAmount(costStr || '')
     if (!nm) { alert(t('products.alertEnterName')); return }
     if (costMethod === 'manual' && (!Number.isFinite(costNum) || costNum < 0)) { alert(t('products.alertEnterValidCost')); return }
+    const inputGoodsError = showInputGoods ? inputGoodsRef.current?.validate() : null
+    if (inputGoodsError) { alert(inputGoodsError); return }
 
     const durationMinutes = category === 'service' && durationStr
       ? Math.max(1, parseInt(durationStr, 10) || 60)
@@ -230,7 +235,12 @@ export default function NewProduct() {
     try {
       setSaving(true)
       if (category === 'addon') return
-      await createProduct({ name: nm, cost: costNum, category, duration_minutes: durationMinutes, price_amount: priceAmount, image_data: imageData, product_category: productCategory || null, product_subcategory: productSubcategory || null, sku: category === 'product' ? (sku || null) : null, barcode: category === 'product' ? (barcode || null) : null, variant: category === 'product' ? (variant || null) : null, variant_2: category === 'product' ? (variant2 || null) : null, ...(category === 'product' && showUnitTracking ? { unit_tracking: unitTracking } : {}), ...(allowSupplierAvgCost && costMethod !== 'manual' ? { cost_method: costMethod } : {}) })
+      const { product: created } = await createProduct({ name: nm, cost: costNum, category, duration_minutes: durationMinutes, price_amount: priceAmount, image_data: imageData, product_category: productCategory || null, product_subcategory: productSubcategory || null, sku: category === 'product' ? (sku || null) : null, barcode: category === 'product' ? (barcode || null) : null, variant: category === 'product' ? (variant || null) : null, variant_2: category === 'product' ? (variant2 || null) : null, ...(category === 'product' && showUnitTracking ? { unit_tracking: unitTracking } : {}), ...(allowSupplierAvgCost && costMethod !== 'manual' ? { cost_method: costMethod } : {}) })
+      if (showInputGoods && inputGoodsRef.current) {
+        try { await inputGoodsRef.current.save(created.id) }
+        catch (e: any) { alert(t('products.inputGoodsSaveFailed', { error: e?.message || '' })) }
+        inputGoodsRef.current.reset()
+      }
       window.dispatchEvent(new Event('product-saved'))
       alert(t(category === 'service' ? 'products.serviceCreated' : 'products.created'))
       setName('')
@@ -531,6 +541,11 @@ export default function NewProduct() {
         </div>
       )}
 
+      {/* Input goods — breaks the production cost down; below prices */}
+      {category === 'product' && showInputGoods && (
+        <InputGoodsSection ref={inputGoodsRef} productId={null} productionCost={parseAmount(costStr || '')} />
+      )}
+
       {/* Unit tracking — below prices */}
       {category === 'product' && showUnitTracking && (
         <div style={{ marginTop: 12 }}>
@@ -599,6 +614,10 @@ export default function NewProduct() {
         </div>
       )}
 
+      {category === 'service' && showInputGoods && (
+        <InputGoodsSection ref={inputGoodsRef} productId={null} productionCost={parseAmount(costStr || '')} />
+      )}
+
       <ImagePicker
         label={category === 'service' ? t('products.serviceImage') : t('products.productImage')}
         value={imageData}
@@ -609,7 +628,7 @@ export default function NewProduct() {
         <button className="primary" onClick={save} disabled={saving}>
           {saving ? t('saving') : t(category === 'service' ? 'products.saveService' : 'products.saveProduct')}
         </button>
-        <button onClick={() => { setName(''); setCostStr(''); setDurationStr(''); setPriceStr(''); setImageData(null); setProductCategory(''); setProductSubcategory(''); setSku(''); setBarcode(''); setVariant(''); setVariant2('') }} disabled={saving}>
+        <button onClick={() => { inputGoodsRef.current?.reset(); setName(''); setCostStr(''); setDurationStr(''); setPriceStr(''); setImageData(null); setProductCategory(''); setProductSubcategory(''); setSku(''); setBarcode(''); setVariant(''); setVariant2('') }} disabled={saving}>
           {t('clear')}
         </button>
       </div>

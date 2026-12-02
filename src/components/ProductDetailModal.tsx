@@ -78,7 +78,8 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
   const showBarcode      = pageFields.barcode             !== false
   const showCategory     = pageFields.product_category    !== false
   const showSubcategory  = pageFields.product_subcategory !== false
-  const showUnitTracking = pageFields.unit_tracking       !== false
+  // Follows the All Products table setting (the popup opens from that table).
+  const showUnitTracking = (pageFields.unit_tracking_list ?? pageFields.unit_tracking) !== false
 
   const isProduct = (product.category ?? 'product') === 'product'
   const isService = product.category === 'service'

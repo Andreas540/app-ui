@@ -19,6 +19,16 @@ export function getUserPref<T extends string>(base: string, allowed: readonly T[
   return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : fallback
 }
 
+/** A JSON preference; `valid` guards against anything malformed or stale. */
+export function getUserJsonPref<T>(base: string, valid: (v: unknown) => v is T, fallback: T): T {
+  const key = scopedKey(base)
+  if (!key) return fallback
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return valid(v) ? v : fallback
+  } catch { return fallback }
+}
+
 export function setUserPref(base: string, value: string): void {
   const key = scopedKey(base)
   if (key) localStorage.setItem(key, value)
