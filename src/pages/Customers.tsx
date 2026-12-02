@@ -259,10 +259,9 @@ export default function Customers() {
             onBlur={() => setTimeout(() => setFocused(false), 120)}
           />
           {(focused && query && suggestions.length > 0) && (
-            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, borderRadius: 10, background: 'rgba(47,109,246,0.90)', color: '#fff', padding: 6, zIndex: 50, boxShadow: '0 6px 14px rgba(0,0,0,0.25)' }}>
+            <div className="suggest-list">
               {suggestions.map(s => (
-                <button key={s.id} className="primary" onClick={() => pickSuggestion(s.name)}
-                  style={{ width: '100%', background: 'transparent', border: 'none', textAlign: 'left', padding: '8px 10px', color: '#fff', borderRadius: 8, cursor: 'pointer' }}>
+                <button key={s.id} type="button" className="suggest-item" onClick={() => pickSuggestion(s.name)}>
                   {s.name}
                 </button>
               ))}
