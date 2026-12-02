@@ -174,14 +174,18 @@ const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGood
       if (productId) await loadRecipe(productId, list)
     },
     reset() {
-      setRows([]); setSaved([]); setHasRecipe(false)
+      setRows([]); setSaved([]); setHasRecipe(false); setOpen(false)
     },
   }), [rows, goods, saved, hasRecipe, productId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ marginTop: 12 }}>
       <div
-        onClick={() => setOpen(v => !v)}
+        onClick={() => {
+          // Expanding shows the input fields straight away, not just the add link.
+          if (!open && rows.length === 0) setRows([blankRow()])
+          setOpen(!open)
+        }}
         style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}
       >
         <span style={{ fontSize: 'var(--expand-icon-size)', color: 'var(--muted)' }}>{open ? '▼' : '▶'}</span>
@@ -244,29 +248,25 @@ const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGood
                   style={{ minWidth: 0 }}
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+              <div style={{ marginTop: 4 }}>
                 <button type="button" className="helper link-btn" onClick={() => setRows(prev => prev.filter(x => x.key !== r.key))}>
                   – {t('products.removeInputGood')}
                 </button>
-                {r.materialId && (
-                  <span className="helper" style={{ fontVariantNumeric: 'tabular-nums' }}>= {fmtMoney(lineCost(r))}</span>
-                )}
               </div>
             </div>
           ))}
 
-          <div style={{ marginTop: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 12px', marginTop: 6 }}>
             <button type="button" className="helper link-btn" onClick={() => setRows(prev => [...prev, blankRow()])}>
               + {t('products.addInputGood')}
             </button>
+            {used.length > 0 && (
+              <span className="helper" style={{ marginLeft: 'auto', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                {t('products.inputGoodsTotal', { amount: fmtMoney(total) })}
+                {productionCost > 0 && ` · ${t('products.inputGoodsShare', { pct: Math.round((total / productionCost) * 100) })}`}
+              </span>
+            )}
           </div>
-
-          {used.length > 0 && (
-            <div className="helper" style={{ marginTop: 8 }}>
-              {t('products.inputGoodsTotal', { amount: fmtMoney(total) })}
-              {productionCost > 0 && ` · ${t('products.inputGoodsShare', { pct: Math.round((total / productionCost) * 100) })}`}
-            </div>
-          )}
           <div className="helper" style={{ marginTop: 4 }}>{t('products.inputGoodsCostNote')}</div>
         </div>
       )}
