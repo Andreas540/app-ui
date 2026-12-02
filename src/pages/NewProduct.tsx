@@ -333,7 +333,9 @@ export default function NewProduct() {
 
       {category !== 'addon' && <>
 
-      {/* Row 1: Name + Category (+ Subcategory) */}
+      {/* Name, then the optional fields in config order (category, subcategory,
+          variants, SKU, barcode) in one grid: each visible field takes the next
+          free cell, so hiding one leaves no gap. */}
       <div className="row" style={{ marginTop: 12 }}>
         <div>
           <label>{category === 'service' ? t('products.serviceName') : t('products.productName')}</label>
@@ -403,11 +405,7 @@ export default function NewProduct() {
             )}
           </div>
         )}
-      </div>
-
-      {/* Row 2: Variant + Variant 2 */}
-      {category === 'product' && (showVariant || showVariant2) && (
-        <div className="row" style={{ marginTop: 12 }}>
+        {category === 'product' && (<>
           {showVariant && (
           <div>
             <label>Variant</label>
@@ -466,12 +464,6 @@ export default function NewProduct() {
             )}
           </div>
           )}
-        </div>
-      )}
-
-      {/* Row 3: SKU + Barcode */}
-      {category === 'product' && (showSku || showBarcode) && (
-        <div className="row" style={{ marginTop: 12 }}>
           {showSku && (
             <div>
               <label>Item ID / SKU</label>
@@ -489,8 +481,8 @@ export default function NewProduct() {
               />
             </div>
           )}
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* Row 4: Customer price (50%) + Purchase price (50% split as select|input = 25%|25%) */}
       {category === 'product' && (

@@ -331,7 +331,9 @@ export default function EditProduct() {
         </div>
       </div>
 
-      {(showCategory || showSubcategory || type === 'product') && (
+      {/* Optional fields in config order (category, subcategory, variants, SKU,
+          barcode) in one grid: each visible field takes the next free cell. */}
+      {(showCategory || showSubcategory || (type === 'product' && (showVariant || showVariant2 || showSku || showBarcode))) && (
         <div className="row" style={{ marginTop: 12 }}>
           {showCategory && (
             <div>
@@ -375,28 +377,7 @@ export default function EditProduct() {
               )}
             </div>
           )}
-          {type === 'product' && showSku && (
-            <div>
-              <label>Item ID / SKU</label>
-              <input type="text" value={sku} onChange={e => setSku(e.target.value)} />
-            </div>
-          )}
-          {type === 'product' && showBarcode && (
-            <div>
-              <label>EAN / Barcode</label>
-              <input
-                type="text"
-                value={barcode}
-                onChange={e => setBarcode(e.target.value)}
-                placeholder="e.g. 1234567890128"
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {type === 'product' && (showVariant || showVariant2) && (
-        <div className="row" style={{ marginTop: 12 }}>
+          {type === 'product' && (<>
           {showVariant && (
           <div>
             <label>Variant</label>
@@ -438,6 +419,24 @@ export default function EditProduct() {
               </select>
             )}
           </div>
+          )}
+          </>)}
+          {type === 'product' && showSku && (
+            <div>
+              <label>Item ID / SKU</label>
+              <input type="text" value={sku} onChange={e => setSku(e.target.value)} />
+            </div>
+          )}
+          {type === 'product' && showBarcode && (
+            <div>
+              <label>EAN / Barcode</label>
+              <input
+                type="text"
+                value={barcode}
+                onChange={e => setBarcode(e.target.value)}
+                placeholder="e.g. 1234567890128"
+              />
+            </div>
           )}
         </div>
       )}
