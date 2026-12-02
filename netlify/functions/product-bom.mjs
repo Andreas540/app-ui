@@ -1,6 +1,8 @@
 // netlify/functions/product-bom.mjs
 // CRUD for BOM recipes (product_boms + bom_items).
 // GET  ?product_id=  — active recipe for a product (or service)
+// GET  ?all=1        — every active recipe line for the tenant, with the input good's
+//                      current cost (All Products' input-good columns)
 // POST              — create/replace recipe (new version, old deactivated)
 // DELETE ?product_id= — deactivate all versions (removes recipe from product)
 
@@ -24,6 +26,18 @@ async function getBom(event) {
   const authz = await resolveAuthz({ sql, event })
   if (authz.error) return cors(403, { error: authz.error })
   const TENANT_ID = authz.tenantId
+
+  if (event.queryStringParameters?.all === '1') {
+    const items = await sql`
+      SELECT pb.product_id, bi.input_product_id, mp.name AS input_name,
+             bi.qty_per_unit::float8 AS qty_per_unit, COALESCE(mp.cost, 0)::float8 AS cost
+      FROM product_boms pb
+      JOIN bom_items bi ON bi.bom_id = pb.id
+      JOIN products mp  ON mp.id = bi.input_product_id AND mp.tenant_id = ${TENANT_ID}
+      WHERE pb.tenant_id = ${TENANT_ID} AND pb.is_active = TRUE
+    `
+    return cors(200, { items })
+  }
 
   const product_id = event.queryStringParameters?.product_id
   if (!product_id) return cors(400, { error: 'product_id required' })
