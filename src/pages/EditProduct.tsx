@@ -29,6 +29,7 @@ export default function EditProduct() {
   const showSku         = pageFields.sku                 !== false
   const showBarcode     = pageFields.barcode             !== false
   const showVariant     = pageFields.variant             !== false
+  const showVariant2    = pageFields.variant_2           !== false
   const showUnitTracking = pageFields.unit_tracking      !== false
   const preselectedId = searchParams.get('id') || ''
   const [products, setProducts] = useState<ProductWithCost[]>([])
@@ -393,8 +394,9 @@ export default function EditProduct() {
         </div>
       )}
 
-      {type === 'product' && showVariant && (
+      {type === 'product' && (showVariant || showVariant2) && (
         <div className="row" style={{ marginTop: 12 }}>
+          {showVariant && (
           <div>
             <label>Variant</label>
             {addingVariant ? (
@@ -414,6 +416,8 @@ export default function EditProduct() {
               </select>
             )}
           </div>
+          )}
+          {showVariant2 && (
           <div>
             <label>Variant 2</label>
             {addingVariant2 ? (
@@ -433,6 +437,7 @@ export default function EditProduct() {
               </select>
             )}
           </div>
+          )}
         </div>
       )}
 

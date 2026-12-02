@@ -89,6 +89,7 @@ export default function NewProduct() {
   const showSku         = pageFields.sku                 !== false
   const showBarcode     = pageFields.barcode             !== false
   const showVariant     = pageFields.variant             !== false
+  const showVariant2    = pageFields.variant_2           !== false
   const showUnitTracking = pageFields.unit_tracking      !== false
   const showProductTab  = pageFields.show_product_tab    !== false
   const showServiceTab  = pageFields.show_service_tab    !== false
@@ -403,8 +404,9 @@ export default function NewProduct() {
       </div>
 
       {/* Row 2: Variant + Variant 2 */}
-      {category === 'product' && showVariant && (
+      {category === 'product' && (showVariant || showVariant2) && (
         <div className="row" style={{ marginTop: 12 }}>
+          {showVariant && (
           <div>
             <label>Variant</label>
             {addingVariant ? (
@@ -432,6 +434,8 @@ export default function NewProduct() {
               </select>
             )}
           </div>
+          )}
+          {showVariant2 && (
           <div>
             <label>Variant 2</label>
             {addingVariant2 ? (
@@ -459,6 +463,7 @@ export default function NewProduct() {
               </select>
             )}
           </div>
+          )}
         </div>
       )}
 

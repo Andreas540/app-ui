@@ -22,6 +22,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   const labelProductCost: string = btLabels.productCostPerUnit || t('products.productCostUSD')
 
   const showVariant      = pageFields.variant        !== false
+  const showVariant2     = pageFields.variant_2      !== false
   const showUnitTracking = pageFields.unit_tracking  !== false
   const showProductTab   = pageFields.show_product_tab !== false
   const showServiceTab   = pageFields.show_service_tab !== false
@@ -201,7 +202,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                       {showImages && <th style={{ padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)', width: 48 }} />}
                       <th onClick={() => toggleSort('name')} style={thStyle('name')}>{t('name')}{thArrow('name')}</th>
                       {listCategory === 'product' && showVariant && <th onClick={() => toggleSort('variant')} style={thStyle('variant')}>Variant{thArrow('variant')}</th>}
-                      {listCategory === 'product' && showVariant && <th onClick={() => toggleSort('variant_2')} style={thStyle('variant_2')}>Variant 2{thArrow('variant_2')}</th>}
+                      {listCategory === 'product' && showVariant2 && <th onClick={() => toggleSort('variant_2')} style={thStyle('variant_2')}>Variant 2{thArrow('variant_2')}</th>}
                       {listCategory === 'product' && showUnitTracking && <th onClick={() => toggleSort('unit')} style={thStyle('unit')}>{t('products.unitTracking')}{thArrow('unit')}</th>}
                       {listCategory === 'service' && <th onClick={() => toggleSort('unit')} style={thStyle('unit', 'right')}>{t('products.duration')}{thArrow('unit')}</th>}
                       <th onClick={() => toggleSort('price')} style={thStyle('price', 'right')}>{t('products.servicePrice')}{thArrow('price')}</th>
@@ -212,7 +213,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                     {sorted.map(entry =>
                       entry.type === 'header' ? (
                         <tr key={`hdr-${entry.cat}`}>
-                          <td colSpan={(showImages ? 1 : 0) + 1 + (listCategory === 'product' ? (showVariant ? 2 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2}
+                          <td colSpan={(showImages ? 1 : 0) + 1 + (listCategory === 'product' ? (showVariant ? 1 : 0) + (showVariant2 ? 1 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2}
                             style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', padding: '10px 0 2px', letterSpacing: '0.04em', textTransform: 'uppercase', borderBottom: '1px solid var(--border)' }}>
                             {entry.cat}
                           </td>
@@ -231,7 +232,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                           {listCategory === 'product' && showVariant && (
                             <td style={{ fontSize: 13, padding: '6px 8px', borderBottom: '1px solid var(--border)', color: entry.product.variant ? undefined : 'var(--text-secondary)' }}>{entry.product.variant || '—'}</td>
                           )}
-                          {listCategory === 'product' && showVariant && (
+                          {listCategory === 'product' && showVariant2 && (
                             <td style={{ fontSize: 13, padding: '6px 8px', borderBottom: '1px solid var(--border)', color: entry.product.variant_2 ? undefined : 'var(--text-secondary)' }}>{entry.product.variant_2 || '—'}</td>
                           )}
                           {listCategory === 'product' && showUnitTracking && (

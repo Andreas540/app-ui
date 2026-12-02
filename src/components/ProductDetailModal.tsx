@@ -73,6 +73,7 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
   if (!product) return null
 
   const showVariant      = pageFields.variant             !== false
+  const showVariant2     = pageFields.variant_2           !== false
   const showSku          = pageFields.sku                 !== false
   const showBarcode      = pageFields.barcode             !== false
   const showCategory     = pageFields.product_category    !== false
@@ -143,9 +144,9 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
             </div>
           )}
 
-          {showVariant && isProduct && (product.variant || product.variant_2) && (
+          {isProduct && ((showVariant && product.variant) || (showVariant2 && product.variant_2)) && (
             <div style={{ fontSize: 13, fontWeight: 500 }}>
-              {[product.variant, product.variant_2].filter(Boolean).join(' · ')}
+              {[showVariant ? product.variant : null, showVariant2 ? product.variant_2 : null].filter(Boolean).join(' · ')}
             </div>
           )}
 
