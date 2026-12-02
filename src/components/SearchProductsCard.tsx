@@ -301,9 +301,9 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                           <tr key={`grp-${entry.key}`} onClick={() => toggleGroup(entry.key)} style={{ cursor: 'pointer' }} aria-expanded={isOpen}>
                             {showImages && <td style={{ padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)' }} />}
                             <td style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
-                              <span className="group-toggle">{isOpen ? '−' : '+'}</span>
                               {entry.name}
                               <span className="helper" style={{ marginLeft: 6 }}>({entry.products.length})</span>
+                              <span className="group-toggle">{isOpen ? '−' : '+'}</span>
                             </td>
                             <td colSpan={restCols} style={{ borderBottom: '1px solid var(--border)' }} />
                           </tr>
