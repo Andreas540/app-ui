@@ -1,7 +1,9 @@
 export interface PrintableSection {
   id: string
   title: string
-  element: HTMLElement
+  /** The page element, for prints built from the DOM. Prints built from data
+   *  (PartnerDetail, CustomerDetail) do not need it. */
+  element?: HTMLElement
   selected: boolean
 }
 
@@ -21,6 +23,9 @@ export interface PrintSettings extends PrintOptions {
   customTo?: string     // YYYY-MM-DD
   sortByDate?: boolean
   sortByCustomer?: boolean
+  /** Customer Detail: which orders to print. 'pending' is every order not fully
+   *  delivered, partly delivered included. */
+  orderSelection?: 'all' | 'pending' | 'delivered'
 }
 
 type ExtractOverrides = {

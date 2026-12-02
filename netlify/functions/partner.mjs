@@ -167,8 +167,9 @@ async function getPartner(event) {
       LEFT JOIN orders o ON o.id = pp.order_id
       WHERE pp.tenant_id = ${TENANT_ID}
         AND pp.partner_id = ${id}
+      -- No limit: Partner Detail's Show all and its printout need every payment
+      -- (orders above are not limited either).
       ORDER BY pp.payment_date DESC
-      LIMIT 100
     `;
 
     return cors(200, {

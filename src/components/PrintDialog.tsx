@@ -9,9 +9,18 @@ interface PrintDialogProps {
   onClose: () => void
   options: PrintOptions | null
   onPrint?: (settings: PrintSettings, selectedIds: string[]) => void
+  /** Period selected when the dialog opens. Default: current month. */
+  defaultPeriod?: TimePeriod
+  /** 'customer' (default): Sort by date / Sort by customer checkboxes.
+   *  'orderDate': By order date newest first (default) / oldest first, sent as sortOrder. */
+  sortMode?: 'customer' | 'orderDate'
+  /** Show "Select orders" (All / Pending / Delivered) while the 'orders' section is ticked. */
+  orderSelection?: boolean
+  /** Which "Select orders" option is chosen when the dialog opens. Default: all. */
+  defaultOrderSelection?: 'all' | 'pending' | 'delivered'
 }
 
-type TimePeriod = 'currentMonth' | 'all' | 'thisYear' | 'lastMonth' | 'lastThreeMonths' | 'custom'
+export type TimePeriod = 'currentMonth' | 'all' | 'thisYear' | 'lastMonth' | 'lastThreeMonths' | 'custom'
 
 const radioLabel: CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', cursor: 'pointer',
@@ -26,10 +35,12 @@ const checkInput: CSSProperties = {
   cursor: 'pointer', width: 16, height: 16, margin: 0, flexShrink: 0,
 }
 
-export default function PrintDialog({ isOpen, onClose, options, onPrint }: PrintDialogProps) {
+export default function PrintDialog({ isOpen, onClose, options, onPrint, defaultPeriod = 'currentMonth', sortMode = 'customer', orderSelection = false, defaultOrderSelection = 'all' }: PrintDialogProps) {
   const { t } = useTranslation()
   const [localOptions, setLocalOptions] = useState<PrintOptions | null>(options)
-  const [timePeriod, setTimePeriod] = useState<TimePeriod>('currentMonth')
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>(defaultPeriod)
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+  const [orderSel, setOrderSel] = useState<'all' | 'pending' | 'delivered'>(defaultOrderSelection)
   const [customFrom, setCustomFrom] = useState('')
   const [customTo,   setCustomTo]   = useState('')
   const [sortByDate, setSortByDate] = useState(false)
@@ -39,7 +50,9 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint }: Print
 
   useEffect(() => {
     if (isOpen) {
-      setTimePeriod('currentMonth')
+      setTimePeriod(defaultPeriod)
+      setSortOrder('desc')
+      setOrderSel(defaultOrderSelection)
       setCustomFrom('')
       setCustomTo('')
       setSortByDate(false)
@@ -75,8 +88,10 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint }: Print
       lastThreeMonths: timePeriod === 'lastThreeMonths',
       customFrom:      timePeriod === 'custom' ? (customFrom || undefined) : undefined,
       customTo:        timePeriod === 'custom' ? (customTo   || undefined) : undefined,
-      sortByDate,
-      sortByCustomer,
+      sortByDate:     sortMode === 'customer' ? sortByDate : true,
+      sortByCustomer: sortMode === 'customer' ? sortByCustomer : false,
+      sortOrder:      sortMode === 'orderDate' ? sortOrder : localOptions.sortOrder,
+      orderSelection: orderSelection ? orderSel : undefined,
     }
     const selectedIds = localOptions.sections.filter(s => s.selected).map(s => s.id)
     if (onPrint) {
@@ -88,6 +103,7 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint }: Print
   }
 
   const selectedCount = localOptions.sections.filter(s => s.selected).length
+  const ordersTicked = localOptions.sections.some(s => s.id === 'orders' && s.selected)
 
   const sectionDivider = (
     <div style={{ borderTop: '1px solid var(--separator, #eee)', margin: '16px 0' }} />
@@ -128,6 +144,25 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint }: Print
             ))}
           </div>
         </div>
+
+        {orderSelection && ordersTicked && (<>
+          {sectionDivider}
+          <div>
+            <h4 style={{ margin: '0 0 10px' }}>{t('printDialog.selectOrders')}</h4>
+            <div style={{ display: 'grid', gap: 4 }}>
+              {([
+                ['all',       t('printDialog.allOrders')],
+                ['pending',   t('printDialog.pendingOrders')],
+                ['delivered', t('printDialog.deliveredOrders')],
+              ] as ['all' | 'pending' | 'delivered', string][]).map(([val, label]) => (
+                <label key={val} style={radioLabel}>
+                  <input type="radio" name="orderSelection" value={val} checked={orderSel === val} onChange={() => setOrderSel(val)} style={radioInput} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </>)}
 
         {sectionDivider}
 
@@ -173,6 +208,19 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint }: Print
         {/* ── 3. More options ── */}
         <div>
           <h4 style={{ margin: '0 0 10px' }}>{t('printDialog.moreOptions')}</h4>
+          {sortMode === 'orderDate' ? (
+          <div style={{ display: 'grid', gap: 4 }}>
+            {([
+              ['desc', t('printDialog.sortNewestFirst')],
+              ['asc',  t('printDialog.sortOldestFirst')],
+            ] as ['asc' | 'desc', string][]).map(([val, label]) => (
+              <label key={val} style={radioLabel}>
+                <input type="radio" name="sortOrder" value={val} checked={sortOrder === val} onChange={() => setSortOrder(val)} style={radioInput} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          ) : (
           <div style={{ display: 'grid', gap: 4 }}>
             <label style={checkLabel}>
               <input
@@ -193,6 +241,7 @@ export default function PrintDialog({ isOpen, onClose, options, onPrint }: Print
               <span>{t('printDialog.sortByCustomer')}</span>
             </label>
           </div>
+          )}
         </div>
 
         {/* Footer */}

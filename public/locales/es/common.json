@@ -1920,7 +1920,14 @@
     "includeAll": "Incluir todos los pedidos y pagos",
     "sortByDate": "Ordenar por fecha de pedido",
     "sortByCustomer": "Ordenar por cliente",
-    "printToPdf": "Imprimir a PDF"
+    "printToPdf": "Imprimir a PDF",
+    "selectOrders": "Seleccionar pedidos",
+    "allOrders": "Todos los pedidos",
+    "pendingOrders": "Pedidos pendientes",
+    "deliveredOrders": "Pedidos entregados",
+    "sortNewestFirst": "Por fecha de pedido (más recientes primero)",
+    "sortOldestFirst": "Por fecha de pedido (más antiguos primero)",
+    "currentMonth": "Mes actual"
   },
   "modal": {
     "closeTitle": "Cerrar"
@@ -2389,5 +2396,47 @@
     "colTotal": "Total",
     "colBalance": "Saldo",
     "showingLast50": "Mostrando los últimos 50 pedidos — usa la búsqueda para encontrar pedidos anteriores."
+  },
+  "customerPrint": {
+    "owedByCustomer": "Adeudado por el cliente",
+    "orders": "Pedidos",
+    "payments": "Pagos",
+    "storeCredit": "Crédito de tienda disponible",
+    "service": "Servicio",
+    "colDate": "Fecha",
+    "colProduct": "Producto",
+    "colPrice": "Precio",
+    "colQuantity": "Cantidad",
+    "colDelivered": "Entregado",
+    "colNotDelivered": "No entregado",
+    "colAmount": "Importe",
+    "colType": "Tipo",
+    "colNotes": "Notas",
+    "total": "Total",
+    "noOrders": "No hay pedidos en este período.",
+    "noPayments": "No hay pagos en este período.",
+    "print": "Imprimir",
+    "close": "Cerrar",
+    "generated": "Generado: {{date}}",
+    "periodCurrentMonth": "Mes actual",
+    "allowPopups": "Permite las ventanas emergentes para imprimir"
+  },
+  "partnerPrint": {
+    "owedTo": "Adeudado a {{name}}",
+    "owedBy": "Adeudado por {{name}}",
+    "colDate": "Fecha",
+    "colCustomer": "Cliente",
+    "colDetails": "Detalles",
+    "colPartnerAmount": "Importe del socio",
+    "colType": "Tipo",
+    "colNotes": "Notas",
+    "colAmount": "Importe",
+    "total": "Total",
+    "noOrders": "No hay pedidos en este período.",
+    "noPayments": "No hay pagos en este período.",
+    "print": "Imprimir",
+    "close": "Cerrar",
+    "generated": "Generado: {{date}}",
+    "allowPopups": "Permite las ventanas emergentes para imprimir"
   }
 }
