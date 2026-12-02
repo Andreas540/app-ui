@@ -647,8 +647,11 @@ export default function CustomerDetailPage() {
     .empty { color: #888; }
     .total-row td { border-top: 2px solid #000; border-bottom: 2px solid #000; font-weight: 600; padding-top: 12px; padding-bottom: 12px; }
     @media (max-width: 600px) {
-      body { padding: 12px; }
-      th, td { padding: 6px 3px; font-size: 11px; }
+      body { padding: 10px; }
+      th, td { padding: 6px 2px; font-size: 10.5px; }
+      /* Headers may wrap ("Not delivered" on two lines) so the table fits a
+         phone; the figures below stay on one line. */
+      th.num { white-space: normal; }
       h1 { font-size: 20px; }
       h2 { font-size: 14px; }
     }
