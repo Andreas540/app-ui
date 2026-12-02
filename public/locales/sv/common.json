@@ -1926,7 +1926,8 @@
     "pendingOrders": "Väntande ordrar",
     "deliveredOrders": "Levererade ordrar",
     "sortNewestFirst": "Efter orderdatum (nyast först)",
-    "sortOldestFirst": "Efter orderdatum (äldst först)"
+    "sortOldestFirst": "Efter orderdatum (äldst först)",
+    "currentMonth": "Innevarande månad"
   },
   "modal": {
     "closeTitle": "Stäng"
@@ -2418,6 +2419,24 @@
     "close": "Stäng",
     "generated": "Skapad: {{date}}",
     "periodCurrentMonth": "Innevarande månad",
+    "allowPopups": "Tillåt popup-fönster för att skriva ut"
+  },
+  "partnerPrint": {
+    "owedTo": "Skuld till {{name}}",
+    "owedBy": "Skuld från {{name}}",
+    "colDate": "Datum",
+    "colCustomer": "Kund",
+    "colDetails": "Detaljer",
+    "colPartnerAmount": "Partnerbelopp",
+    "colType": "Typ",
+    "colNotes": "Anteckningar",
+    "colAmount": "Belopp",
+    "total": "Totalt",
+    "noOrders": "Inga ordrar under perioden.",
+    "noPayments": "Inga betalningar under perioden.",
+    "print": "Skriv ut",
+    "close": "Stäng",
+    "generated": "Skapad: {{date}}",
     "allowPopups": "Tillåt popup-fönster för att skriva ut"
   }
 }

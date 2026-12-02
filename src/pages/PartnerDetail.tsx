@@ -9,7 +9,7 @@ import PaymentDetailModal from '../components/PaymentDetailModal'
 import PrintDialog from '../components/PrintDialog'
 import { PrintManager } from '../lib/printManager'
 import type { PrintOptions, PrintSettings } from '../lib/printManager'
-import { getAuthHeaders } from '../lib/api'
+import { getAuthHeaders, tPaymentType } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
@@ -68,7 +68,7 @@ type Partner = {
 
 export default function PartnerDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { timezone } = useLocale()
   const { user } = useAuth()
   const config = getTenantConfig(user?.tenantId)
@@ -400,17 +400,26 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
     const filteredOrders   = orders.filter(o => filterDate(o.order_date))
     const filteredPayments = payments.filter(p => filterDate(p.payment_date))
 
-    const now = new Date().toLocaleString()
+    // Names, notes and types come from user input: escape before they go into HTML.
+    const esc = (v: unknown) => String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+    const now = new Date().toLocaleString(i18n.language)
     const periodLabel = settings.customFrom || settings.customTo
-      ? `${settings.customFrom ?? ''}–${settings.customTo ?? ''}`
-      : settings.currentMonth ? 'Current month' : settings.thisYear ? 'This year' : settings.lastMonth ? 'Last month' : settings.lastThreeMonths ? 'Last 3 months' : 'All time'
+      ? `${settings.customFrom ? formatDate(settings.customFrom) : ''}–${settings.customTo ? formatDate(settings.customTo) : ''}`
+      : settings.currentMonth ? t('printDialog.currentMonth')
+      : settings.thisYear ? t('printDialog.thisYear')
+      : settings.lastMonth ? t('printDialog.lastMonth')
+      : settings.lastThreeMonths ? t('printDialog.lastThreeMonths')
+      : t('printDialog.allTime')
 
-    const fmtAbs = (n: number) => Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    const fmtAmt = (n: number) => n < 0 ? `-$${fmtAbs(n)}` : `$${fmtAbs(n)}`
+    // Tenant currency and locale, as on the page.
+    const fmtAbs = (n: number) => fmtMoney(Math.abs(Number(n) || 0))
+    const fmtAmt = (n: number) => fmtMoney(Number(n) || 0)
 
     const owedBlock = showOwed ? `
       <div class="section-header">
-        <span>Owed to ${partner.name}</span>
+        <span>${esc(t('partnerPrint.owedTo', { name: partner.name }))}</span>
         <span>${fmtAmt(totals.net_owed)}</span>
       </div>
       ${debtors.length > 0 ? `
@@ -418,7 +427,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
           <tbody>
             ${debtors.map(d => `
               <tr>
-                <td style="color:#555">Owed by ${d.partner_name}</td>
+                <td style="color:#555">${esc(t('partnerPrint.owedBy', { name: d.partner_name }))}</td>
                 <td class="amt-col" style="color:#555">${fmtAmt(d.net_owed)}</td>
               </tr>
             `).join('')}
@@ -429,32 +438,32 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
 
     const ordersTotal = filteredOrders.reduce((s, o) => s + Number(o.partner_amount), 0)
     const ordersBlock = showOrders ? `
-      <h2>Orders with partner stake</h2>
+      <h2>${esc(t('partners.ordersWithPartner'))}</h2>
       <table>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Customer</th>
-            <th>Details</th>
-            <th class="amt-col">Partner amount</th>
+            <th>${esc(t('partnerPrint.colDate'))}</th>
+            <th>${esc(t('partnerPrint.colCustomer'))}</th>
+            <th>${esc(t('partnerPrint.colDetails'))}</th>
+            <th class="amt-col">${esc(t('partnerPrint.colPartnerAmount'))}</th>
           </tr>
         </thead>
         <tbody>
           ${filteredOrders.map(o => `
             <tr>
-              <td>${formatDate(o.order_date)}</td>
-              <td><strong>${o.customer_name}</strong></td>
-              <td>${[o.product_name || '—', o.qty ?? '—', o.unit_price != null ? '$' + fmtAbs(o.unit_price) : '—', '$' + fmtAbs(o.total)].join(' / ')}</td>
-              <td class="amt-col">$${fmtAbs(o.partner_amount)}</td>
+              <td>${esc(formatDate(o.order_date))}</td>
+              <td><strong>${esc(o.customer_name)}</strong></td>
+              <td>${esc([o.product_name || '—', o.qty ?? '—', o.unit_price != null ? fmtAbs(o.unit_price) : '—', fmtAbs(o.total)].join(' / '))}</td>
+              <td class="amt-col">${esc(fmtAbs(o.partner_amount))}</td>
             </tr>
           `).join('')}
-          ${filteredOrders.length === 0 ? '<tr><td colspan="4" style="color:#888">No orders yet.</td></tr>' : ''}
+          ${filteredOrders.length === 0 ? `<tr><td colspan="4" style="color:#888">${esc(t('partnerPrint.noOrders'))}</td></tr>` : ''}
         </tbody>
         ${filteredOrders.length > 0 ? `
           <tfoot>
             <tr class="total-row">
-              <td colspan="3">Total</td>
-              <td class="amt-col">$${fmtAbs(ordersTotal)}</td>
+              <td colspan="3">${esc(t('partnerPrint.total'))}</td>
+              <td class="amt-col">${esc(fmtAbs(ordersTotal))}</td>
             </tr>
           </tfoot>
         ` : ''}
@@ -466,36 +475,36 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       return s + (isAddToDebt ? 1 : -1) * Math.abs(p.amount)
     }, 0)
     const paymentsBlock = showPayments ? `
-      <h2>Payments to partner</h2>
+      <h2>${esc(t('partners.paymentsToPartner'))}</h2>
       <table>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Type</th>
-            <th>Notes</th>
-            <th class="amt-col">Amount</th>
+            <th>${esc(t('partnerPrint.colDate'))}</th>
+            <th>${esc(t('partnerPrint.colType'))}</th>
+            <th>${esc(t('partnerPrint.colNotes'))}</th>
+            <th class="amt-col">${esc(t('partnerPrint.colAmount'))}</th>
           </tr>
         </thead>
         <tbody>
           ${filteredPayments.map(p => {
             const isAddToDebt = (p.payment_type || '').toLowerCase() === 'add to debt'
-            const amtDisplay = isAddToDebt ? '$' + fmtAbs(p.amount) : '-$' + fmtAbs(p.amount)
+            const amtDisplay = fmtAmt((isAddToDebt ? 1 : -1) * Math.abs(Number(p.amount) || 0))
             return `
               <tr>
-                <td>${formatDate(p.payment_date)}</td>
-                <td>${p.payment_type || '—'}</td>
-                <td>${p.notes || ''}</td>
-                <td class="amt-col">${amtDisplay}</td>
+                <td>${esc(formatDate(p.payment_date))}</td>
+                <td>${p.payment_type ? esc(tPaymentType(p.payment_type, t)) : '—'}</td>
+                <td>${esc(p.notes || '')}</td>
+                <td class="amt-col">${esc(amtDisplay)}</td>
               </tr>
             `
           }).join('')}
-          ${filteredPayments.length === 0 ? '<tr><td colspan="4" style="color:#888">No payments yet.</td></tr>' : ''}
+          ${filteredPayments.length === 0 ? `<tr><td colspan="4" style="color:#888">${esc(t('partnerPrint.noPayments'))}</td></tr>` : ''}
         </tbody>
         ${filteredPayments.length > 0 ? `
           <tfoot>
             <tr class="total-row">
-              <td colspan="3">Total</td>
-              <td class="amt-col">${fmtAmt(paymentsTotal)}</td>
+              <td colspan="3">${esc(t('partnerPrint.total'))}</td>
+              <td class="amt-col">${esc(fmtAmt(paymentsTotal))}</td>
             </tr>
           </tfoot>
         ` : ''}
@@ -503,9 +512,9 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
     ` : ''
 
     const html = `<!DOCTYPE html>
-<html>
+<html lang="${esc(i18n.language)}">
 <head>
-  <title>${partner.name}</title>
+  <title>${esc(partner.name)}</title>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
@@ -540,11 +549,11 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
 </head>
 <body>
   <div class="controls">
-    <button class="btn btn-primary" onclick="window.print()">Print</button>
-    <button class="btn" onclick="window.close()">Close</button>
+    <button class="btn btn-primary" onclick="window.print()">${esc(t('partnerPrint.print'))}</button>
+    <button class="btn" onclick="window.close()">${esc(t('partnerPrint.close'))}</button>
   </div>
-  <h1>${partner.name}</h1>
-  <div class="subtitle">Generated: ${now} · ${periodLabel}</div>
+  <h1>${esc(partner.name)}</h1>
+  <div class="subtitle">${esc(t('partnerPrint.generated', { date: now }))} · ${esc(periodLabel)}</div>
   ${owedBlock}
   ${ordersBlock}
   ${paymentsBlock}
@@ -552,7 +561,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
 </html>`
 
     const printWindow = window.open('', '_blank')
-    if (!printWindow) { alert('Please allow popups to print'); return }
+    if (!printWindow) { alert(t('partnerPrint.allowPopups')); return }
     const blob = new Blob([html], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
     printWindow.location.href = url

@@ -1926,7 +1926,8 @@
     "pendingOrders": "Pedidos pendientes",
     "deliveredOrders": "Pedidos entregados",
     "sortNewestFirst": "Por fecha de pedido (más recientes primero)",
-    "sortOldestFirst": "Por fecha de pedido (más antiguos primero)"
+    "sortOldestFirst": "Por fecha de pedido (más antiguos primero)",
+    "currentMonth": "Mes actual"
   },
   "modal": {
     "closeTitle": "Cerrar"
@@ -2418,6 +2419,24 @@
     "close": "Cerrar",
     "generated": "Generado: {{date}}",
     "periodCurrentMonth": "Mes actual",
+    "allowPopups": "Permite las ventanas emergentes para imprimir"
+  },
+  "partnerPrint": {
+    "owedTo": "Adeudado a {{name}}",
+    "owedBy": "Adeudado por {{name}}",
+    "colDate": "Fecha",
+    "colCustomer": "Cliente",
+    "colDetails": "Detalles",
+    "colPartnerAmount": "Importe del socio",
+    "colType": "Tipo",
+    "colNotes": "Notas",
+    "colAmount": "Importe",
+    "total": "Total",
+    "noOrders": "No hay pedidos en este período.",
+    "noPayments": "No hay pagos en este período.",
+    "print": "Imprimir",
+    "close": "Cerrar",
+    "generated": "Generado: {{date}}",
     "allowPopups": "Permite las ventanas emergentes para imprimir"
   }
 }

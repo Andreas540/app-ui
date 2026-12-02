@@ -1926,7 +1926,8 @@
     "pendingOrders": "Pending orders",
     "deliveredOrders": "Delivered orders",
     "sortNewestFirst": "By order date (newest first)",
-    "sortOldestFirst": "By order date (oldest first)"
+    "sortOldestFirst": "By order date (oldest first)",
+    "currentMonth": "Current month"
   },
   "modal": {
     "closeTitle": "Close"
@@ -2407,6 +2408,24 @@
     "close": "Close",
     "generated": "Generated: {{date}}",
     "periodCurrentMonth": "Current month",
+    "allowPopups": "Please allow popups to print"
+  },
+  "partnerPrint": {
+    "owedTo": "Owed to {{name}}",
+    "owedBy": "Owed by {{name}}",
+    "colDate": "Date",
+    "colCustomer": "Customer",
+    "colDetails": "Details",
+    "colPartnerAmount": "Partner amount",
+    "colType": "Type",
+    "colNotes": "Notes",
+    "colAmount": "Amount",
+    "total": "Total",
+    "noOrders": "No orders in this period.",
+    "noPayments": "No payments in this period.",
+    "print": "Print",
+    "close": "Close",
+    "generated": "Generated: {{date}}",
     "allowPopups": "Please allow popups to print"
   }
 }

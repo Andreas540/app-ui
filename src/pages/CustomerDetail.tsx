@@ -535,7 +535,7 @@ export default function CustomerDetailPage() {
       return items.map(i => { const share = Math.min(num(i.qty), Math.max(0, remaining)); remaining -= share; return share })
     }
 
-    let ordersTotal = 0
+    let ordersTotal = 0, qtyTotal = 0, deliveredTotal = 0, notDeliveredTotal = 0
     const orderRows = printOrders.map(o => {
       const items: any[] = Array.isArray(o.items) && o.items.length > 0 ? o.items : []
       if (items.length === 0) {
@@ -545,7 +545,11 @@ export default function CustomerDetailPage() {
       return items.map((it, idx) => {
         const qty = num(it.qty)
         const amount = qty * num(it.unit_price)
+        const notDelivered = Math.max(0, qty - delivered[idx])
         ordersTotal += amount
+        qtyTotal += qty
+        deliveredTotal += delivered[idx]
+        notDeliveredTotal += notDelivered
         const cls = idx === items.length - 1 ? '' : ' class="cont"'
         return `<tr${cls}>
           <td>${idx === 0 ? esc(formatDate(o.order_date)) : ''}</td>
@@ -553,7 +557,7 @@ export default function CustomerDetailPage() {
           <td class="num">${esc(fmtMoney(num(it.unit_price)))}</td>
           <td class="num">${esc(fmtQty(qty))}</td>
           <td class="num">${esc(fmtQty(delivered[idx]))}</td>
-          <td class="num">${esc(fmtQty(Math.max(0, qty - delivered[idx])))}</td>
+          <td class="num">${esc(fmtQty(notDelivered))}</td>
           <td class="num">${esc(fmtMoney(amount))}</td>
         </tr>`
       }).join('')
@@ -599,7 +603,7 @@ export default function CustomerDetailPage() {
         <tbody>
           ${orderRows || `<tr><td colspan="7" class="empty">${esc(t('customerPrint.noOrders'))}</td></tr>`}
         </tbody>
-        ${orderRows ? `<tfoot><tr class="total-row"><td colspan="6">${esc(t('customerPrint.total'))}</td><td class="num">${esc(fmtMoney(ordersTotal))}</td></tr></tfoot>` : ''}
+        ${orderRows ? `<tfoot><tr class="total-row"><td colspan="3">${esc(t('customerPrint.total'))}</td><td class="num">${esc(fmtQty(qtyTotal))}</td><td class="num">${esc(fmtQty(deliveredTotal))}</td><td class="num">${esc(fmtQty(notDeliveredTotal))}</td><td class="num">${esc(fmtMoney(ordersTotal))}</td></tr></tfoot>` : ''}
       </table>` : ''
 
     const paymentsBlock = selectedIds.includes('payments') ? `
