@@ -838,7 +838,12 @@
     "duration": "Varaktighet (min)",
     "servicePrice": "Kundpris",
     "addMoreInfo": "Lägg till mer info",
-    "lessInfo": "Mindre info"
+    "lessInfo": "Mindre info",
+    "images": "Bilder",
+    "imagesOff": "Av",
+    "imagesOn": "På",
+    "viewList": "Lista",
+    "viewGrouped": "Grupperad"
   },
   "priceChecker": {
     "title": "Priskontroll",

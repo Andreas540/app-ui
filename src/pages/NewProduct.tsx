@@ -6,6 +6,7 @@ import { createProduct, listProducts, listProductCategories, createProductCatego
 import AddOnProductForm from './AddOnProductForm'
 import { ImagePicker } from '../components/ImagePicker'
 import SearchProductsCard from '../components/SearchProductsCard'
+import SuggestInput from '../components/SuggestInput'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
@@ -336,11 +337,12 @@ export default function NewProduct() {
       <div className="row" style={{ marginTop: 12 }}>
         <div>
           <label>{category === 'service' ? t('products.serviceName') : t('products.productName')}</label>
-          <input
-            type="text"
-            placeholder=""
+          {/* Suggests existing names, so a new variant of a product gets the
+              exact same name and groups with it in the product list. */}
+          <SuggestInput
             value={name}
-            onChange={e => setName(e.target.value)}
+            onChange={setName}
+            options={products.filter(p => (p.category ?? 'product') === category).map(p => p.name)}
           />
         </div>
         {showCategory && (

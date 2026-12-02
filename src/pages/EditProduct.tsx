@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '../contexts/LocaleContext'
+import SuggestInput from '../components/SuggestInput'
 import { listProducts, updateProduct, listProductCategories, createProductCategory, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { optLabel } from '../lib/productOptions'
 import { ImagePicker } from '../components/ImagePicker'
@@ -316,11 +317,11 @@ export default function EditProduct() {
 
         <div>
           <label>{t('products.newName')}</label>
-          <input
-            type="text"
+          <SuggestInput
             placeholder="e.g. ACE Ultra"
             value={newName}
-            onChange={e=>setNewName(e.target.value)}
+            onChange={setNewName}
+            options={products.filter(p => (p.category ?? 'product') === type).map(p => p.name)}
             disabled={selected?.category === 'service' && !!selected?.external_service_id}
             title={selected?.category === 'service' && !!selected?.external_service_id ? 'Name is managed by SimplyBook' : undefined}
           />

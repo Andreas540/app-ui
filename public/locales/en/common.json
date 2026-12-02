@@ -838,7 +838,12 @@
     "duration": "Duration (min)",
     "servicePrice": "Customer price",
     "addMoreInfo": "Add more info",
-    "lessInfo": "Less info"
+    "lessInfo": "Less info",
+    "images": "Images",
+    "imagesOff": "Off",
+    "imagesOn": "On",
+    "viewList": "List",
+    "viewGrouped": "Grouped"
   },
   "priceChecker": {
     "title": "Price Checker",
