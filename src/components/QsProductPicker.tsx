@@ -14,6 +14,7 @@ export default function QsProductPicker({ onSelect, maxHeight = 320 }: Props) {
   const { user } = useAuth()
   const pageFields = getTenantConfig(user?.tenantId).pages['new-product']?.fields ?? {}
   const showVariant = pageFields.variant !== false
+  const showVariant2 = pageFields.variant_2 !== false
 
   const [loading, setLoading] = useState(false)
   const [products, setProducts] = useState<ProductWithCost[]>([])
@@ -63,7 +64,7 @@ export default function QsProductPicker({ onSelect, maxHeight = 320 }: Props) {
               <tr>
                 <th style={thSt}>Name</th>
                 {showVariant && <th style={thSt}>Variant</th>}
-                {showVariant && <th style={thSt}>Variant 2</th>}
+                {showVariant2 && <th style={thSt}>Variant 2</th>}
                 <th style={{ ...thSt, textAlign: 'right' }}>Price</th>
               </tr>
             </thead>
@@ -76,7 +77,7 @@ export default function QsProductPicker({ onSelect, maxHeight = 320 }: Props) {
                 >
                   <td style={tdSt}>{p.name}</td>
                   {showVariant && <td style={{ ...tdSt, color: p.variant ? undefined : 'var(--text-secondary)' }}>{p.variant || '—'}</td>}
-                  {showVariant && <td style={{ ...tdSt, color: p.variant_2 ? undefined : 'var(--text-secondary)' }}>{p.variant_2 || '—'}</td>}
+                  {showVariant2 && <td style={{ ...tdSt, color: p.variant_2 ? undefined : 'var(--text-secondary)' }}>{p.variant_2 || '—'}</td>}
                   <td style={{ ...tdSt, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                     {p.price_amount != null ? fmtMoney(p.price_amount) : '—'}
                   </td>

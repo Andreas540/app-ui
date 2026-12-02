@@ -513,6 +513,27 @@ a {
   .grid > .card.dash-sized.dash-h3 { height: 1172px; }
 }
 
+/* Suggestion list under a text input (SuggestInput, Customers search): the
+   theme's brand colour with its contrast text, so it fits every theme. */
+.suggest-list {
+  position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px;
+  border-radius: 10px; background: var(--primary); color: var(--brand-contrast);
+  padding: 6px; z-index: 50; box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+}
+.suggest-item {
+  display: block; width: 100%; background: transparent; border: none;
+  text-align: left; padding: 8px 10px; color: var(--brand-contrast); border-radius: 8px; cursor: pointer;
+}
+.suggest-item:hover { background: color-mix(in srgb, var(--brand-contrast) 14%, transparent); }
+
+/* Product list, Grouped view: the expandable row for products sharing a name. */
+.group-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-left: 8px; border-radius: 4px;
+  border: 1px solid var(--border); font-size: 12px; font-weight: 700; line-height: 1;
+  color: var(--text-secondary); vertical-align: -2px;
+}
+
 /* Small on/off toggle in a card header: Show % and Height x2 / x3 on the Dashboard. */
 .chip-toggle {
   font-size: 11px;

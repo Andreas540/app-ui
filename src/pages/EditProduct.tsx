@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '../contexts/LocaleContext'
+import SuggestInput from '../components/SuggestInput'
 import { listProducts, updateProduct, listProductCategories, createProductCategory, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { optLabel } from '../lib/productOptions'
 import { ImagePicker } from '../components/ImagePicker'
@@ -29,6 +30,7 @@ export default function EditProduct() {
   const showSku         = pageFields.sku                 !== false
   const showBarcode     = pageFields.barcode             !== false
   const showVariant     = pageFields.variant             !== false
+  const showVariant2    = pageFields.variant_2           !== false
   const showUnitTracking = pageFields.unit_tracking      !== false
   const preselectedId = searchParams.get('id') || ''
   const [products, setProducts] = useState<ProductWithCost[]>([])
@@ -315,11 +317,11 @@ export default function EditProduct() {
 
         <div>
           <label>{t('products.newName')}</label>
-          <input
-            type="text"
+          <SuggestInput
             placeholder="e.g. ACE Ultra"
             value={newName}
-            onChange={e=>setNewName(e.target.value)}
+            onChange={setNewName}
+            options={products.filter(p => (p.category ?? 'product') === type).map(p => p.name)}
             disabled={selected?.category === 'service' && !!selected?.external_service_id}
             title={selected?.category === 'service' && !!selected?.external_service_id ? 'Name is managed by SimplyBook' : undefined}
           />
@@ -329,7 +331,9 @@ export default function EditProduct() {
         </div>
       </div>
 
-      {(showCategory || showSubcategory || type === 'product') && (
+      {/* Optional fields in config order (category, subcategory, variants, SKU,
+          barcode) in one grid: each visible field takes the next free cell. */}
+      {(showCategory || showSubcategory || (type === 'product' && (showVariant || showVariant2 || showSku || showBarcode))) && (
         <div className="row" style={{ marginTop: 12 }}>
           {showCategory && (
             <div>
@@ -373,28 +377,8 @@ export default function EditProduct() {
               )}
             </div>
           )}
-          {type === 'product' && showSku && (
-            <div>
-              <label>Item ID / SKU</label>
-              <input type="text" value={sku} onChange={e => setSku(e.target.value)} />
-            </div>
-          )}
-          {type === 'product' && showBarcode && (
-            <div>
-              <label>EAN / Barcode</label>
-              <input
-                type="text"
-                value={barcode}
-                onChange={e => setBarcode(e.target.value)}
-                placeholder="e.g. 1234567890128"
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {type === 'product' && showVariant && (
-        <div className="row" style={{ marginTop: 12 }}>
+          {type === 'product' && (<>
+          {showVariant && (
           <div>
             <label>Variant</label>
             {addingVariant ? (
@@ -414,6 +398,8 @@ export default function EditProduct() {
               </select>
             )}
           </div>
+          )}
+          {showVariant2 && (
           <div>
             <label>Variant 2</label>
             {addingVariant2 ? (
@@ -433,6 +419,25 @@ export default function EditProduct() {
               </select>
             )}
           </div>
+          )}
+          </>)}
+          {type === 'product' && showSku && (
+            <div>
+              <label>Item ID / SKU</label>
+              <input type="text" value={sku} onChange={e => setSku(e.target.value)} />
+            </div>
+          )}
+          {type === 'product' && showBarcode && (
+            <div>
+              <label>EAN / Barcode</label>
+              <input
+                type="text"
+                value={barcode}
+                onChange={e => setBarcode(e.target.value)}
+                placeholder="e.g. 1234567890128"
+              />
+            </div>
+          )}
         </div>
       )}
 

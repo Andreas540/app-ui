@@ -5,8 +5,17 @@ import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import ProductDetailModal from './ProductDetailModal'
+import { getUserPref, setUserPref } from '../lib/userPrefs'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+
+// Remembered per user in this browser (lib/userPrefs).
+const PREF_VIEW   = 'products_list_view'    // 'list' | 'grouped'
+const PREF_IMAGES = 'products_list_images'  // 'on' | 'off'
+
+/** Products group when their names are identical, ignoring only spaces at the
+ *  ends and repeated spaces. Case matters: "new product" and "New Product" stay apart. */
+const groupKey = (name: string) => name.trim().replace(/\s+/g, ' ')
 
 interface Props {
   defaultOpen?: boolean
@@ -22,6 +31,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   const labelProductCost: string = btLabels.productCostPerUnit || t('products.productCostUSD')
 
   const showVariant      = pageFields.variant        !== false
+  const showVariant2     = pageFields.variant_2      !== false
   const showUnitTracking = pageFields.unit_tracking  !== false
   const showProductTab   = pageFields.show_product_tab !== false
   const showServiceTab   = pageFields.show_service_tab !== false
@@ -33,7 +43,11 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
   const [products, setProducts]   = useState<ProductWithCost[]>([])
   const [listCategory, setListCategory] = useState<'product' | 'service'>('product')
   const [productSearch, setProductSearch] = useState('')
-  const [showImages, setShowImages]       = useState(false)
+  const [showImages, setShowImagesState] = useState(() => getUserPref(PREF_IMAGES, ['on', 'off'] as const, 'off') === 'on')
+  const [view, setViewState] = useState<'list' | 'grouped'>(() => getUserPref(PREF_VIEW, ['list', 'grouped'] as const, 'list'))
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  function setShowImages(v: boolean) { setShowImagesState(v); setUserPref(PREF_IMAGES, v ? 'on' : 'off') }
+  function setView(v: 'list' | 'grouped') { setViewState(v); setUserPref(PREF_VIEW, v) }
   const [detailProduct, setDetailProduct] = useState<ProductWithCost | null>(null)
   const [sortCol, setSortCol]     = useState<SortCol>('name')
   const [sortDir, setSortDir]     = useState<'asc' | 'desc'>('asc')
@@ -97,7 +111,10 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
     )
   }, [filtered, productSearch])
 
-  type Entry = { type: 'row'; product: ProductWithCost } | { type: 'header'; cat: string }
+  type Entry =
+    | { type: 'row'; product: ProductWithCost; sub?: boolean }
+    | { type: 'header'; cat: string }
+    | { type: 'group'; key: string; name: string; products: ProductWithCost[] }
   const sorted: Entry[] = useMemo(() => {
     if (sortCol !== 'name') {
       // Flat sort — no category grouping
@@ -125,6 +142,60 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
       ]),
     ]
   }, [searchFiltered, sortCol, sortDir])
+
+  // Grouped view (products only): within each category section, products with
+  // identical names become one expandable row with a sub-row per product. Groups
+  // keep name order; sub-rows keep the chosen sort (by variants under name sort).
+  const grouped = listCategory === 'product' && view === 'grouped'
+  const searching = productSearch.trim() !== ''
+  const display: Entry[] = useMemo(() => {
+    if (!grouped) return sorted
+    const out: Entry[] = []
+    let section = ''
+    let rows: ProductWithCost[] = []
+    const flush = () => {
+      const byKey = new Map<string, ProductWithCost[]>()
+      for (const p of rows) {
+        const k = groupKey(p.name)
+        if (!byKey.has(k)) byKey.set(k, [])
+        byKey.get(k)!.push(p)
+      }
+      let keys = [...byKey.keys()]
+      if (sortCol !== 'name') keys = keys.sort((a, b) => a.localeCompare(b))
+      for (const k of keys) {
+        let members = byKey.get(k)!
+        if (members.length === 1) { out.push({ type: 'row', product: members[0] }); continue }
+        if (sortCol === 'name') {
+          members = [...members].sort((a, b) =>
+            (a.variant ?? '').localeCompare(b.variant ?? '') || (a.variant_2 ?? '').localeCompare(b.variant_2 ?? ''))
+        }
+        const key = `${section}|${k}`
+        out.push({ type: 'group', key, name: k, products: members })
+        // While searching, groups open so the matching product shows at once.
+        if (searching || expanded.has(key)) {
+          for (const p of members) out.push({ type: 'row', product: p, sub: true })
+        }
+      }
+      rows = []
+    }
+    for (const e of sorted) {
+      if (e.type === 'header') { flush(); section = e.cat; out.push(e) }
+      else if (e.type === 'row') rows.push(e.product)
+    }
+    flush()
+    return out
+  }, [grouped, sorted, sortCol, searching, expanded])
+
+  function toggleGroup(key: string) {
+    setExpanded(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key); else next.add(key)
+      return next
+    })
+  }
+
+  // Columns after the image and name columns, for full-width cells.
+  const restCols = (listCategory === 'product' ? (showVariant ? 1 : 0) + (showVariant2 ? 1 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2
 
   const tabs = ([
     showProductTab && { key: 'product' as const, label: t('products.allProducts') },
@@ -177,15 +248,21 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                 data-barcode-search="products"
                 style={{ width: '100%' }}
               />
-              <button
-                onClick={() => setShowImages(v => !v)}
-                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', marginTop: 6 }}
-              >
-                {listCategory === 'service'
-                  ? (showImages ? t('products.hideServiceImages', 'Hide service images') : t('products.showServiceImages', 'Show service images'))
-                  : (showImages ? t('products.hideImages') : t('products.showImages'))
-                }
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="helper" style={{ fontSize: 12 }}>{t('products.images')}</span>
+                  <div className="seg-bar">
+                    <button type="button" className={`seg seg--sm${!showImages ? ' active' : ''}`} onClick={() => setShowImages(false)}>{t('products.imagesOff')}</button>
+                    <button type="button" className={`seg seg--sm${showImages ? ' active' : ''}`} onClick={() => setShowImages(true)}>{t('products.imagesOn')}</button>
+                  </div>
+                </div>
+                {listCategory === 'product' && (
+                  <div className="seg-bar">
+                    <button type="button" className={`seg seg--sm${view === 'list' ? ' active' : ''}`} onClick={() => setView('list')}>{t('products.viewList')}</button>
+                    <button type="button" className={`seg seg--sm${view === 'grouped' ? ' active' : ''}`} onClick={() => setView('grouped')}>{t('products.viewGrouped')}</button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Table */}
@@ -201,7 +278,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                       {showImages && <th style={{ padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)', width: 48 }} />}
                       <th onClick={() => toggleSort('name')} style={thStyle('name')}>{t('name')}{thArrow('name')}</th>
                       {listCategory === 'product' && showVariant && <th onClick={() => toggleSort('variant')} style={thStyle('variant')}>Variant{thArrow('variant')}</th>}
-                      {listCategory === 'product' && showVariant && <th onClick={() => toggleSort('variant_2')} style={thStyle('variant_2')}>Variant 2{thArrow('variant_2')}</th>}
+                      {listCategory === 'product' && showVariant2 && <th onClick={() => toggleSort('variant_2')} style={thStyle('variant_2')}>Variant 2{thArrow('variant_2')}</th>}
                       {listCategory === 'product' && showUnitTracking && <th onClick={() => toggleSort('unit')} style={thStyle('unit')}>{t('products.unitTracking')}{thArrow('unit')}</th>}
                       {listCategory === 'service' && <th onClick={() => toggleSort('unit')} style={thStyle('unit', 'right')}>{t('products.duration')}{thArrow('unit')}</th>}
                       <th onClick={() => toggleSort('price')} style={thStyle('price', 'right')}>{t('products.servicePrice')}{thArrow('price')}</th>
@@ -209,15 +286,31 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.map(entry =>
-                      entry.type === 'header' ? (
+                    {display.map(entry => {
+                      if (entry.type === 'header') return (
                         <tr key={`hdr-${entry.cat}`}>
-                          <td colSpan={(showImages ? 1 : 0) + 1 + (listCategory === 'product' ? (showVariant ? 2 : 0) + (showUnitTracking ? 1 : 0) : 1) + 2}
+                          <td colSpan={(showImages ? 1 : 0) + 1 + restCols}
                             style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', padding: '10px 0 2px', letterSpacing: '0.04em', textTransform: 'uppercase', borderBottom: '1px solid var(--border)' }}>
                             {entry.cat}
                           </td>
                         </tr>
-                      ) : (
+                      )
+                      if (entry.type === 'group') {
+                        const isOpen = searching || expanded.has(entry.key)
+                        return (
+                          <tr key={`grp-${entry.key}`} onClick={() => toggleGroup(entry.key)} style={{ cursor: 'pointer' }} aria-expanded={isOpen}>
+                            {showImages && <td style={{ padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)' }} />}
+                            <td style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
+                              {entry.name}
+                              <span className="helper" style={{ marginLeft: 6 }}>({entry.products.length})</span>
+                              <span className="group-toggle">{isOpen ? '−' : '+'}</span>
+                            </td>
+                            <td colSpan={restCols} style={{ borderBottom: '1px solid var(--border)' }} />
+                          </tr>
+                        )
+                      }
+                      const sub = !!entry.sub
+                      return (
                         <tr key={entry.product.id} onClick={() => setDetailProduct(entry.product)} style={{ cursor: 'pointer' }}>
                           {showImages && (
                             <td style={{ padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)', verticalAlign: 'middle' }}>
@@ -227,11 +320,11 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                               }
                             </td>
                           )}
-                          <td style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>{entry.product.name}</td>
+                          <td style={{ fontSize: 13, padding: sub ? '6px 0 6px 22px' : '6px 0', borderBottom: '1px solid var(--border)', color: sub ? 'var(--text-secondary)' : undefined }}>{entry.product.name}</td>
                           {listCategory === 'product' && showVariant && (
                             <td style={{ fontSize: 13, padding: '6px 8px', borderBottom: '1px solid var(--border)', color: entry.product.variant ? undefined : 'var(--text-secondary)' }}>{entry.product.variant || '—'}</td>
                           )}
-                          {listCategory === 'product' && showVariant && (
+                          {listCategory === 'product' && showVariant2 && (
                             <td style={{ fontSize: 13, padding: '6px 8px', borderBottom: '1px solid var(--border)', color: entry.product.variant_2 ? undefined : 'var(--text-secondary)' }}>{entry.product.variant_2 || '—'}</td>
                           )}
                           {listCategory === 'product' && showUnitTracking && (
@@ -257,7 +350,7 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                           </td>
                         </tr>
                       )
-                    )}
+                    })}
                   </tbody>
                 </table>
               )}

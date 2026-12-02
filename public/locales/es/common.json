@@ -838,7 +838,12 @@
     "duration": "Duración (min)",
     "servicePrice": "Precio al cliente",
     "addMoreInfo": "Añadir más información",
-    "lessInfo": "Menos información"
+    "lessInfo": "Menos información",
+    "images": "Imágenes",
+    "imagesOff": "No",
+    "imagesOn": "Sí",
+    "viewList": "Lista",
+    "viewGrouped": "Agrupado"
   },
   "priceChecker": {
     "title": "Verificador de Precios",

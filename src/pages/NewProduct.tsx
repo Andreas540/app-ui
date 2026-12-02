@@ -6,6 +6,7 @@ import { createProduct, listProducts, listProductCategories, createProductCatego
 import AddOnProductForm from './AddOnProductForm'
 import { ImagePicker } from '../components/ImagePicker'
 import SearchProductsCard from '../components/SearchProductsCard'
+import SuggestInput from '../components/SuggestInput'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
@@ -89,6 +90,7 @@ export default function NewProduct() {
   const showSku         = pageFields.sku                 !== false
   const showBarcode     = pageFields.barcode             !== false
   const showVariant     = pageFields.variant             !== false
+  const showVariant2    = pageFields.variant_2           !== false
   const showUnitTracking = pageFields.unit_tracking      !== false
   const showProductTab  = pageFields.show_product_tab    !== false
   const showServiceTab  = pageFields.show_service_tab    !== false
@@ -331,15 +333,18 @@ export default function NewProduct() {
 
       {category !== 'addon' && <>
 
-      {/* Row 1: Name + Category (+ Subcategory) */}
+      {/* Name, then the optional fields in config order (category, subcategory,
+          variants, SKU, barcode) in one grid: each visible field takes the next
+          free cell, so hiding one leaves no gap. */}
       <div className="row" style={{ marginTop: 12 }}>
         <div>
           <label>{category === 'service' ? t('products.serviceName') : t('products.productName')}</label>
-          <input
-            type="text"
-            placeholder=""
+          {/* Suggests existing names, so a new variant of a product gets the
+              exact same name and groups with it in the product list. */}
+          <SuggestInput
             value={name}
-            onChange={e => setName(e.target.value)}
+            onChange={setName}
+            options={products.filter(p => (p.category ?? 'product') === category).map(p => p.name)}
           />
         </div>
         {showCategory && (
@@ -400,11 +405,8 @@ export default function NewProduct() {
             )}
           </div>
         )}
-      </div>
-
-      {/* Row 2: Variant + Variant 2 */}
-      {category === 'product' && showVariant && (
-        <div className="row" style={{ marginTop: 12 }}>
+        {category === 'product' && (<>
+          {showVariant && (
           <div>
             <label>Variant</label>
             {addingVariant ? (
@@ -432,6 +434,8 @@ export default function NewProduct() {
               </select>
             )}
           </div>
+          )}
+          {showVariant2 && (
           <div>
             <label>Variant 2</label>
             {addingVariant2 ? (
@@ -459,12 +463,7 @@ export default function NewProduct() {
               </select>
             )}
           </div>
-        </div>
-      )}
-
-      {/* Row 3: SKU + Barcode */}
-      {category === 'product' && (showSku || showBarcode) && (
-        <div className="row" style={{ marginTop: 12 }}>
+          )}
           {showSku && (
             <div>
               <label>Item ID / SKU</label>
@@ -482,8 +481,8 @@ export default function NewProduct() {
               />
             </div>
           )}
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* Row 4: Customer price (50%) + Purchase price (50% split as select|input = 25%|25%) */}
       {category === 'product' && (
