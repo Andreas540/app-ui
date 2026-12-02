@@ -226,7 +226,8 @@ export default function TenantAdminRecipesTab() {
   return (
     <div>
       {/* ── Materials ──────────────────────────────────────────────────────── */}
-      <h4 style={{ margin: '0 0 8px' }}>{t('tenantAdmin.recipes.materialsHeader')}</h4>
+      <h4 style={{ margin: '0 0 4px' }}>{t('tenantAdmin.recipes.materialsHeader')}</h4>
+      <p className="helper" style={{ margin: '0 0 8px' }}>{t('products.inputGoodsCostNote')}</p>
 
       {loadingProducts ? (
         <p style={{ color: 'var(--muted)', fontSize: 14 }}>{t('loading')}</p>

@@ -2336,6 +2336,7 @@ async function handleSaveStripeCustomerId() {
                           {btPreviewTab === 'product' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'left', opacity: showUTList ? 1 : 0.35 }}>{t('products.unitTracking')}<button onClick={() => setBtFieldConfig(prev => ({ ...prev, unit_tracking_list: !showUTList }))} style={{ display: 'block', marginTop: 2, height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showUTList ? 'Hide' : 'Show'}</button></th>}
                           {btPreviewTab === 'service' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>{t('products.duration')}</th>}
                           <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>{t('products.servicePrice')}</th>
+                          <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', opacity: showIGList ? 1 : 0.35 }}>{t('products.inputGoods')}<button onClick={() => setBtFieldConfig(prev => ({ ...prev, input_goods_list: !showIGList }))} style={{ display: 'block', marginTop: 2, marginLeft: 'auto', height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showIGList ? 'Hide' : 'Show'}</button></th>
                           <th style={{ fontSize: 11, fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' }}>
                             {btPreviewTab === 'service' ? (
                               <span style={{ color: 'var(--text-secondary)' }}>{t('products.directServiceCost')}</span>
@@ -2349,7 +2350,6 @@ async function handleSaveStripeCustomerId() {
                               />
                             )}
                           </th>
-                          <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', opacity: showIGList ? 1 : 0.35 }}>{t('products.inputGoods')}<button onClick={() => setBtFieldConfig(prev => ({ ...prev, input_goods_list: !showIGList }))} style={{ display: 'block', marginTop: 2, marginLeft: 'auto', height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showIGList ? 'Hide' : 'Show'}</button></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2359,8 +2359,8 @@ async function handleSaveStripeCustomerId() {
                             {btPreviewTab === 'product' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', opacity: showUTList ? 1 : 0.35 }}><div style={{ height: 8, width: 28, background: 'var(--border)', borderRadius: 3 }} /></td>}
                             {btPreviewTab === 'service' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 28, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>}
                             <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
-                            <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
                             <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)', opacity: showIGList ? 1 : 0.35 }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
+                            <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--border)' }}><div style={{ height: 8, width: 32, background: 'var(--border)', borderRadius: 3, marginLeft: 'auto' }} /></td>
                           </tr>
                         ))}
                       </tbody>

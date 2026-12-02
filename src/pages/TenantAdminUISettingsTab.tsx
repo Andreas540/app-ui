@@ -875,10 +875,10 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
                           {pagePreviewTab === 'product' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--line)', textAlign: 'left', opacity: showUTList ? 1 : 0.35 }}>{t('products.unitTracking')}<button onClick={() => setPageFieldConfig(prev => ({ ...prev, unit_tracking_list: !showUTList }))} style={{ display: 'block', marginTop: 2, height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showUTList ? 'Hide' : 'Show'}</button></th>}
                           {pagePreviewTab === 'service' && <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 8px', borderBottom: '1px solid var(--line)', textAlign: 'right' }}>{t('products.duration')}</th>}
                           <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--line)', textAlign: 'right' }}>{t('products.servicePrice')}</th>
+                          <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--line)', textAlign: 'right', opacity: showIGList ? 1 : 0.35 }}>{t('products.inputGoods')}<button onClick={() => setPageFieldConfig(prev => ({ ...prev, input_goods_list: !showIGList }))} style={{ display: 'block', marginTop: 2, marginLeft: 'auto', height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showIGList ? 'Hide' : 'Show'}</button></th>
                           <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--line)', textAlign: 'right' }}>
                             {pagePreviewTab === 'service' ? t('products.directServiceCost') : ((user as any)?.businessTypeConfig?.labels?.productCostPerUnit || t('products.productCostUSD'))}
                           </th>
-                          <th style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, padding: '3px 0 3px 8px', borderBottom: '1px solid var(--line)', textAlign: 'right', opacity: showIGList ? 1 : 0.35 }}>{t('products.inputGoods')}<button onClick={() => setPageFieldConfig(prev => ({ ...prev, input_goods_list: !showIGList }))} style={{ display: 'block', marginTop: 2, marginLeft: 'auto', height: 18, padding: '0 5px', fontSize: 10, borderRadius: 4 }}>{showIGList ? 'Hide' : 'Show'}</button></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -888,8 +888,8 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
                             {pagePreviewTab === 'product' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--line)', opacity: showUTList ? 1 : 0.35 }}><div style={{ height: 8, width: 28, background: 'var(--line)', borderRadius: 3 }} /></td>}
                             {pagePreviewTab === 'service' && <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--line)' }}><div style={{ height: 8, width: 28, background: 'var(--line)', borderRadius: 3, marginLeft: 'auto' }} /></td>}
                             <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--line)' }}><div style={{ height: 8, width: 32, background: 'var(--line)', borderRadius: 3, marginLeft: 'auto' }} /></td>
-                            <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--line)' }}><div style={{ height: 8, width: 32, background: 'var(--line)', borderRadius: 3, marginLeft: 'auto' }} /></td>
                             <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--line)', opacity: showIGList ? 1 : 0.35 }}><div style={{ height: 8, width: 32, background: 'var(--line)', borderRadius: 3, marginLeft: 'auto' }} /></td>
+                            <td style={{ padding: '4px 0 4px 8px', borderBottom: '1px solid var(--line)' }}><div style={{ height: 8, width: 32, background: 'var(--line)', borderRadius: 3, marginLeft: 'auto' }} /></td>
                           </tr>
                         ))}
                       </tbody>

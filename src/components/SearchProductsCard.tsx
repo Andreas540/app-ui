@@ -286,8 +286,8 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                       {listCategory === 'product' && showUnitTracking && <th onClick={() => toggleSort('unit')} style={thStyle('unit')}>{t('products.unitTracking')}{thArrow('unit')}</th>}
                       {listCategory === 'service' && <th onClick={() => toggleSort('unit')} style={thStyle('unit', 'right')}>{t('products.duration')}{thArrow('unit')}</th>}
                       <th onClick={() => toggleSort('price')} style={thStyle('price', 'right')}>{t('products.servicePrice')}{thArrow('price')}</th>
-                      <th onClick={() => toggleSort('cost')} style={thStyle('cost', 'right')}>{listCategory === 'service' ? t('products.directServiceCost') : labelProductCost}{thArrow('cost')}</th>
                       {showInputGoods && <th onClick={() => toggleSort('ig')} style={thStyle('ig', 'right')}>{t('products.inputGoods')}{thArrow('ig')}</th>}
+                      <th onClick={() => toggleSort('cost')} style={thStyle('cost', 'right')}>{listCategory === 'service' ? t('products.directServiceCost') : labelProductCost}{thArrow('cost')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -345,6 +345,11 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                             </td>
                           )}
                           <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{entry.product.price_amount != null ? fmtMoney(entry.product.price_amount) : '—'}</td>
+                          {showInputGoods && (
+                            <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: entry.product.input_goods_cost != null ? undefined : 'var(--text-secondary)' }}>
+                              {entry.product.input_goods_cost != null ? fmtMoney(Number(entry.product.input_goods_cost)) : '—'}
+                            </td>
+                          )}
                           <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                             {entry.product.cost_method && entry.product.cost_method !== 'manual' && (
                               <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 10, background: 'var(--primary-light, #dbeafe)', color: 'var(--primary, #2563eb)', fontWeight: 600, marginRight: 6 }}>
@@ -353,11 +358,6 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
                             )}
                             {fmtMoney(entry.product.cost ?? 0, 3)}
                           </td>
-                          {showInputGoods && (
-                            <td style={{ fontSize: 13, padding: '6px 0 6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: entry.product.input_goods_cost != null ? undefined : 'var(--text-secondary)' }}>
-                              {entry.product.input_goods_cost != null ? fmtMoney(Number(entry.product.input_goods_cost)) : '—'}
-                            </td>
-                          )}
                         </tr>
                       )
                     })}

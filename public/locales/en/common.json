@@ -802,7 +802,7 @@
     "removeInputGood": "Remove",
     "inputGoodsTotal": "Input goods: {{amount}}",
     "inputGoodsShare": "{{pct}}% of production cost",
-    "inputGoodsCostNote": "The cost belongs to the input good: changing it here changes it for every product and service that uses it.",
+    "inputGoodsCostNote": "The cost belongs to the input good: changing it changes it for every product and service that uses it.",
     "alertInputGoodQty": "Enter a quantity above 0 for each input good.",
     "inputGoodsSaveFailed": "Saved, but the input goods could not be saved: {{error}}",
     "unitTrackingNone": "None",

@@ -802,7 +802,7 @@
     "removeInputGood": "Ta bort",
     "inputGoodsTotal": "Insatsvaror: {{amount}}",
     "inputGoodsShare": "{{pct}} % av produktionskostnaden",
-    "inputGoodsCostNote": "Kostnaden hör till insatsvaran: ändras den här ändras den för alla produkter och tjänster som använder den.",
+    "inputGoodsCostNote": "Kostnaden hör till insatsvaran: ändras den, ändras den för alla produkter och tjänster som använder den.",
     "alertInputGoodQty": "Ange ett antal över 0 för varje insatsvara.",
     "inputGoodsSaveFailed": "Sparat, men insatsvarorna kunde inte sparas: {{error}}",
     "unitTrackingNone": "Ingen",

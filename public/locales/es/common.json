@@ -802,7 +802,7 @@
     "removeInputGood": "Eliminar",
     "inputGoodsTotal": "Insumos: {{amount}}",
     "inputGoodsShare": "{{pct}}% del costo de producción",
-    "inputGoodsCostNote": "El costo pertenece al insumo: cambiarlo aquí lo cambia en todos los productos y servicios que lo usan.",
+    "inputGoodsCostNote": "El costo pertenece al insumo: cambiarlo lo cambia en todos los productos y servicios que lo usan.",
     "alertInputGoodQty": "Ingrese una cantidad mayor que 0 para cada insumo.",
     "inputGoodsSaveFailed": "Guardado, pero no se pudieron guardar los insumos: {{error}}",
     "unitTrackingNone": "Ninguno",

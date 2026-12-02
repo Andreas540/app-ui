@@ -549,7 +549,7 @@ export default function EditProduct() {
 
       {/* Input goods — breaks the production cost per unit down */}
       {showInputGoods && (
-        <InputGoodsSection ref={inputGoodsRef} productId={selected?.id ?? null} productionCost={parseAmount(costStr)} />
+        <InputGoodsSection ref={inputGoodsRef} productId={selected?.id ?? null} productionCost={parseAmount(costStr)} openIfAny />
       )}
 
       {/* Unit tracking — below prices and input goods, as on New Product */}

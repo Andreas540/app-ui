@@ -32,13 +32,15 @@ type Props = {
   productId: string | null
   /** The production cost per unit currently in the form, for the share. */
   productionCost: number
+  /** Start expanded when the product has input goods (Edit Product, where Unit tracking is always open). */
+  openIfAny?: boolean
 }
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 let nextKey = 1
 const blankRow = (): Row => ({ key: nextKey++, materialId: '', qtyStr: '1', costStr: '', adding: false, newName: '' })
 
-const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGoodsSection({ productId, productionCost }, ref) {
+const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGoodsSection({ productId, productionCost, openIfAny = false }, ref) {
   const { t } = useTranslation()
   const { fmtMoney, fmtInput, parseAmount } = useCurrency()
 
@@ -67,6 +69,7 @@ const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGood
     const data = await res.json().catch(() => ({}))
     const items: { input_product_id: string; qty_per_unit: number }[] = data?.bom?.items ?? []
     setHasRecipe(!!data?.bom)
+    if (openIfAny) setOpen(items.length > 0)
     setSaved(items.map(i => ({ materialId: i.input_product_id, qty: Number(i.qty_per_unit) })))
     setRows(items.map(i => {
       const g = list.find(x => x.id === i.input_product_id)
@@ -267,7 +270,6 @@ const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGood
               </span>
             )}
           </div>
-          <div className="helper" style={{ marginTop: 4 }}>{t('products.inputGoodsCostNote')}</div>
         </div>
       )}
     </div>
