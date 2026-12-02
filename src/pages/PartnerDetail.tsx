@@ -397,7 +397,16 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       return true
     }
 
-    const filteredOrders   = orders.filter(o => filterDate(o.order_date))
+    // Newest first by order date, then order number — the order the server sends.
+    const byDateDesc = (a: typeof orders[number], b: typeof orders[number]) =>
+      String(b.order_date).slice(0, 10).localeCompare(String(a.order_date).slice(0, 10)) ||
+      (Number(b.order_no) || 0) - (Number(a.order_no) || 0)
+    // Sort by customer: customer A–Z, newest first within each. Otherwise by date.
+    const filteredOrders   = orders
+      .filter(o => filterDate(o.order_date))
+      .sort((a, b) => settings.sortByCustomer
+        ? (a.customer_name || '').localeCompare(b.customer_name || '', i18n.language, { sensitivity: 'base' }) || byDateDesc(a, b)
+        : byDateDesc(a, b))
     const filteredPayments = payments.filter(p => filterDate(p.payment_date))
 
     // Names, notes and types come from user input: escape before they go into HTML.
