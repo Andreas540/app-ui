@@ -4,7 +4,7 @@
 // shifts in place, with the entry form (TimeEntryForm) opening inside the card.
 // Built beside the two older layouts so they can be compared; when this one is
 // kept, TimeApproval, TimeEntry's app mode and TimeApprovalEntryPage can go.
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
@@ -67,7 +67,6 @@ type AppliedSearch = {
   to: string
   /** How the period reads in the Showing line: "This week", "October 2026", … */
   periodLabel: string
-  isDefault: boolean
 }
 
 /** Which form is open: adding for an employee, or editing one entry. One at a time. */
@@ -114,6 +113,10 @@ export default function TimeReporting() {
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [applied, setApplied] = useState<AppliedSearch>(() => defaultSearch())
+  // Search scrolls the Summary to the top once the results are in, so the list
+  // fills the screen below it rather than the filters that were just used.
+  const summaryRef = useRef<HTMLDivElement>(null)
+  const scrollAfterLoadRef = useRef(false)
 
   const today = todayYMD(timezone)
 
@@ -167,7 +170,7 @@ export default function TimeReporting() {
     const from = weekStartYMD(todayYMD(timezone))
     return {
       employeeId: 'all', role: 'all', mode: 'week', from, to: weekEndYMD(from),
-      periodLabel: t('timeEntry.thisWeek'), isDefault: true,
+      periodLabel: t('timeEntry.thisWeek'),
     }
   }
 
@@ -194,21 +197,15 @@ export default function TimeReporting() {
   }
 
   function handleSearch() {
-    const def = defaultSearch()
-    const isDefault = selectedEmployeeId === 'all' && selectedRole === 'all'
-      && rangeFrom === def.from && rangeTo === def.to
     setApplied({
       employeeId: selectedEmployeeId, role: selectedRole, mode: periodMode,
-      from: rangeFrom, to: rangeTo, periodLabel: draftPeriodLabel(), isDefault,
+      from: rangeFrom, to: rangeTo, periodLabel: draftPeriodLabel(),
     })
     setFormTarget(null)
     resetFilters()
+    scrollAfterLoadRef.current = true
   }
 
-  function clearSearch() {
-    setApplied(defaultSearch())
-    setFormTarget(null)
-  }
 
   useEffect(() => {
     loadEmployees()
@@ -279,6 +276,11 @@ export default function TimeReporting() {
       setErr(e?.message || String(e))
     } finally {
       setLoading(false)
+      if (scrollAfterLoadRef.current) {
+        scrollAfterLoadRef.current = false
+        // After the new list has rendered, so there is height to scroll into.
+        requestAnimationFrame(() => summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+      }
     }
   }
 
@@ -579,39 +581,32 @@ export default function TimeReporting() {
           </div>
         )}
         <button className="primary" onClick={handleSearch} style={{ height: CONTROL_H, width: '100%', marginTop: 12 }}>
-          {t('search')}
+          {t('timeReporting.showEmployees')}
         </button>
-
-        {/* What the list below is showing; the fields above are already reset. */}
-        <div className="search-applied">
-          <span>
-            {t('timeReporting.showing')}{' '}
-            <strong>
-              {[
-                applied.employeeId === 'all'
-                  ? t('timeApproval.allEmployees')
-                  : (employees.find(e => e.id === applied.employeeId)?.name ?? ''),
-                applied.role !== 'all' ? applied.role : null,
-                applied.periodLabel,
-              ].filter(Boolean).join(' · ')}
-            </strong>
-          </span>
-          {!applied.isDefault && (
-            <button type="button" className="helper link-btn" onClick={clearSearch}>
-              {t('timeReporting.clearSearch')}
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Summary, collapsed until asked for */}
-      <div className="expand-block">
+      <div className="expand-block" ref={summaryRef}>
         <div className="expand-block__toggle" onClick={() => setSummaryOpen(v => !v)}>
           <span className="expand-block__icon">{summaryOpen ? '▼' : '▶'}</span>
           {t('timeReporting.summary')}
         </div>
         {summaryOpen && (
-        <div className="expand-block__body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 14 }}>
+        <div className="expand-block__body">
+        {/* What the search below the filters returned; the fields are already reset. */}
+        <div className="search-applied">
+          {t('timeReporting.showing')}{' '}
+          <strong>
+            {[
+              applied.employeeId === 'all'
+                ? t('timeApproval.allEmployees')
+                : (employees.find(e => e.id === applied.employeeId)?.name ?? ''),
+              applied.role !== 'all' ? applied.role : null,
+              applied.periodLabel,
+            ].filter(Boolean).join(' · ')}
+          </strong>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 14 }}>
           <div>
             <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.pendingApproval')}</div>
             <div style={{ fontSize: 16, fontWeight: 600, color: '#fbbf24' }}>{stats.pendingCount}</div>
@@ -650,6 +645,7 @@ export default function TimeReporting() {
             <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.totalEarnings')}</div>
             <div style={{ fontSize: 16, fontWeight: 600 }}>{fmtMoney(stats.totalEarnings)}</div>
           </div>
+        </div>
         </div>
         )}
       </div>

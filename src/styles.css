@@ -1218,6 +1218,9 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
   padding: 0 16px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 8px;
+  /* A little air above it when scrolled to the top (Show employee(s) on Time
+     Reporting). The content scrolls inside .layout, already below the top bar. */
+  scroll-margin-top: 12px;
 }
 .expand-block__toggle {
   display: flex;
@@ -1246,14 +1249,9 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
 }
 .btn-quiet.active { border-color: var(--brand-blue); }
 
-/* The search the list is showing, under the Search button. */
+/* The search the list is showing: first row of the Summary on Time Reporting. */
 .search-applied {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  margin-bottom: 14px;
   font-size: 13px;
   color: var(--text-secondary);
 }

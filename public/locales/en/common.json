@@ -219,7 +219,7 @@
     "noEntriesForEmployee": "No time entries in this period.",
     "summary": "Summary",
     "showing": "Showing:",
-    "clearSearch": "Back to this week"
+    "showEmployees": "Show employee(s)"
   },
   "employees": {
     "title": "Employee Management",

@@ -219,7 +219,7 @@
     "noEntriesForEmployee": "Inga tidrapporter under perioden.",
     "summary": "Sammanfattning",
     "showing": "Visar:",
-    "clearSearch": "Tillbaka till denna vecka"
+    "showEmployees": "Visa anställd(a)"
   },
   "employees": {
     "title": "Personalhantering",

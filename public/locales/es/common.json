@@ -219,7 +219,7 @@
     "noEntriesForEmployee": "No hay entradas de tiempo en este periodo.",
     "summary": "Resumen",
     "showing": "Mostrando:",
-    "clearSearch": "Volver a esta semana"
+    "showEmployees": "Mostrar empleado(s)"
   },
   "employees": {
     "title": "Gestión de Empleados",
