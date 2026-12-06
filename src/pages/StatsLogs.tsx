@@ -348,7 +348,9 @@ function EntityChart({
   }
 
   const chartData     = buildChartData(entity, windowStart, tz, allActions, bucketCount, bucketSec)
-  const activeActions = allActions.filter(a => entity.rows.some(r => r.action === a))
+  const actionCounts: Record<string, number> = {}
+  for (const r of entity.rows) actionCounts[r.action] = (actionCounts[r.action] || 0) + r.count
+  const activeActions = allActions.filter(a => actionCounts[a] > 0)
   const tStep         = getTickStep(bucketCount, bucketSec)
   return (
     <div className="card" style={{ padding: '12px 12px 8px 12px' }}>
@@ -364,7 +366,7 @@ function EntityChart({
         {activeActions.map(a => (
           <div key={a} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <div style={{ width: 7, height: 7, borderRadius: 1, background: actionColor(a), flexShrink: 0 }} />
-            <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>{actionLabel(a)}</span>
+            <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>{actionLabel(a)} ({actionCounts[a].toLocaleString()})</span>
           </div>
         ))}
       </div>
