@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
@@ -127,9 +127,15 @@ export default function CashManagementPage() {
     }
   }, [period, timezone]) // eslint-disable-line
 
+  // Only the latest request may fill the page: a slower response for the user
+  // shown before (e.g. while the impersonated user is still being confirmed)
+  // must not land on top of the current one.
+  const loadSeq = useRef(0)
+
   const load = useCallback(async (userId: string) => {
     if (!userId) return
     const { start, end } = weekBounds(period, timezone)
+    const seq = ++loadSeq.current
     setLoading(true)
     try {
       const res = await fetch(
@@ -138,6 +144,7 @@ export default function CashManagementPage() {
         { headers: getAuthHeaders() }
       )
       const data = await res.json()
+      if (seq !== loadSeq.current) return
       if (res.ok) {
         const userList: CashUser[] = data.users ?? []
         setUsers(userList)
@@ -151,7 +158,7 @@ export default function CashManagementPage() {
         }
       }
     } finally {
-      setLoading(false)
+      if (seq === loadSeq.current) setLoading(false)
     }
   }, [period, timezone]) // selUser intentionally excluded — passed as explicit parameter
 
