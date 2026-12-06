@@ -2313,7 +2313,8 @@
     "historyEmpty": "Inga ändringar denna vecka.",
     "action_create": "Tillagd",
     "action_update": "Ändrad",
-    "action_delete": "Raderad"
+    "action_delete": "Raderad",
+    "actingAs": "{{name}} (som {{as}})"
   },
   "cashOverview": {
     "title": "Översikt",

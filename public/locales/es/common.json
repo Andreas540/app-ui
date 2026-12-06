@@ -2313,7 +2313,8 @@
     "historyEmpty": "Sin cambios esta semana.",
     "action_create": "Añadido",
     "action_update": "Editado",
-    "action_delete": "Eliminado"
+    "action_delete": "Eliminado",
+    "actingAs": "{{name}} (como {{as}})"
   },
   "cashOverview": {
     "title": "Resumen",

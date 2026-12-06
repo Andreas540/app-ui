@@ -15,8 +15,11 @@ interface CashTx {
   comment: string | null
   /** From the change log (db/82). Null for entries made before it existed. */
   created_by: string | null
+  /** The tenant user a SuperAdmin was impersonating when they made the change. */
+  created_as: string | null
   created_logged_at: string | null
   updated_by: string | null
+  updated_as: string | null
   updated_at: string | null
 }
 /** An entry as the change log stores it. */
@@ -33,6 +36,7 @@ interface LogRow {
   action: 'create' | 'update' | 'delete'
   changed_at: string
   changed_by: string | null
+  acting_as: string | null
   before: TxSnapshot | null
   after: TxSnapshot | null
 }
@@ -72,7 +76,12 @@ function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netli
 export default function CashManagementPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const isAdmin = user?.role === 'tenant_admin' || user?.role === 'super_admin'
+  // A SuperAdmin impersonating a tenant user sees the page as that user: their
+  // role decides the dropdown, and their entries are the ones shown. Same rule as
+  // the menu and route guards (App.tsx effectiveRole).
+  const effectiveRole = user?.impersonatingUser?.role ?? user?.role
+  const effectiveUserId = user?.impersonatingUser?.id ?? user?.id
+  const isAdmin = effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin'
   const { locale, timezone } = useLocale()
   const { fmtMoney } = useCurrency()
 
@@ -101,9 +110,11 @@ export default function CashManagementPage() {
   const [editComment, setEditComment] = useState('')
 
   // Seed selected user from auth on first load
+  // Re-seeded when the impersonated user changes, so switching user in the tenant
+  // switcher does not leave the previous person's entries on screen.
   useEffect(() => {
-    if (user?.id && !selUser) setSelUser(user.id)
-  }, [user?.id]) // eslint-disable-line
+    if (effectiveUserId) setSelUser(effectiveUserId)
+  }, [effectiveUserId]) // eslint-disable-line
 
   // Default date: today for this week, Monday for last week
   useEffect(() => {
@@ -237,6 +248,12 @@ export default function CashManagementPage() {
     }
   }
 
+  /** "Andreas", or "Andreas (as Anna)" for a SuperAdmin impersonating Anna. */
+  function person(name: string | null, as: string | null) {
+    const n = name || '—'
+    return as ? t('cashManagement.actingAs', { name: n, as }) : n
+  }
+
   /** A logged time in the tenant's timezone: "12/4 14:05". */
   function when(ts: string) {
     return new Date(ts).toLocaleString(locale, {
@@ -329,7 +346,7 @@ export default function CashManagementPage() {
             borderRadius: 4, background: 'var(--line)',
             color: 'var(--muted)', fontSize: 14,
           }}>
-            {users.find(u => u.id === selUser)?.name ?? user?.name ?? ''}
+            {users.find(u => u.id === selUser)?.name ?? user?.impersonatingUser?.name ?? user?.name ?? ''}
           </div>
         )}
       </div>
@@ -517,9 +534,9 @@ export default function CashManagementPage() {
                       )}
                       {(tx.created_by || tx.updated_by) && (
                         <div className="cash-line__trail">
-                          {tx.created_by && t('cashManagement.addedBy', { name: tx.created_by, when: when(tx.created_logged_at!) })}
+                          {tx.created_by && t('cashManagement.addedBy', { name: person(tx.created_by, tx.created_as), when: when(tx.created_logged_at!) })}
                           {tx.created_by && tx.updated_by && ' · '}
-                          {tx.updated_by && t('cashManagement.editedBy', { name: tx.updated_by, when: when(tx.updated_at!) })}
+                          {tx.updated_by && t('cashManagement.editedBy', { name: person(tx.updated_by, tx.updated_as), when: when(tx.updated_at!) })}
                         </div>
                       )}
                     </div>
@@ -616,7 +633,7 @@ export default function CashManagementPage() {
                           : describe((h.after ?? h.before)!)}
                       </div>
                       <div className="cash-line__trail">
-                        {t('cashManagement.changedBy', { name: h.changed_by || '—', when: when(h.changed_at) })}
+                        {t('cashManagement.changedBy', { name: person(h.changed_by, h.acting_as), when: when(h.changed_at) })}
                       </div>
                     </div>
                   ))}

@@ -139,8 +139,8 @@ async function getTransactions(event) {
       ? await sql`
           SELECT ct.id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment,
                  NULL::text AS user_name,
-                 cr.by AS created_by, cr.at AS created_logged_at,
-                 up.by AS updated_by, up.at AS updated_at
+                 cr.by AS created_by, cr.as_name AS created_as, cr.at AS created_logged_at,
+                 up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
           FROM cash_transactions ct
           ${trail(sql)}
           WHERE ct.tenant_id        = ${TENANT_ID}::uuid
@@ -151,8 +151,8 @@ async function getTransactions(event) {
         `
       : await sql`
           SELECT ct.id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment, u.name AS user_name,
-                 cr.by AS created_by, cr.at AS created_logged_at,
-                 up.by AS updated_by, up.at AS updated_at
+                 cr.by AS created_by, cr.as_name AS created_as, cr.at AS created_logged_at,
+                 up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
           FROM cash_transactions ct
           JOIN users u ON u.id = ct.user_id
           ${trail(sql)}
@@ -200,9 +200,11 @@ async function getTransactions(event) {
     const history = await sql`
       SELECT l.id, l.transaction_id, l.action, l.changed_at,
              COALESCE(u.name, l.changed_by_name) AS changed_by,
+             COALESCE(ua.name, l.acting_as_name) AS acting_as,
              l.before, l.after
       FROM cash_transaction_log l
-      LEFT JOIN users u ON u.id = l.changed_by_user_id
+      LEFT JOIN users u  ON u.id  = l.changed_by_user_id
+      LEFT JOIN users ua ON ua.id = l.acting_as_user_id
       WHERE l.tenant_id = ${TENANT_ID}::uuid
         AND (
           (l.after  ->> 'transaction_date') BETWEEN ${from} AND ${to}
@@ -274,9 +276,8 @@ async function createTransaction(event) {
         )
         RETURNING *
       )
-      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, before, after)
-      SELECT ins.tenant_id, ins.id, 'create', ${actor}::uuid,
-             (SELECT name FROM users WHERE id = ${actor}::uuid),
+      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
+      SELECT ins.tenant_id, ins.id, 'create', ${who(sql, authz)},
              NULL, ${snapshot(sql, 'ins')}
       FROM ins
       RETURNING transaction_id AS id
@@ -314,9 +315,8 @@ async function deleteTransaction(event) {
         WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid
         RETURNING *
       )
-      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, before, after)
-      SELECT del.tenant_id, del.id, 'delete', ${actor}::uuid,
-             (SELECT name FROM users WHERE id = ${actor}::uuid),
+      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
+      SELECT del.tenant_id, del.id, 'delete', ${who(sql, authz)},
              ${snapshot(sql, 'del')}, NULL
       FROM del
     `
@@ -365,9 +365,8 @@ async function updateTransaction(event) {
         WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid
         RETURNING *
       )
-      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, before, after)
-      SELECT upd.tenant_id, upd.id, 'update', ${actor}::uuid,
-             (SELECT name FROM users WHERE id = ${actor}::uuid),
+      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
+      SELECT upd.tenant_id, upd.id, 'update', ${who(sql, authz)},
              ${snapshot(sql, 'old')}, ${snapshot(sql, 'upd')}
       FROM upd JOIN old ON old.id = upd.id
       WHERE (old.transaction_date, old.transaction_type, old.amount, old.comment)
@@ -398,6 +397,28 @@ async function checkRights(sql, authz, tenantId, id, actor) {
   return null
 }
 
+/**
+ * The four "who" columns of a log row: the real person, and the tenant user they
+ * were acting as when a SuperAdmin impersonates one ("Andreas (as Anna)"). The
+ * login records actions as the impersonated user; the log records the real person
+ * as well, since an audit trail that names Anna for Andreas's edit misleads.
+ */
+function who(sql, authz) {
+  const real = authz.userId || null
+  const asUser = authz.mode === 'super_admin_impersonating' && authz.actingUserId && authz.actingUserId !== real
+    ? authz.actingUserId
+    : null
+  return sql`
+    ${real}::uuid,
+    -- A SuperAdmin may have no users row of their own; their login email then.
+    COALESCE(
+      (SELECT name  FROM users     WHERE id = ${real}::uuid),
+      (SELECT email FROM app_users WHERE id = ${real}::uuid)
+    ),
+    ${asUser}::uuid,
+    (SELECT name FROM users WHERE id = ${asUser}::uuid)`
+}
+
 /** The logged shape of an entry, from the row alias in a statement (ins, del, old, upd). */
 function snapshot(sql, alias) {
   const a = sql.unsafe(alias)
@@ -418,14 +439,20 @@ function snapshot(sql, alias) {
 function trail(sql) {
   return sql`
     LEFT JOIN LATERAL (
-      SELECT COALESCE(u.name, l.changed_by_name) AS by, l.changed_at AS at
-      FROM cash_transaction_log l LEFT JOIN users u ON u.id = l.changed_by_user_id
+      SELECT COALESCE(u.name, l.changed_by_name) AS by, COALESCE(ua.name, l.acting_as_name) AS as_name,
+             l.changed_at AS at
+      FROM cash_transaction_log l
+      LEFT JOIN users u  ON u.id  = l.changed_by_user_id
+      LEFT JOIN users ua ON ua.id = l.acting_as_user_id
       WHERE l.tenant_id = ct.tenant_id AND l.transaction_id = ct.id AND l.action = 'create'
       ORDER BY l.changed_at LIMIT 1
     ) cr ON true
     LEFT JOIN LATERAL (
-      SELECT COALESCE(u.name, l.changed_by_name) AS by, l.changed_at AS at
-      FROM cash_transaction_log l LEFT JOIN users u ON u.id = l.changed_by_user_id
+      SELECT COALESCE(u.name, l.changed_by_name) AS by, COALESCE(ua.name, l.acting_as_name) AS as_name,
+             l.changed_at AS at
+      FROM cash_transaction_log l
+      LEFT JOIN users u  ON u.id  = l.changed_by_user_id
+      LEFT JOIN users ua ON ua.id = l.acting_as_user_id
       WHERE l.tenant_id = ct.tenant_id AND l.transaction_id = ct.id AND l.action = 'update'
       ORDER BY l.changed_at DESC LIMIT 1
     ) up ON true

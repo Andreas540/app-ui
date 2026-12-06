@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS cash_transaction_log (
   -- The name is a snapshot for that case; the live name is preferred when shown.
   changed_by_user_id UUID,
   changed_by_name    TEXT,
+  -- Set when a SuperAdmin made the change while impersonating a tenant user:
+  -- changed_by is the SuperAdmin, acting_as the user ("Andreas (as Anna)").
+  acting_as_user_id  UUID,
+  acting_as_name     TEXT,
   changed_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- The entry as {user_id, transaction_date, transaction_type, amount, comment}.
   -- before is NULL for 'create', after is NULL for 'delete'.
@@ -30,3 +34,7 @@ CREATE INDEX IF NOT EXISTS cash_transaction_log_tx_idx
 
 CREATE INDEX IF NOT EXISTS cash_transaction_log_changed_idx
   ON cash_transaction_log (tenant_id, changed_at DESC);
+
+-- For a database that ran the first version of this file, before acting_as existed.
+ALTER TABLE cash_transaction_log ADD COLUMN IF NOT EXISTS acting_as_user_id UUID;
+ALTER TABLE cash_transaction_log ADD COLUMN IF NOT EXISTS acting_as_name    TEXT;
