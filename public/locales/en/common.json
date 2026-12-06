@@ -2292,7 +2292,17 @@
     "ingoingSurplus": "Ingoing surplus",
     "owedToEmployer": "Owed to employer",
     "sectionCashFlow": "Cash collected − expenses",
-    "sectionRemittance": "Cash collected − expenses − remitted to employer"
+    "sectionRemittance": "Cash collected − expenses − remitted to employer",
+    "saveFailed": "Could not save the change.",
+    "comment": "Comment",
+    "addedBy": "Added by {{name}} {{when}}",
+    "editedBy": "edited by {{name}} {{when}}",
+    "changedBy": "by {{name}} · {{when}}",
+    "history": "Change history",
+    "historyEmpty": "No changes this week.",
+    "action_create": "Added",
+    "action_update": "Edited",
+    "action_delete": "Deleted"
   },
   "cashOverview": {
     "title": "Overview",

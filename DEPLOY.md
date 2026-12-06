@@ -172,7 +172,9 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/82_cash_transaction_log.sql` — Money In/Out change log. Must run before the
+  code that ships with it: that code's GET reads the table, so the page fails until
+  it exists.
 
 **Applied to production:**
 - Believed current through `db/81_production_shortages.sql`.

@@ -1365,6 +1365,34 @@ input.time-field--invalid { border-color: var(--color-error); }
 .inline-entry-form__actions > button { height: 44px; flex: 1; }
 .inline-entry-form__delete { color: var(--color-error); border-color: salmon; }
 
+/* ===================== Money In / Out =====================
+   CashManagementPage.tsx: who added and edited a line, the inline edit form, and
+   the change history. */
+.cash-line__trail { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.cash-edit {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 10px 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+.cash-edit__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.cash-edit__row > select,
+.cash-edit__row > input,
+.cash-edit__row > button { height: 36px; min-width: 0; width: 100%; box-sizing: border-box; }
+.cash-history { display: grid; gap: 10px; font-size: 13px; }
+.cash-history__row { overflow-wrap: anywhere; }
+.cash-history__action { font-weight: 600; }
+.cash-history__action--create { color: var(--color-success); }
+.cash-history__action--update { color: var(--color-warning); }
+.cash-history__action--delete { color: var(--color-error); }
+
 /* ===================== Production shortages =====================
    Shortages section on the Production page (ProductionShortages.tsx). */
 .shortage-radios {
