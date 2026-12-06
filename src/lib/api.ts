@@ -54,6 +54,15 @@ export type CoverageOrderLine = {
 const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
 // ---- Helper: Get auth headers ----
+/** Records a page view for Stats & Logs. Fire-and-forget: a failure is ignored. */
+export function logPageView(action: string): void {
+  fetch(`${base}/api/log-activity`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ action }),
+  }).catch(() => {})
+}
+
 export function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('authToken')
   const activeTenant = localStorage.getItem('activeTenantId')
