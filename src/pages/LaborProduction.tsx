@@ -819,7 +819,9 @@ export default function LaborProduction() {
                     <div style={{ width: '100%', height: g.rows.length * 30 + 8, marginBottom: 4 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={g.rows} layout="vertical" margin={{ top: 0, right: 52, bottom: 0, left: 0 }}>
-                          <XAxis type="number" tick={false} axisLine={false} width={0} domain={[0, Math.ceil(graphMax * 1.15) || 1]} />
+                          {/* hide, not just tick={false}: a visible XAxis reserves 30px of height, which
+                              left a one-product period an 8px row. The domain still applies. */}
+                          <XAxis type="number" hide domain={[0, Math.ceil(graphMax * 1.15) || 1]} />
                           <YAxis
                             type="category"
                             dataKey="product_name"
