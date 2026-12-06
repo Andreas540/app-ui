@@ -75,15 +75,12 @@ import Contact from './pages/Contact'
 import Messages from './pages/Messages'
 import StatsLogs from './pages/StatsLogs'
 import QuickSalesPage from './pages/QuickSalesPage'
-import BookingIntegrationPage from './pages/BookingIntegrationPage'
 import BookingDashboardPage from './pages/BookingDashboardPage'
 import BookingPage from './pages/BookingPage'
 import PublicOrderPage from './pages/PublicOrderPage'
 import BookingsPage from './pages/BookingsPage'
 import BookingCustomersPage from './pages/BookingCustomersPage'
 import BookingPaymentsPage from './pages/BookingPaymentsPage'
-import BookingRemindersPage from './pages/BookingRemindersPage'
-import BookingSmsUsagePage from './pages/BookingSmsUsagePage'
 import BookingDetailPage from './pages/BookingDetailPage'
 import NewBookingPage from './pages/NewBookingPage'
 import ReportsPage from './pages/ReportsPage'
@@ -339,9 +336,6 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/bookings/:id':               'page_view_booking_detail',
   '/bookings/clients':           'page_view_booking_clients',
   '/bookings/payments':          'page_view_booking_payments',
-  '/bookings/reminders':         'page_view_booking_reminders',
-  '/bookings/sms-usage':         'page_view_booking_sms_usage',
-  '/bookings/integration':       'page_view_booking_integration',
   '/order/:slug':                'page_view_public_order_page',
   '/pos/quick-sales':            'page_view_pos_quick_sales',
 
@@ -1225,9 +1219,6 @@ useEffect(() => {
                 {hasFeature('bookings') && <Route path="/bookings/:id" element={<BookingDetailPage />} />}
                 {hasFeature('booking-customers') && <Route path="/bookings/clients" element={<BookingCustomersPage />} />}
                 {hasFeature('booking-payments') && <Route path="/bookings/payments" element={<BookingPaymentsPage />} />}
-                <Route path="/bookings/reminders" element={<BookingRemindersPage />} />
-                <Route path="/bookings/sms-usage" element={<BookingSmsUsagePage />} />
-                <Route path="/bookings/integration" element={<BookingIntegrationPage />} />
 
                 {/* Time entry simple accessible for testing */}
                 <Route path="/time-entry-simple" element={<TimeEntrySimple />} />
