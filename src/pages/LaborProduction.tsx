@@ -49,6 +49,32 @@ type LaborProductionRecord = {
   notes: string | null
 }
 
+// Y-axis label for the production history chart. Recharts' default tick wraps a long
+// name onto several lines and then drops it when the chart is too short (a period
+// with one product is 38px), so: one line, cut with … to fit, full name on hover.
+// interval={0} on the axis stops Recharts skipping labels it thinks overlap.
+const TICK_FONT = '12px system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif'
+const TICK_MAX_W = 112
+let tickCanvas: CanvasRenderingContext2D | null = null
+function fitLabel(text: string): string {
+  tickCanvas ??= document.createElement('canvas').getContext('2d')
+  if (!tickCanvas) return text
+  tickCanvas.font = TICK_FONT
+  if (tickCanvas.measureText(text).width <= TICK_MAX_W) return text
+  let cut = text
+  while (cut.length > 1 && tickCanvas.measureText(cut + '…').width > TICK_MAX_W) cut = cut.slice(0, -1)
+  return cut.trimEnd() + '…'
+}
+function ProductTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const name = String(payload?.value ?? '')
+  return (
+    <text x={x} y={y} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--text)" style={{ font: TICK_FONT }}>
+      <title>{name}</title>
+      {fitLabel(name)}
+    </text>
+  )
+}
+
 export default function LaborProduction() {
   const navigate = useNavigate()
   const { t } = useTranslation()
@@ -797,7 +823,8 @@ export default function LaborProduction() {
                           <YAxis
                             type="category"
                             dataKey="product_name"
-                            tick={{ fontSize: 12, fill: 'var(--text)' }}
+                            tick={<ProductTick />}
+                            interval={0}
                             axisLine={false}
                             tickLine={false}
                             width={120}
