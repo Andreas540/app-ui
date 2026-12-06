@@ -252,7 +252,11 @@ const InputGoodsSection = forwardRef<InputGoodsHandle, Props>(function InputGood
                 />
               </div>
               <div style={{ marginTop: 4 }}>
-                <button type="button" className="helper link-btn" onClick={() => setRows(prev => prev.filter(x => x.key !== r.key))}>
+                <button type="button" className="helper link-btn" onClick={() => {
+                  // Removing the last row returns to the start: collapsed, and expanding adds a row.
+                  if (rows.length === 1) setOpen(false)
+                  setRows(prev => prev.filter(x => x.key !== r.key))
+                }}>
                   – {t('products.removeInputGood')}
                 </button>
               </div>
