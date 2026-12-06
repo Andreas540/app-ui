@@ -120,7 +120,7 @@ export default function TimeReporting() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [breakOptions, setBreakOptions] = useState<BreakOptions | null>(null)
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
-  const [summaryOpen, setSummaryOpen] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(true)
   const [applied, setApplied] = useState<AppliedSearch>(() => defaultSearch())
   // Search scrolls the Summary to the top once the results are in, so the list
   // fills the screen below it rather than the filters that were just used.
@@ -594,7 +594,7 @@ export default function TimeReporting() {
         </button>
       </div>
 
-      {/* Summary, collapsed until asked for */}
+      {/* Summary, open by default; the arrow folds it away */}
       <div className="expand-block" ref={summaryRef}>
         <div className="expand-block__toggle" onClick={() => setSummaryOpen(v => !v)}>
           <span className="expand-block__icon">{summaryOpen ? '▼' : '▶'}</span>
