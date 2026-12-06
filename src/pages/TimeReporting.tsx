@@ -76,6 +76,15 @@ function apiBase() {
   return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 }
 
+/** Compact duration for the entry rows: 8h 45m, 9h, 30m. */
+function formatShort(totalMinutes: number): string {
+  const m = Math.round(totalMinutes)
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  if (h === 0) return `${r}m`
+  return r === 0 ? `${h}h` : `${h}h ${r}m`
+}
+
 function formatHoursMinutes(decimalHours: number): string {
   const totalMinutes = Math.round(decimalHours * 60)
   const hours = Math.floor(totalMinutes / 60)
@@ -762,93 +771,89 @@ export default function TimeReporting() {
                       const canApprove = Boolean(entry.end_time) && !excluded
                       return (
                         <div key={entry.id} style={{ display: 'grid', gap: 8 }}>
-                          <div style={{
-                            padding: 12,
-                            background: entry.approved ? 'rgba(34, 197, 94, 0.05)' : 'rgba(255,255,255,0.02)',
-                            borderRadius: 6,
-                            border: entry.approved ? '1px solid rgba(34, 197, 94, 0.2)' : '1px solid var(--border)',
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12,
-                          }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 200 }}>
-                              {!entry.approved && (
-                                <input
-                                  type="checkbox"
-                                  checked={selectedIds.has(entry.id)}
-                                  onChange={() => toggleSelection(entry.id)}
-                                  style={{ width: 18, height: 18 }}
-                                />
-                              )}
-                              <div style={{ flex: 1 }}>
-                                <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                                  {formatLongDate(entry.work_date)}, {String(entry.work_date).slice(0, 4)}
-                                </div>
-                                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                                  {entry.start_time} - {entry.end_time ? formatShiftEnd(entry.work_date, entry.start_time, entry.end_time) : t('timeApproval.noEndTime')}
-                                  {entry.total_hours !== null && Number(entry.break_minutes) > 0 ? (
-                                    <>
-                                      <span style={{ margin: '0 8px' }}>•</span>
-                                      <span>{t('timeApproval.clocked')} {formatHoursMinutes((clockMinutes(entry.start_time, entry.end_time) ?? 0) / 60)}</span>
-                                      <span style={{ margin: '0 8px' }}>•</span>
-                                      <span>{t('timeApproval.breaks')} −{formatHoursMinutes(Number(entry.break_minutes) / 60)}</span>
-                                      <span style={{ margin: '0 8px' }}>•</span>
-                                      <span style={{ fontWeight: 600 }}>{t('timeApproval.worked')} {formatHoursMinutes(entry.total_hours)}</span>
-                                    </>
-                                  ) : entry.total_hours ? (
-                                    <>
-                                      <span style={{ margin: '0 8px' }}>•</span>
-                                      {formatHoursMinutes(entry.total_hours)}
-                                    </>
-                                  ) : null}
-                                </div>
-                                {entry.salary !== null && (
-                                  <div style={{ fontSize: 13, color: '#22c55e', marginTop: 4 }}>{fmtMoney(entry.salary)}</div>
+                          <div className={entry.approved ? 'report-entry report-entry--approved' : 'report-entry'}>
+                            {/* Date and paid time: what an approver reads first. */}
+                            <div className="report-entry__line">
+                              <span className="report-entry__date">
+                                {!entry.approved && (
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedIds.has(entry.id)}
+                                    onChange={() => toggleSelection(entry.id)}
+                                    aria-label={t('timeApproval.selectAll')}
+                                  />
                                 )}
-                                {entry.notes && (
-                                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-                                    {t('timeApproval.note')}: {entry.notes}
-                                  </div>
-                                )}
-                                {entry.approved && entry.approved_by && (
-                                  <div style={{ fontSize: 11, color: '#22c55e', marginTop: 4 }}>
-                                    {t('timeApproval.approvedBy')} {entry.approved_by} {t('timeApproval.on')} {formatDate(entry.approved_at!)}
-                                  </div>
-                                )}
-                              </div>
+                                {formatLongDate(entry.work_date)}
+                                {String(entry.work_date).slice(0, 4) !== today.slice(0, 4) && `, ${String(entry.work_date).slice(0, 4)}`}
+                              </span>
+                              <span className="report-entry__worked">
+                                {entry.total_hours === null ? '—' : formatShort(entry.total_hours * 60)}
+                              </span>
                             </div>
 
-                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                            {/* Clock times, and pay under the hours it is for. */}
+                            <div className="report-entry__line report-entry__sub">
+                              <span>
+                                {entry.start_time} – {entry.end_time ? formatShiftEnd(entry.work_date, entry.start_time, entry.end_time) : t('timeApproval.noEndTime')}
+                              </span>
+                              {entry.salary !== null && <span className="report-entry__pay">{fmtMoney(entry.salary)}</span>}
+                            </div>
+
+                            {/* Only when a break makes clocked and worked differ. */}
+                            {entry.total_hours !== null && Number(entry.break_minutes) > 0 && (
+                              <div className="report-entry__sub">
+                                {t('timeApproval.clocked')} {formatShort(clockMinutes(entry.start_time, entry.end_time) ?? 0)}
+                                {' · '}
+                                {t('timeApproval.breaks')} −{formatShort(Number(entry.break_minutes))}
+                              </div>
+                            )}
+
+                            {entry.notes && (
+                              <div className="report-entry__sub">{t('timeApproval.note')}: {entry.notes}</div>
+                            )}
+
+                            {/* Status on the left, actions on the right. */}
+                            <div className="report-entry__foot">
                               {entry.approved ? (
-                                <>
-                                  <span style={{ fontSize: 13, color: '#22c55e', fontWeight: 600, padding: '6px 12px' }}>
-                                    {t('timeApproval.approved')}
-                                  </span>
+                                <span className="report-entry__status report-entry__status--ok">
+                                  ✓ {entry.approved_by
+                                    ? `${t('timeApproval.approvedBy')} ${entry.approved_by} · ${formatDate(entry.approved_at!)}`
+                                    : t('timeApproval.approved')}
+                                </span>
+                              ) : (
+                                <span className="report-entry__status report-entry__status--pending">
+                                  {excluded ? t('timeApproval.excludedTooltip') : t('pending')}
+                                </span>
+                              )}
+                              <div className="report-entry__actions">
+                                {entry.approved ? (
                                   <button className="btn-quiet" onClick={() => handleUnapprove(entry.id)}>
                                     {t('timeApproval.unapprove')}
                                   </button>
-                                </>
-                              ) : (
-                                <>
-                                  <button
-                                    onClick={() => handleApprove(entry.id)}
-                                    disabled={!canApprove}
-                                    className={canApprove ? 'primary' : ''}
-                                    style={{
-                                      padding: '6px 16px', fontSize: 13, height: 32,
-                                      opacity: canApprove ? 1 : 0.4, cursor: canApprove ? 'pointer' : 'not-allowed',
-                                    }}
-                                    title={excluded ? t('timeApproval.excludedTooltip') : (entry.end_time ? '' : t('timeApproval.noEndTime'))}
-                                  >
-                                    {t('timeApproval.approve')}
-                                  </button>
-                                  {/* Approved shifts are locked server-side; unapprove first. */}
-                                  <button
-                                    className={editing ? 'btn-quiet active' : 'btn-quiet'}
-                                    onClick={() => toggleForm({ employeeId, entryId: entry.id })}
-                                  >
-                                    {t('edit')}
-                                  </button>
-                                </>
-                              )}
+                                ) : (
+                                  <>
+                                    {/* Approved shifts are locked server-side; unapprove first. */}
+                                    <button
+                                      className={editing ? 'btn-quiet active' : 'btn-quiet'}
+                                      onClick={() => toggleForm({ employeeId, entryId: entry.id })}
+                                    >
+                                      {t('edit')}
+                                    </button>
+                                    <button
+                                      onClick={() => handleApprove(entry.id)}
+                                      disabled={!canApprove}
+                                      className={canApprove ? 'primary' : ''}
+                                      style={{
+                                        padding: '0 16px', fontSize: 13, height: 32,
+                                        opacity: canApprove ? 1 : 0.4, cursor: canApprove ? 'pointer' : 'not-allowed',
+                                      }}
+                                      title={excluded ? t('timeApproval.excludedTooltip') : (entry.end_time ? '' : t('timeApproval.noEndTime'))}
+                                    >
+                                      {t('timeApproval.approve')}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </div>
 

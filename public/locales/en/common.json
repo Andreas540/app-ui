@@ -165,7 +165,8 @@
     "breakEnteredTag": "entered",
     "breakRunningTag": "running since",
     "breakMinutesInvalid": "Enter a break length between 1 and 720 minutes",
-    "breakSaveFailed": "The time was saved, but a break was not: {{error}}"
+    "breakSaveFailed": "The time was saved, but a break was not: {{error}}",
+    "invalidTime": "Enter a valid time, e.g. 08:30 or 830."
   },
   "timeApproval": {
     "sortLabel": "Sort",

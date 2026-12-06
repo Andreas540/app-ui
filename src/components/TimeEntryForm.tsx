@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { clockMinutes, isOvernight, formatLongDate } from '../lib/time'
 import { DateInput } from './DateInput'
+import { TimeField, parseTime } from './TimeField'
 
 /** Which break options this tenant offers (db/76), as break-config.mjs reports them. */
 export type BreakOptions = { flexible: boolean; fixed: number[] }
@@ -61,38 +62,6 @@ function formatHoursMinutes(decimalHours: number): string {
   return `${hours} hrs ${minutes} min`
 }
 
-/** HH:MM typed as digits, the same masking as the Time Entry page. */
-function TimeField({ label, value, onChange, fallback }: {
-  label: string; value: string; onChange: (v: string) => void; fallback: string
-}) {
-  return (
-    <div>
-      <label>{label}</label>
-      <input
-        type="text"
-        inputMode="numeric"
-        placeholder={fallback}
-        maxLength={5}
-        value={value}
-        onChange={e => {
-          const digits = e.target.value.replace(/\D/g, '')
-          if (digits.length === 0) onChange('')
-          else if (digits.length <= 2) onChange(digits)
-          else if (digits.length <= 4) onChange(digits.slice(0, 2) + ':' + digits.slice(2))
-        }}
-        onFocus={e => e.target.select()}
-        onBlur={e => {
-          const digits = e.target.value.replace(/\D/g, '')
-          if (digits.length === 4) onChange(digits.slice(0, 2) + ':' + digits.slice(2, 4))
-          else if (digits.length === 3) onChange(digits.slice(0, 2) + ':' + digits.slice(2) + '0')
-          else if (digits.length > 0 && digits.length < 3) onChange(fallback)
-        }}
-        style={{ height: CONTROL_H, width: '100%', boxSizing: 'border-box' }}
-      />
-    </div>
-  )
-}
-
 /**
  * `entry` set = editing that shift: the date is fixed, because a save is keyed on
  * employee + date and a new date would create a second shift instead of moving it.
@@ -122,6 +91,9 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
 
   // Drops a response for a date that is no longer the one in the form.
   const dayRequestRef = useRef(0)
+  // Set once the times or note are typed in after a date change, so the stored
+  // shift arriving late does not overwrite what was just entered.
+  const touchedRef = useRef(false)
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -131,6 +103,7 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
   useEffect(() => {
     if (!workDate) return
     const token = ++dayRequestRef.current
+    touchedRef.current = false
     loadDayBreaks(token)
     if (!editing) loadDayEntry(token)
     // Pending break rows belong to the date they were built for.
@@ -160,7 +133,7 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
       const res = await fetch(`${apiBase()}/api/time-entries?${dayQuery()}`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(String(res.status))
       const rows: EditableEntry[] = await res.json()
-      if (token !== dayRequestRef.current || rows.length === 0) return
+      if (token !== dayRequestRef.current || rows.length === 0 || touchedRef.current) return
       setStartTime(rows[0].start_time || '')
       setEndTime(rows[0].end_time || '')
       setEndNextDay(isOvernight(rows[0].start_time, rows[0].end_time))
@@ -182,7 +155,8 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
   const breakBuilderAvailable = !!breakOptions && (breakOptions.flexible || breakOptions.fixed.length > 0)
 
   const preview = useMemo(() => {
-    const clocked = clockMinutes(startTime, endTime)
+    // Of the times as read, so a half-typed '83' does not preview as a shift.
+    const clocked = clockMinutes(parseTime(startTime), parseTime(endTime))
     const stored = dayBreaks.reduce((sum, b) => sum + breakRowMinutes(b), 0)
     const added = draftBreaks.filter(r => r.mode === 'add').reduce((s, r) => s + draftMinutes(r), 0)
     const removed = draftBreaks.filter(r => r.mode === 'remove').reduce((s, r) => s + draftMinutes(r), 0)
@@ -220,9 +194,14 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
   async function handleSave() {
     if (!workDate) { alert(t('timeEntry.selectDate')); return }
     if (!startTime || !endTime) { alert(t('timeEntry.enterTimes')); return }
-    if (startTime === endTime) { alert(t('timeEntry.sameStartEnd')); return }
-    if (!endNextDay && isOvernight(startTime, endTime)) { alert(t('timeEntry.endBeforeStart')); return }
-    if (endNextDay && !isOvernight(startTime, endTime)) { alert(t('timeEntry.nextDayInvalid')); return }
+    // Read again here: the field normalises on blur, but Save can be tapped while
+    // the cursor is still in it.
+    const start = parseTime(startTime)
+    const end = parseTime(endTime)
+    if (!start || !end) { alert(t('timeEntry.invalidTime')); return }
+    if (start === end) { alert(t('timeEntry.sameStartEnd')); return }
+    if (!endNextDay && isOvernight(start, end)) { alert(t('timeEntry.endBeforeStart')); return }
+    if (endNextDay && !isOvernight(start, end)) { alert(t('timeEntry.nextDayInvalid')); return }
     if (draftBreaks.some(r => r.mode === 'add' && r.option && draftMinutes(r) <= 0)) {
       alert(t('timeEntry.breakMinutesInvalid'))
       return
@@ -236,8 +215,8 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
         body: JSON.stringify({
           employee_id: employeeId,
           work_date: workDate,
-          start_time: startTime,
-          end_time: endTime,
+          start_time: start,
+          end_time: end,
           notes: notes.trim() || null,
         }),
       })
@@ -318,9 +297,15 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
       )}
 
       <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 12 }}>
-        <TimeField label={t('timeEntry.startTime')} value={startTime} onChange={setStartTime} fallback="08:00" />
+        <TimeField
+          label={t('timeEntry.startTime')} value={startTime} placeholder="08:00"
+          onChange={v => { touchedRef.current = true; setStartTime(v) }}
+        />
         <div>
-          <TimeField label={t('timeEntry.endTime')} value={endTime} onChange={setEndTime} fallback="17:00" />
+          <TimeField
+            label={t('timeEntry.endTime')} value={endTime} placeholder="17:00"
+            onChange={v => { touchedRef.current = true; setEndTime(v) }}
+          />
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, cursor: 'pointer' }}>
             <input type="checkbox" checked={endNextDay} onChange={e => setEndNextDay(e.target.checked)} />
             {t('timeEntry.nextDay')}
@@ -421,7 +406,7 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
           type="text"
           placeholder={t('timeEntry.notesPlaceholder')}
           value={notes}
-          onChange={e => setNotes(e.target.value)}
+          onChange={e => { touchedRef.current = true; setNotes(e.target.value) }}
           style={{ height: CONTROL_H, width: '100%' }}
         />
       </div>

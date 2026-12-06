@@ -1268,6 +1268,56 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
 }
 .report-card__head h4 { margin: 0; font-size: 15px; font-weight: 600; }
 
+/* One shift in an employee card. Date and paid hours on top, clock times and pay
+   beneath, then any break and note, then status left and actions right. Each line
+   is a two-ended row, so nothing wraps mid-sentence on a phone. */
+.report-entry {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+.report-entry--approved {
+  border-color: rgba(34, 197, 94, 0.25);
+  background: rgba(34, 197, 94, 0.05);
+}
+.report-entry__line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.report-entry__date {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  min-width: 0;
+}
+.report-entry__date input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+.report-entry__worked { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.report-entry__sub { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.report-entry__pay { color: var(--color-success); white-space: nowrap; }
+.report-entry__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.report-entry__status { font-size: 12px; min-width: 0; }
+.report-entry__status--ok { color: var(--color-success); }
+.report-entry__status--pending { color: var(--color-warning); }
+.report-entry__actions { display: flex; gap: 8px; margin-left: auto; }
+
+/* A time that could not be read (TimeField.tsx). */
+input.time-field--invalid { border-color: var(--color-error); }
+
 /* The time entry form opened inside an employee card (TimeEntryForm.tsx). */
 .inline-entry-form {
   padding: 12px;
