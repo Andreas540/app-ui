@@ -220,7 +220,9 @@
     "noEntriesForEmployee": "No time entries in this period.",
     "summary": "Summary",
     "showing": "Showing:",
-    "showEmployees": "Show employee(s)"
+    "showEmployees": "Show employee(s)",
+    "showSummary": "Show summary",
+    "hideSummary": "Hide summary"
   },
   "employees": {
     "title": "Employee Management",
