@@ -76,6 +76,38 @@ function apiBase() {
   return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 }
 
+type Stats = {
+  clockedHours: number
+  breakMinutes: number
+  totalHours: number
+  totalEarnings: number
+  approvedHours: number
+  approvedEarnings: number
+  pendingHours: number
+  pendingCount: number
+}
+
+/**
+ * The Summary figures for a set of entries: the whole search, or one employee's
+ * card. Only breaks on entries that contributed hours count, and the clock span is
+ * measured rather than worked + breaks (see TimeApproval for why).
+ */
+function computeStats(entries: TimeEntry[]): Stats {
+  const totalHours = entries.reduce((sum, e) => sum + (e.total_hours || 0), 0)
+  const approved = entries.filter(e => e.approved)
+  const approvedHours = approved.reduce((sum, e) => sum + (e.total_hours || 0), 0)
+  return {
+    clockedHours: entries.reduce((sum, e) => sum + (clockMinutes(e.start_time, e.end_time) ?? 0), 0) / 60,
+    breakMinutes: entries.reduce((sum, e) => sum + (e.total_hours === null ? 0 : (Number(e.break_minutes) || 0)), 0),
+    totalHours,
+    totalEarnings: entries.reduce((sum, e) => sum + (e.salary || 0), 0),
+    approvedHours,
+    approvedEarnings: approved.reduce((sum, e) => sum + (e.salary || 0), 0),
+    pendingHours: totalHours - approvedHours,
+    pendingCount: entries.length - approved.length,
+  }
+}
+
 /** Compact duration for the entry rows: 8h 45m, 9h, 30m. */
 function formatShort(totalMinutes: number): string {
   const m = Math.round(totalMinutes)
@@ -448,28 +480,65 @@ export default function TimeReporting() {
     return new Map(ids.map(id => [id, grouped.get(id)!]))
   }, [displayedEntries, employees, sortBy, sortDesc, applied.employeeId])
 
-  const stats = useMemo(() => {
-    const totalHours = roleScopedEntries.reduce((sum, e) => sum + (e.total_hours || 0), 0)
-    const totalEarnings = roleScopedEntries.reduce((sum, e) => sum + (e.salary || 0), 0)
-    const approvedHours = roleScopedEntries.filter(e => e.approved).reduce((sum, e) => sum + (e.total_hours || 0), 0)
-    const approvedEarnings = roleScopedEntries.filter(e => e.approved).reduce((sum, e) => sum + (e.salary || 0), 0)
-    // Only breaks on entries that contributed hours, and the clock span measured
-    // rather than worked + breaks (see TimeApproval for why).
-    const breakMinutes = roleScopedEntries.reduce(
-      (sum, e) => sum + (e.total_hours === null ? 0 : (Number(e.break_minutes) || 0)), 0)
-    const clockedMinutes = roleScopedEntries.reduce(
-      (sum, e) => sum + (clockMinutes(e.start_time, e.end_time) ?? 0), 0)
-    return {
-      clockedHours: clockedMinutes / 60,
-      breakMinutes,
-      totalHours,
-      totalEarnings,
-      approvedHours,
-      approvedEarnings,
-      pendingHours: totalHours - approvedHours,
-      pendingCount: roleScopedEntries.filter(e => !e.approved).length,
-    }
-  }, [roleScopedEntries])
+  const stats = useMemo(() => computeStats(roleScopedEntries), [roleScopedEntries])
+
+  // Employees whose own Summary is open in their card. Kept across reloads, so a
+  // save or approval updates the figures in place instead of folding them away.
+  const [openSummaries, setOpenSummaries] = useState<Set<string>>(new Set())
+  function toggleSummary(employeeId: string) {
+    setOpenSummaries(cur => {
+      const next = new Set(cur)
+      if (next.has(employeeId)) next.delete(employeeId)
+      else next.add(employeeId)
+      return next
+    })
+  }
+
+  /** The Summary grid, for the whole search or one employee. */
+  function renderStats(st: Stats) {
+    return (
+      <div className="stats-grid">
+        <div>
+          <div className="helper">{t('timeEntry.pendingApproval')}</div>
+          <div className="stats-grid__value" style={{ color: '#fbbf24' }}>{st.pendingCount}</div>
+        </div>
+        <div>
+          <div className="helper">{t('timeApproval.pendingHours')}</div>
+          <div className="stats-grid__value" style={{ color: '#fbbf24' }}>{formatHoursMinutes(st.pendingHours)}</div>
+        </div>
+        <div>
+          <div className="helper">{t('timeEntry.approvedHours')}</div>
+          <div className="stats-grid__value" style={{ color: '#22c55e' }}>{formatHoursMinutes(st.approvedHours)}</div>
+        </div>
+        <div>
+          <div className="helper">{t('timeApproval.approvedEarnings')}</div>
+          <div className="stats-grid__value" style={{ color: '#22c55e' }}>{fmtMoney(st.approvedEarnings)}</div>
+        </div>
+        {st.breakMinutes > 0 && (
+          <div>
+            <div className="helper">{t('timeEntry.clockedTime')}</div>
+            <div className="stats-grid__value">{formatHoursMinutes(st.clockedHours)}</div>
+          </div>
+        )}
+        {st.breakMinutes > 0 && (
+          <div>
+            <div className="helper">{t('timeEntry.breaks')}</div>
+            <div className="stats-grid__value" style={{ color: 'var(--text-secondary)' }}>
+              −{formatHoursMinutes(st.breakMinutes / 60)}
+            </div>
+          </div>
+        )}
+        <div>
+          <div className="helper">{t('timeEntry.hoursWorked')}</div>
+          <div className="stats-grid__value">{formatHoursMinutes(st.totalHours)}</div>
+        </div>
+        <div>
+          <div className="helper">{t('timeEntry.totalEarnings')}</div>
+          <div className="stats-grid__value">{fmtMoney(st.totalEarnings)}</div>
+        </div>
+      </div>
+    )
+  }
 
   // Excludes entries this approver is blocked from, so bulk approve cannot fail partway.
   const pendingEntries = roleScopedEntries.filter(e => !e.approved && !excludedEmployeeIds.has(e.employee_id))
@@ -615,46 +684,7 @@ export default function TimeReporting() {
             ].filter(Boolean).join(' · ')}
           </strong>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 14 }}>
-          <div>
-            <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.pendingApproval')}</div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: '#fbbf24' }}>{stats.pendingCount}</div>
-          </div>
-          <div>
-            <div className="helper" style={{ marginBottom: 4 }}>{t('timeApproval.pendingHours')}</div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: '#fbbf24' }}>{formatHoursMinutes(stats.pendingHours)}</div>
-          </div>
-          <div>
-            <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.approvedHours')}</div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: '#22c55e' }}>{formatHoursMinutes(stats.approvedHours)}</div>
-          </div>
-          <div>
-            <div className="helper" style={{ marginBottom: 4 }}>{t('timeApproval.approvedEarnings')}</div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: '#22c55e' }}>{fmtMoney(stats.approvedEarnings)}</div>
-          </div>
-          {stats.breakMinutes > 0 && (
-            <div>
-              <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.clockedTime')}</div>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>{formatHoursMinutes(stats.clockedHours)}</div>
-            </div>
-          )}
-          {stats.breakMinutes > 0 && (
-            <div>
-              <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.breaks')}</div>
-              <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                −{formatHoursMinutes(stats.breakMinutes / 60)}
-              </div>
-            </div>
-          )}
-          <div>
-            <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.hoursWorked')}</div>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>{formatHoursMinutes(stats.totalHours)}</div>
-          </div>
-          <div>
-            <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.totalEarnings')}</div>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>{fmtMoney(stats.totalEarnings)}</div>
-          </div>
-        </div>
+        {renderStats(stats)}
         </div>
         )}
       </div>
@@ -725,6 +755,7 @@ export default function TimeReporting() {
               const employee = employees.find(e => e.id === employeeId)
               const employeeName = entries[0]?.employee_name || employee?.name || 'Unknown'
               const adding = formTarget?.employeeId === employeeId && formTarget.entryId === null
+              const summaryShown = openSummaries.has(employeeId)
 
               return (
                 <div key={employeeId} style={{
@@ -740,14 +771,31 @@ export default function TimeReporting() {
                       )}
                       {employee?.job_title && <span className="chip">{employee.job_title}</span>}
                     </h4>
-                    <button
-                      type="button"
-                      className={adding ? 'btn-quiet active' : 'btn-quiet'}
-                      onClick={() => toggleForm({ employeeId, entryId: null })}
-                    >
-                      + {t('timeReporting.addEntry')}
-                    </button>
+                    <div className="report-card__actions">
+                      <button
+                        type="button"
+                        className={adding ? 'btn-quiet active' : 'btn-quiet'}
+                        onClick={() => toggleForm({ employeeId, entryId: null })}
+                      >
+                        + {t('timeReporting.addEntry')}
+                      </button>
+                      <button
+                        type="button"
+                        className={summaryShown ? 'btn-quiet active' : 'btn-quiet'}
+                        onClick={() => toggleSummary(employeeId)}
+                      >
+                        {summaryShown ? t('timeReporting.hideSummary') : t('timeReporting.showSummary')}
+                      </button>
+                    </div>
                   </div>
+
+                  {/* This employee only, across the whole search: approved entries
+                      count even while Show approved is off, as in the main Summary. */}
+                  {summaryShown && (
+                    <div className="report-card__summary">
+                      {renderStats(computeStats(roleScopedEntries.filter(e => e.employee_id === employeeId)))}
+                    </div>
+                  )}
 
                   {adding && (
                     <div style={{ marginBottom: 12 }}>

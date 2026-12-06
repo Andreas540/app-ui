@@ -1267,6 +1267,29 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
   margin-bottom: 12px;
 }
 .report-card__head h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.report-card__actions { display: flex; gap: 8px; }
+/* On a phone the two buttons always take their own row beneath the name. */
+@media (max-width: 768px) {
+  .report-card__head { flex-direction: column; align-items: stretch; }
+  .report-card__actions > button { flex: 1; }
+}
+/* One employee's Summary, opened from their card. */
+.report-card__summary {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* The Summary figures, two per row (main Summary and per employee). */
+.stats-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  font-size: 14px;
+}
+.stats-grid .helper { margin-bottom: 4px; }
+.stats-grid__value { font-size: 16px; font-weight: 600; }
 
 /* One shift in an employee card. Date and paid hours on top, clock times and pay
    beneath, then any break and note, then status left and actions right. Each line
