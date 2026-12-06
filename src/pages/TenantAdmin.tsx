@@ -21,6 +21,7 @@ import TenantAdminSecurityTab from './TenantAdminSecurityTab'
 import TenantAdminProductSettingsTab from './TenantAdminProductSettingsTab'
 import TenantAdminOrderPageTab from './TenantAdminOrderPageTab'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { logPageView } from '../lib/api'
 
 interface TenantUser {
   id: string
@@ -181,6 +182,14 @@ export default function TenantAdmin() {
 
   useEffect(() => {
     if (activeTab === 'invoicing') loadInvoiceConfig()
+  }, [activeTab])
+
+  // Page-view logging per tab (App.tsx leaves /admin out of PAGE_ACTIONS). Delayed so
+  // that a tab opened through navigation state replaces the default 'team' instead of
+  // logging both.
+  useEffect(() => {
+    const id = setTimeout(() => logPageView(`page_view_tenant_admin_${activeTab.replace(/-/g, '_')}`), 300)
+    return () => clearTimeout(id)
   }, [activeTab])
 
   useEffect(() => {

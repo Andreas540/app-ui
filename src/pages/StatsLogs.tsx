@@ -350,7 +350,9 @@ function EntityChart({
   const chartData     = buildChartData(entity, windowStart, tz, allActions, bucketCount, bucketSec)
   const actionCounts: Record<string, number> = {}
   for (const r of entity.rows) actionCounts[r.action] = (actionCounts[r.action] || 0) + r.count
+  // Legend: most-used first. The bars keep allActions' order, the same in every card.
   const activeActions = allActions.filter(a => actionCounts[a] > 0)
+    .sort((a, b) => actionCounts[b] - actionCounts[a])
   const tStep         = getTickStep(bucketCount, bucketSec)
   return (
     <div className="card" style={{ padding: '12px 12px 8px 12px' }}>

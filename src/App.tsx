@@ -8,7 +8,7 @@ import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, FEATURE_NAV_KEY, buildLetterMap } fro
 import { NAV_ITEMS, NAV_SECTIONS } from './lib/navItems'
 import { AVAILABLE_FEATURES, type FeatureId } from './lib/features'
 import { getTenantConfig, isTimePagesCombined, getTimePagesLayout } from './lib/tenantConfig'
-import { getAuthHeaders, listProducts, type ProductWithCost } from './lib/api'
+import { getAuthHeaders, listProducts, logPageView, type ProductWithCost } from './lib/api'
 import QuickSalesCart, { type QuickSalesCartHandle } from './components/QuickSalesCart'
 import { FRONT_PAGE_COMPONENTS } from './lib/frontPages'
 import { applyTheme, getMode, getSkin } from './lib/theme'
@@ -75,15 +75,12 @@ import Contact from './pages/Contact'
 import Messages from './pages/Messages'
 import StatsLogs from './pages/StatsLogs'
 import QuickSalesPage from './pages/QuickSalesPage'
-import BookingIntegrationPage from './pages/BookingIntegrationPage'
 import BookingDashboardPage from './pages/BookingDashboardPage'
 import BookingPage from './pages/BookingPage'
 import PublicOrderPage from './pages/PublicOrderPage'
 import BookingsPage from './pages/BookingsPage'
 import BookingCustomersPage from './pages/BookingCustomersPage'
 import BookingPaymentsPage from './pages/BookingPaymentsPage'
-import BookingRemindersPage from './pages/BookingRemindersPage'
-import BookingSmsUsagePage from './pages/BookingSmsUsagePage'
 import BookingDetailPage from './pages/BookingDetailPage'
 import NewBookingPage from './pages/NewBookingPage'
 import ReportsPage from './pages/ReportsPage'
@@ -290,6 +287,7 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/customers/:id':              'page_view_customer_detail',
   '/customers/:id/edit':         'page_view_edit_customer',
   '/customers/:id/conversation': 'page_view_customer_conversation',
+  '/customers/merge':            'page_view_merge_customers',
   '/partners':                   'page_view_partners',
   '/partners/new':               'page_view_create_partner',
   '/partners/:id':               'page_view_partner_detail',
@@ -301,6 +299,7 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/payments/:id/edit':          'page_view_edit_payment',
   '/products/new':               'page_view_new_product',
   '/products/edit':              'page_view_edit_product',
+  '/products/edit-addon':        'page_view_edit_addon_product',
   '/invoices/create':            'page_view_create_invoice',
   '/invoices/preview':           'page_view_invoice_preview',
   '/suppliers':                  'page_view_suppliers',
@@ -316,6 +315,7 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/reports/customers':          'page_view_customer_reports',
   '/reports/timeline':           'page_view_timeline_overview',
   '/reports/simulations':        'page_view_simulations',
+  '/reports/bizwiz':             'page_view_bizwiz',
   '/warehouse':                  'page_view_warehouse',
   '/supply-chain':               'page_view_supply_chain',
   '/labor-production':           'page_view_labor_production',
@@ -324,12 +324,14 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/time-approval':              'page_view_time_approval',
   '/settings':                   'page_view_settings',
   '/contact':                    'page_view_contact',
-  '/admin':                      'page_view_tenant_admin',
+  // '/admin' is logged by TenantAdmin itself, once per tab (page_view_tenant_admin_<tab>).
   '/admin/import/customers':     'page_view_data_import_customers',
   '/super-admin':                'page_view_super_admin',
+  '/tenant-customization':       'page_view_tenant_customization',
   '/messages':                   'page_view_messages',
   '/stats-logs':                 'page_view_stats_logs',
   '/bookings':                   'page_view_booking_dashboard',
+  '/bookings/new':               'page_view_new_booking',
   '/bookings/list':              'page_view_bookings_list',
   '/bookings/:id':               'page_view_booking_detail',
   '/bookings/clients':           'page_view_booking_clients',
@@ -751,15 +753,14 @@ function MainApp() {
     // Skip logging if the user is about to be redirected away from this page
     // (e.g. navigating to "/" without dashboard access triggers an auto-redirect)
     if (location.pathname === '/' && !hasFeature('dashboard')) return
-    const action = pathnameToAction(location.pathname)
+    let action = pathnameToAction(location.pathname)
     if (!action) return
-    const base = apiBase()
-    fetch(`${base}/api/log-activity`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ action }),
-    }).catch(() => {})
-  }, [location.pathname, isLoggedIn, hasFeature])
+    // With the Combined layout, /time-approval is the Time Reporting page.
+    if (action === 'page_view_time_approval' && getTimePagesLayout(activeTenantId, hasFeature) === 'combined') {
+      action = 'page_view_time_reporting'
+    }
+    logPageView(action)
+  }, [location.pathname, isLoggedIn, hasFeature, activeTenantId])
 
   // Auto-redirect from / if user doesn't have dashboard access
 useEffect(() => {
@@ -1218,9 +1219,6 @@ useEffect(() => {
                 {hasFeature('bookings') && <Route path="/bookings/:id" element={<BookingDetailPage />} />}
                 {hasFeature('booking-customers') && <Route path="/bookings/clients" element={<BookingCustomersPage />} />}
                 {hasFeature('booking-payments') && <Route path="/bookings/payments" element={<BookingPaymentsPage />} />}
-                <Route path="/bookings/reminders" element={<BookingRemindersPage />} />
-                <Route path="/bookings/sms-usage" element={<BookingSmsUsagePage />} />
-                <Route path="/bookings/integration" element={<BookingIntegrationPage />} />
 
                 {/* Time entry simple accessible for testing */}
                 <Route path="/time-entry-simple" element={<TimeEntrySimple />} />
