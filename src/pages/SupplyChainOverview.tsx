@@ -6,7 +6,7 @@ import { formatDate, formatShortMonthDay, formatShortMonthDayYear, formatDateTim
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
-import { getTenantConfig } from '../lib/tenantConfig'
+import { getTenantConfig, getInventoryMode } from '../lib/tenantConfig'
 import { useTheme } from '../lib/theme'
 import { DateInput } from '../components/DateInput'
 import OrderDetailModal from '../components/OrderDetailModal'
@@ -144,7 +144,7 @@ export default function SupplyChainOverview() {
     inTransit:            scSectionFields.inTransit            !== false,
     orderedFromSuppliers: scSectionFields.orderedFromSuppliers !== false,
   }
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const isRetail = getInventoryMode(user) === 'retail'
   const inventoryGrid = isRetail
     ? 'minmax(100px, 2fr) repeat(4, minmax(62px, 1fr))'
     : 'minmax(100px, 2fr) repeat(7, minmax(62px, 1fr))'

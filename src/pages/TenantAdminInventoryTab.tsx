@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
+import { getInventoryMode, type InventoryMode } from '../lib/tenantConfig'
 
 interface InventoryRow {
   product_id: string
@@ -15,8 +16,64 @@ function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netli
 
 export default function TenantAdminInventoryTab() {
   const { t } = useTranslation()
-  const { user } = useAuth()
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const { user, refreshConfig } = useAuth()
+  const isRetail = getInventoryMode(user) === 'retail'
+
+  // Inventory mode: the business type's default unless the tenant picks one.
+  // Stored as tenants.ui_config.inventoryMode; 'default' removes the key.
+  const btMode: InventoryMode = (user as any)?.businessTypeConfig?.inventory_mode === 'retail' ? 'retail' : 'manufacturing'
+  type ModeChoice = 'default' | InventoryMode
+  const [mode,       setMode]       = useState<ModeChoice>('default')
+  const [modeLoaded, setModeLoaded] = useState<ModeChoice | null>(null)
+  const [modeSaving, setModeSaving] = useState(false)
+  const [modeDone,   setModeDone]   = useState('')
+  const modeChanged = modeLoaded !== null && modeLoaded !== mode
+
+  async function fetchUiConfig(): Promise<Record<string, any>> {
+    const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getUiConfig`, { headers: getAuthHeaders() })
+    if (!res.ok) throw new Error(t('tenantAdmin.employees.saveFailed'))
+    const data = await res.json()
+    return data.uiConfig && typeof data.uiConfig === 'object' ? data.uiConfig : {}
+  }
+
+  useEffect(() => {
+    fetchUiConfig().then(cfg => {
+      const v: ModeChoice = cfg.inventoryMode === 'manufacturing' || cfg.inventoryMode === 'retail' ? cfg.inventoryMode : 'default'
+      setMode(v); setModeLoaded(v)
+    }).catch(() => { /* nothing is saved without a click */ })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function saveMode() {
+    if (!modeChanged) return
+    try {
+      setModeSaving(true)
+      // ui_config is saved whole: read the current copy and change only this key.
+      const { inventoryMode: _old, ...rest } = await fetchUiConfig()
+      const updated = mode === 'default' ? rest : { ...rest, inventoryMode: mode }
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'updateUiConfig', uiConfig: updated }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
+      }
+      // Pages read the mode from the auth user, so this applies without a reload.
+      try {
+        const stored = JSON.parse(localStorage.getItem('userData') || '{}')
+        stored.uiConfig = updated
+        localStorage.setItem('userData', JSON.stringify(stored))
+      } catch { /* ignore */ }
+      refreshConfig()
+      setModeLoaded(mode)
+      setModeDone(t('saved'))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
+    } finally {
+      setModeSaving(false)
+    }
+  }
   const [rows,      setRows]      = useState<InventoryRow[]>([])
   const [checked,   setChecked]   = useState<Set<string>>(new Set())
   const [loading,   setLoading]   = useState(true)
@@ -82,6 +139,45 @@ export default function TenantAdminInventoryTab() {
 
   return (
     <div>
+      <h4 style={{ marginTop: 0, marginBottom: 6 }}>{t('tenantAdmin.inventory.modeTitle')}</h4>
+      <p style={{ marginTop: 0, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+        {t('tenantAdmin.inventory.modeDesc')}
+      </p>
+      <div style={{ marginBottom: 16, maxWidth: 480 }}>
+        <div className="seg-bar seg-bar--fill">
+          {([
+            ['default', t('tenantAdmin.inventory.modeDefault', { mode: t(`tenantAdmin.inventory.mode_${btMode}`) })],
+            ['manufacturing', t('tenantAdmin.inventory.mode_manufacturing')],
+            ['retail', t('tenantAdmin.inventory.mode_retail')],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`seg${mode === value ? ' active' : ''}`}
+              onClick={() => { setModeDone(''); setMode(value) }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
+        <button
+          className={modeChanged ? 'primary' : ''}
+          onClick={saveMode}
+          disabled={!modeChanged || modeSaving}
+          style={{
+            height: 36, padding: '0 20px', fontSize: 13,
+            opacity: modeChanged ? 1 : 0.5,
+            cursor: modeChanged ? 'pointer' : 'not-allowed',
+          }}
+        >
+          {modeSaving ? t('saving') : t('saveChanges')}
+        </button>
+        {modeDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{modeDone}</span>}
+      </div>
+
+      <h4 style={{ marginTop: 0, marginBottom: 6 }}>{t('tenantAdmin.inventory.clearTitle')}</h4>
       <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
         {t('tenantAdmin.inventory.clearDesc')}
       </p>

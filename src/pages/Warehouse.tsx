@@ -6,6 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Product, getAuthHeaders, type UnitCoverage, type CoverageOrderLine, listUnitCoverage, getAvailableCoverageLines, createUnitCoverage, updateUnitCoverage, deleteUnitCoverage, listProductCategories, createProductCategory } from '../lib/api'
 import { buildGroupOptions } from '../lib/productOptions'
 import { useAuth } from '../contexts/AuthContext'
+import { getInventoryMode } from '../lib/tenantConfig'
 import OrderDetailModal from '../components/OrderDetailModal'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 import { useCurrency } from '../lib/useCurrency'
@@ -73,7 +74,7 @@ export default function Warehouse() {
   const [searchParams] = useSearchParams()
   const { parseAmount, fmtQty } = useCurrency()
   const { user } = useAuth()
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const isRetail = getInventoryMode(user) === 'retail'
   const inventoryGrid = isRetail
     ? 'minmax(100px, 2fr) repeat(4, minmax(62px, 1fr))'
     : 'minmax(100px, 2fr) repeat(7, minmax(62px, 1fr))'

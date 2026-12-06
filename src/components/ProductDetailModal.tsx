@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import type { ProductWithCost } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
+import { getInventoryMode } from '../lib/tenantConfig'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
@@ -36,7 +37,7 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
   const { t } = useTranslation()
   const { user } = useAuth()
   const costLabel = labelProductCost || t('products.productCostUSD')
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const isRetail = getInventoryMode(user) === 'retail'
 
   const [priceData, setPriceData] = useState<PriceData | null>(null)
   const [priceLoading, setPriceLoading] = useState(false)

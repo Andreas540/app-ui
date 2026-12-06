@@ -1500,6 +1500,12 @@
       "version": "v{{version}}"
     },
     "inventory": {
+      "modeTitle": "Inventory mode",
+      "modeDesc": "Manufacturing splits stock into Pre-production and Finished. Retail shows one In stock figure. Only the display changes: stock levels, production and deliveries are calculated the same in both.",
+      "modeDefault": "Default ({{mode}})",
+      "mode_manufacturing": "Manufacturing",
+      "mode_retail": "Retail",
+      "clearTitle": "Clear inventory",
       "title": "Inventory",
       "clearDesc": "Clear inventory sets the stock level to 0 for the selected products. A compensating adjustment is inserted — the transaction history is preserved.",
       "product": "Product",
