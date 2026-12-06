@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
@@ -6,12 +6,39 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 
 interface CashUser { id: string; name: string }
+type TxType = 'cash_pickup' | 'salary' | 'expense' | 'remittance'
 interface CashTx {
   id: string
   transaction_date: string
-  transaction_type: 'cash_pickup' | 'salary' | 'expense' | 'remittance'
+  transaction_type: TxType
   amount: number
   comment: string | null
+  /** From the change log (db/82). Null for entries made before it existed. */
+  created_by: string | null
+  /** The tenant user a SuperAdmin was impersonating when they made the change. */
+  created_as: string | null
+  created_logged_at: string | null
+  updated_by: string | null
+  updated_as: string | null
+  updated_at: string | null
+}
+/** An entry as the change log stores it. */
+interface TxSnapshot {
+  user_id: string
+  transaction_date: string
+  transaction_type: TxType
+  amount: number
+  comment: string | null
+}
+interface LogRow {
+  id: string
+  transaction_id: string
+  action: 'create' | 'update' | 'delete'
+  changed_at: string
+  changed_by: string | null
+  acting_as: string | null
+  before: TxSnapshot | null
+  after: TxSnapshot | null
 }
 
 const H = 36
@@ -49,7 +76,12 @@ function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netli
 export default function CashManagementPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const isAdmin = user?.role === 'tenant_admin' || user?.role === 'super_admin'
+  // A SuperAdmin impersonating a tenant user sees the page as that user: their
+  // role decides the dropdown, and their entries are the ones shown. Same rule as
+  // the menu and route guards (App.tsx effectiveRole).
+  const effectiveRole = user?.impersonatingUser?.role ?? user?.role
+  const effectiveUserId = user?.impersonatingUser?.id ?? user?.id
+  const isAdmin = effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin'
   const { locale, timezone } = useLocale()
   const { fmtMoney } = useCurrency()
 
@@ -67,10 +99,22 @@ export default function CashManagementPage() {
   const [formComment, setFormComment] = useState('')
   const [saving,      setSaving]      = useState(false)
 
+  const [history, setHistory]         = useState<LogRow[]>([])
+  const [historyOpen, setHistoryOpen] = useState(false)
+
+  // The entry being edited, and the edit fields. One at a time.
+  const [editId,      setEditId]      = useState<string | null>(null)
+  const [editDate,    setEditDate]    = useState('')
+  const [editType,    setEditType]    = useState<TxType>('cash_pickup')
+  const [editAmount,  setEditAmount]  = useState('')
+  const [editComment, setEditComment] = useState('')
+
   // Seed selected user from auth on first load
+  // Re-seeded when the impersonated user changes, so switching user in the tenant
+  // switcher does not leave the previous person's entries on screen.
   useEffect(() => {
-    if (user?.id && !selUser) setSelUser(user.id)
-  }, [user?.id]) // eslint-disable-line
+    if (effectiveUserId) setSelUser(effectiveUserId)
+  }, [effectiveUserId]) // eslint-disable-line
 
   // Default date: today for this week, Monday for last week
   useEffect(() => {
@@ -83,9 +127,15 @@ export default function CashManagementPage() {
     }
   }, [period, timezone]) // eslint-disable-line
 
+  // Only the latest request may fill the page: a slower response for the user
+  // shown before (e.g. while the impersonated user is still being confirmed)
+  // must not land on top of the current one.
+  const loadSeq = useRef(0)
+
   const load = useCallback(async (userId: string) => {
     if (!userId) return
     const { start, end } = weekBounds(period, timezone)
+    const seq = ++loadSeq.current
     setLoading(true)
     try {
       const res = await fetch(
@@ -94,19 +144,21 @@ export default function CashManagementPage() {
         { headers: getAuthHeaders() }
       )
       const data = await res.json()
+      if (seq !== loadSeq.current) return
       if (res.ok) {
         const userList: CashUser[] = data.users ?? []
         setUsers(userList)
         setTxs(data.transactions ?? [])
         setIngoing(Number(data.ingoing_balance) || 0)
         setRemittancesBefore(Number(data.remittances_before) || 0)
+        setHistory(data.history ?? [])
         // Admin viewing a user not in the eligible list → snap to first eligible user
         if (isAdmin && userList.length > 0 && !userList.find(u => u.id === userId)) {
           setSelUser(userList[0].id)
         }
       }
     } finally {
-      setLoading(false)
+      if (seq === loadSeq.current) setLoading(false)
     }
   }, [period, timezone]) // selUser intentionally excluded — passed as explicit parameter
 
@@ -123,13 +175,21 @@ export default function CashManagementPage() {
   const ingoingSurplus   = ingoing - remittancesBefore
   const owedToEmployer   = ingoingSurplus + netPeriod - remittancePeriod
 
+  /** Alerts the server's reason and returns false when a write was refused. */
+  async function checkWrite(res: Response): Promise<boolean> {
+    if (res.ok) return true
+    const d = await res.json().catch(() => ({}))
+    alert(d.error || t('cashManagement.saveFailed'))
+    return false
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
     const raw = parseFloat(formAmount)
     if (!raw || raw <= 0) return
     setSaving(true)
     try {
-      await fetch(`${apiBase()}/.netlify/functions/cash-transactions`, {
+      const res = await fetch(`${apiBase()}/.netlify/functions/cash-transactions`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -140,6 +200,7 @@ export default function CashManagementPage() {
           comment:          formComment.trim() || null,
         }),
       })
+      if (!(await checkWrite(res))) return
       setFormAmount('')
       setFormComment('')
       await load(selUser)
@@ -150,12 +211,93 @@ export default function CashManagementPage() {
 
   async function handleDelete(id: string) {
     if (!confirm(t('cashManagement.deleteConfirm'))) return
-    await fetch(`${apiBase()}/.netlify/functions/cash-transactions`, {
+    const res = await fetch(`${apiBase()}/.netlify/functions/cash-transactions`, {
       method: 'DELETE',
       headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
       body: JSON.stringify({ id }),
     })
+    if (!(await checkWrite(res))) return
+    if (editId === id) setEditId(null)
     await load(selUser)
+  }
+
+  function startEdit(tx: CashTx) {
+    if (editId === tx.id) { setEditId(null); return }
+    setEditId(tx.id)
+    setEditDate(tx.transaction_date.slice(0, 10))
+    setEditType(tx.transaction_type)
+    setEditAmount(String(Math.abs(tx.amount)))
+    setEditComment(tx.comment ?? '')
+  }
+
+  async function handleEditSave(e: React.FormEvent) {
+    e.preventDefault()
+    const raw = parseFloat(editAmount)
+    if (!editId || !raw || raw <= 0) return
+    setSaving(true)
+    try {
+      const res = await fetch(`${apiBase()}/.netlify/functions/cash-transactions`, {
+        method: 'PUT',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id:               editId,
+          transaction_date: editDate,
+          transaction_type: editType,
+          amount:           isOutflow(editType) ? -raw : raw,
+          comment:          editComment.trim() || null,
+        }),
+      })
+      if (!(await checkWrite(res))) return
+      setEditId(null)
+      await load(selUser)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** "Anna", or "SuperAdmin (as Anna)" for a SuperAdmin impersonating Anna. */
+  function person(name: string | null, as: string | null) {
+    const n = name || '—'
+    return as ? t('cashManagement.actingAs', { name: n, as }) : n
+  }
+
+  /** A logged time in the tenant's timezone: "12/4 14:05". */
+  function when(ts: string) {
+    return new Date(ts).toLocaleString(locale, {
+      timeZone: timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    })
+  }
+
+  /** An amount as the list shows it: remittances plain, others signed. */
+  function signed(type: TxType, amount: number) {
+    if (type === 'remittance') return fmtMoney(amount)
+    return amount >= 0 ? `+${fmtMoney(amount)}` : `−${fmtMoney(Math.abs(amount))}`
+  }
+
+  /** One logged entry: "Expenses −$50 · Mon 12/1 · comment". */
+  function describe(x: TxSnapshot) {
+    return [
+      t(`cashManagement.${x.transaction_type}`),
+      signed(x.transaction_type, x.amount),
+      `${dayName(x.transaction_date)} ${shortDate(x.transaction_date)}`,
+      x.comment,
+    ].filter(Boolean).join(' · ')
+  }
+
+  /** What an edit changed, field by field: "$100 → $120 · Comment: a → b". */
+  function describeChange(b: TxSnapshot, a: TxSnapshot) {
+    const parts: string[] = []
+    if (b.transaction_type !== a.transaction_type) {
+      parts.push(`${t(`cashManagement.${b.transaction_type}`)} → ${t(`cashManagement.${a.transaction_type}`)}`)
+    }
+    if (b.amount !== a.amount) parts.push(`${signed(b.transaction_type, b.amount)} → ${signed(a.transaction_type, a.amount)}`)
+    if (b.transaction_date !== a.transaction_date) {
+      parts.push(`${shortDate(b.transaction_date)} → ${shortDate(a.transaction_date)}`)
+    }
+    if ((b.comment ?? '') !== (a.comment ?? '')) {
+      parts.push(`${t('cashManagement.comment')}: ${b.comment || '—'} → ${a.comment || '—'}`)
+    }
+    return `${t(`cashManagement.${a.transaction_type}`)} · ${parts.join(' · ')}`
   }
 
   function dayName(ds: string) {
@@ -211,7 +353,7 @@ export default function CashManagementPage() {
             borderRadius: 4, background: 'var(--line)',
             color: 'var(--muted)', fontSize: 14,
           }}>
-            {users.find(u => u.id === selUser)?.name ?? user?.name ?? ''}
+            {users.find(u => u.id === selUser)?.name ?? user?.impersonatingUser?.name ?? user?.name ?? ''}
           </div>
         )}
       </div>
@@ -381,8 +523,8 @@ export default function CashManagementPage() {
                 </div>
                 {/* Individual lines */}
                 {dayTxs.map(tx => (
+                  <div key={tx.id}>
                   <div
-                    key={tx.id}
                     style={{
                       display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
                       padding: '4px 0 4px 12px', fontSize: 14,
@@ -397,6 +539,13 @@ export default function CashManagementPage() {
                           {tx.comment}
                         </div>
                       )}
+                      {(tx.created_by || tx.updated_by) && (
+                        <div className="cash-line__trail">
+                          {tx.created_by && t('cashManagement.addedBy', { name: person(tx.created_by, tx.created_as), when: when(tx.created_logged_at!) })}
+                          {tx.created_by && tx.updated_by && ' · '}
+                          {tx.updated_by && t('cashManagement.editedBy', { name: person(tx.updated_by, tx.updated_as), when: when(tx.updated_at!) })}
+                        </div>
+                      )}
                     </div>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
                       {tx.transaction_type === 'remittance' ? (
@@ -407,6 +556,13 @@ export default function CashManagementPage() {
                         </span>
                       )}
                       <button
+                        type="button"
+                        className="helper link-btn"
+                        onClick={() => startEdit(tx)}
+                      >
+                        {t('edit')}
+                      </button>
+                      <button
                         onClick={() => handleDelete(tx.id)}
                         title={t('delete')}
                         style={{
@@ -416,10 +572,82 @@ export default function CashManagementPage() {
                       >×</button>
                     </div>
                   </div>
+                  {editId === tx.id && (
+                    <form onSubmit={handleEditSave} className="cash-edit">
+                      <div className="cash-edit__row">
+                        <select value={editDate} onChange={e => setEditDate(e.target.value)} required>
+                          {allDates.map(d2 => (
+                            <option key={d2} value={d2}>{dayName(d2)} {shortDate(d2)}</option>
+                          ))}
+                        </select>
+                        <select value={editType} onChange={e => setEditType(e.target.value as TxType)}>
+                          <option value="cash_pickup">{t('cashManagement.cash_pickup')}</option>
+                          <option value="salary">{t('cashManagement.salary')}</option>
+                          <option value="expense">{t('cashManagement.expense')}</option>
+                          <option value="remittance">{t('cashManagement.remittance')}</option>
+                        </select>
+                      </div>
+                      <div className="cash-edit__row">
+                        <input
+                          type="number" step="0.01" min="0.01" required
+                          placeholder={t('cashManagement.amount')}
+                          value={editAmount}
+                          onChange={e => setEditAmount(e.target.value)}
+                        />
+                        <input
+                          type="text"
+                          placeholder={t('cashManagement.commentOptional')}
+                          value={editComment}
+                          onChange={e => setEditComment(e.target.value)}
+                        />
+                      </div>
+                      <div className="cash-edit__row">
+                        <button type="submit" className="primary" disabled={saving}>{saving ? t('saving') : t('save')}</button>
+                        <button type="button" onClick={() => setEditId(null)}>{t('cancel')}</button>
+                      </div>
+                    </form>
+                  )}
+                  </div>
                 ))}
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* Every addition, edit and deletion of entries dated this week, newest first. */}
+      {!loading && (
+        <div className="expand-block">
+          <div className="expand-block__toggle" onClick={() => setHistoryOpen(v => !v)}>
+            <span className="expand-block__icon">{historyOpen ? '▼' : '▶'}</span>
+            {t('cashManagement.history')} ({history.length})
+          </div>
+          {historyOpen && (
+            <div className="expand-block__body">
+              {history.length === 0 ? (
+                <div className="helper">{t('cashManagement.historyEmpty')}</div>
+              ) : (
+                <div className="cash-history">
+                  {history.map(h => (
+                    <div key={h.id} className="cash-history__row">
+                      <div>
+                        <span className={`cash-history__action cash-history__action--${h.action}`}>
+                          {t(`cashManagement.action_${h.action}`)}
+                        </span>
+                        {' '}
+                        {h.action === 'update' && h.before && h.after
+                          ? describeChange(h.before, h.after)
+                          : describe((h.after ?? h.before)!)}
+                      </div>
+                      <div className="cash-line__trail">
+                        {t('cashManagement.changedBy', { name: person(h.changed_by, h.acting_as), when: when(h.changed_at) })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
       </>}

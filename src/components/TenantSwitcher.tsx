@@ -71,6 +71,9 @@ export default function TenantSwitcher() {
     }
   }
 
+  // Waits for the verify before reloading. It used to reload straight away, so the
+  // reload often started from the previous selection's userData: picking Javi
+  // after Daniel opened pages as Daniel until a later verify caught up.
   function fireVerifyAndReload(tenantId: string | null, userId: string | null) {
     const token = localStorage.getItem('authToken')
     fetch(`${BASE}/api/auth-verify`, {
@@ -87,9 +90,7 @@ export default function TenantSwitcher() {
         const data = await res.json()
         if (data.user) localStorage.setItem('userData', JSON.stringify(data.user))
       }
-    }).catch(() => {})
-
-    window.location.reload()
+    }).catch(() => {}).finally(() => window.location.reload())
   }
 
   function handleTenantChange(tenantId: string) {

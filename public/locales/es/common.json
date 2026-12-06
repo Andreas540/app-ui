@@ -2303,7 +2303,18 @@
     "ingoingSurplus": "Superávit inicial",
     "owedToEmployer": "Adeudado al empleador",
     "sectionCashFlow": "Cobrado − gastos",
-    "sectionRemittance": "Cobrado − gastos − remitido al empleador"
+    "sectionRemittance": "Cobrado − gastos − remitido al empleador",
+    "saveFailed": "No se pudo guardar el cambio.",
+    "comment": "Comentario",
+    "addedBy": "Añadido por {{name}} {{when}}",
+    "editedBy": "editado por {{name}} {{when}}",
+    "changedBy": "por {{name}} · {{when}}",
+    "history": "Historial de cambios",
+    "historyEmpty": "Sin cambios esta semana.",
+    "action_create": "Añadido",
+    "action_update": "Editado",
+    "action_delete": "Eliminado",
+    "actingAs": "{{name}} (como {{as}})"
   },
   "cashOverview": {
     "title": "Resumen",

@@ -2303,7 +2303,18 @@
     "ingoingSurplus": "Ingående överskott",
     "owedToEmployer": "Skyldig arbetsgivaren",
     "sectionCashFlow": "Insamlat − utgifter",
-    "sectionRemittance": "Insamlat − utgifter − inlevererat till arbetsgivaren"
+    "sectionRemittance": "Insamlat − utgifter − inlevererat till arbetsgivaren",
+    "saveFailed": "Kunde inte spara ändringen.",
+    "comment": "Kommentar",
+    "addedBy": "Tillagd av {{name}} {{when}}",
+    "editedBy": "ändrad av {{name}} {{when}}",
+    "changedBy": "av {{name}} · {{when}}",
+    "history": "Ändringshistorik",
+    "historyEmpty": "Inga ändringar denna vecka.",
+    "action_create": "Tillagd",
+    "action_update": "Ändrad",
+    "action_delete": "Raderad",
+    "actingAs": "{{name}} (som {{as}})"
   },
   "cashOverview": {
     "title": "Översikt",

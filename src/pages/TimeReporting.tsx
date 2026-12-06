@@ -494,6 +494,12 @@ export default function TimeReporting() {
     })
   }
 
+  // The searched period for the employee summaries: its name, plus the dates when
+  // the name is not already a date ("This week · Nov 30 – Dec 6").
+  const appliedPeriodText = applied.mode === 'week' || applied.mode === 'month'
+    ? `${applied.periodLabel} · ${formatDate(applied.from)} – ${formatDate(applied.to)}`
+    : applied.periodLabel
+
   /** The Summary grid, for the whole search or one employee. */
   function renderStats(st: Stats) {
     return (
@@ -793,6 +799,9 @@ export default function TimeReporting() {
                       count even while Show approved is off, as in the main Summary. */}
                   {summaryShown && (
                     <div className="report-card__summary">
+                      <div className="search-applied">
+                        {t('timeReporting.period')}: <strong>{appliedPeriodText}</strong>
+                      </div>
                       {renderStats(computeStats(roleScopedEntries.filter(e => e.employee_id === employeeId)))}
                     </div>
                   )}
