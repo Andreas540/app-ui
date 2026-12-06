@@ -15,11 +15,11 @@ CREATE TABLE IF NOT EXISTS cash_transaction_log (
   transaction_id     UUID NOT NULL,
   action             TEXT NOT NULL CHECK (action IN ('create', 'update', 'delete')),
   -- No foreign key either, so removing a user never blocks on or erases the log.
-  -- The name is a snapshot for that case; the live name is preferred when shown.
+  -- The name is a snapshot, shown as it was at the time; 'SuperAdmin' for a SuperAdmin.
   changed_by_user_id UUID,
   changed_by_name    TEXT,
   -- Set when a SuperAdmin made the change while impersonating a tenant user:
-  -- changed_by is the SuperAdmin, acting_as the user ("Andreas (as Anna)").
+  -- changed_by is the SuperAdmin, acting_as the user ("SuperAdmin (as Anna)").
   acting_as_user_id  UUID,
   acting_as_name     TEXT,
   changed_at         TIMESTAMPTZ NOT NULL DEFAULT now(),

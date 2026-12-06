@@ -248,7 +248,7 @@ export default function CashManagementPage() {
     }
   }
 
-  /** "Andreas", or "Andreas (as Anna)" for a SuperAdmin impersonating Anna. */
+  /** "Anna", or "SuperAdmin (as Anna)" for a SuperAdmin impersonating Anna. */
   function person(name: string | null, as: string | null) {
     const n = name || '—'
     return as ? t('cashManagement.actingAs', { name: n, as }) : n

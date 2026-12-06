@@ -199,7 +199,7 @@ async function getTransactions(event) {
     // entry into or out of the period matches on either side.
     const history = await sql`
       SELECT l.id, l.transaction_id, l.action, l.changed_at,
-             COALESCE(u.name, l.changed_by_name) AS changed_by,
+             COALESCE(l.changed_by_name, u.name) AS changed_by,
              COALESCE(ua.name, l.acting_as_name) AS acting_as,
              l.before, l.after
       FROM cash_transaction_log l
@@ -399,9 +399,12 @@ async function checkRights(sql, authz, tenantId, id, actor) {
 
 /**
  * The four "who" columns of a log row: the real person, and the tenant user they
- * were acting as when a SuperAdmin impersonates one ("Andreas (as Anna)"). The
+ * were acting as when a SuperAdmin impersonates one ("SuperAdmin (as Anna)"). The
  * login records actions as the impersonated user; the log records the real person
- * as well, since an audit trail that names Anna for Andreas's edit misleads.
+ * as well, since an audit trail that names Anna for a SuperAdmin's edit misleads.
+ *
+ * The stored name is what is shown (as it was at the time, which is what an audit
+ * trail should say); the live name only fills in for rows stored without one.
  */
 function who(sql, authz) {
   const real = authz.userId || null
@@ -410,11 +413,9 @@ function who(sql, authz) {
     : null
   return sql`
     ${real}::uuid,
-    -- A SuperAdmin may have no users row of their own; their login email then.
-    COALESCE(
-      (SELECT name  FROM users     WHERE id = ${real}::uuid),
-      (SELECT email FROM app_users WHERE id = ${real}::uuid)
-    ),
+    -- A SuperAdmin is shown by role, not by name: "SuperAdmin (as Anna)". The id
+    -- above still says exactly who it was.
+    ${authz.role === 'super_admin' ? sql`'SuperAdmin'` : sql`(SELECT name FROM users WHERE id = ${real}::uuid)`},
     ${asUser}::uuid,
     (SELECT name FROM users WHERE id = ${asUser}::uuid)`
 }
@@ -439,7 +440,7 @@ function snapshot(sql, alias) {
 function trail(sql) {
   return sql`
     LEFT JOIN LATERAL (
-      SELECT COALESCE(u.name, l.changed_by_name) AS by, COALESCE(ua.name, l.acting_as_name) AS as_name,
+      SELECT COALESCE(l.changed_by_name, u.name) AS by, COALESCE(ua.name, l.acting_as_name) AS as_name,
              l.changed_at AS at
       FROM cash_transaction_log l
       LEFT JOIN users u  ON u.id  = l.changed_by_user_id
@@ -448,7 +449,7 @@ function trail(sql) {
       ORDER BY l.changed_at LIMIT 1
     ) cr ON true
     LEFT JOIN LATERAL (
-      SELECT COALESCE(u.name, l.changed_by_name) AS by, COALESCE(ua.name, l.acting_as_name) AS as_name,
+      SELECT COALESCE(l.changed_by_name, u.name) AS by, COALESCE(ua.name, l.acting_as_name) AS as_name,
              l.changed_at AS at
       FROM cash_transaction_log l
       LEFT JOIN users u  ON u.id  = l.changed_by_user_id
