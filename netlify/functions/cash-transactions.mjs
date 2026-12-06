@@ -123,7 +123,16 @@ async function getTransactions(event) {
         WHERE user_id = ${targetUserId}::uuid AND tenant_id = ${TENANT_ID}::uuid
         LIMIT 1
       `
-      if (!userCheck.length) return cors(403, { error: 'User not in tenant' })
+      if (!userCheck.length) {
+        // An admin asking for someone outside the tenant — typically a SuperAdmin,
+        // whose own id the page starts on while impersonating. Answer with the
+        // user list and nothing else, so the page can switch to the first user in
+        // it instead of showing empty dropdowns.
+        if (readAll) {
+          return cors(200, { users, transactions: [], ingoing_balance: 0, remittances_before: 0, history: [] })
+        }
+        return cors(403, { error: 'User not in tenant' })
+      }
     }
 
     const transactions = targetUserId
