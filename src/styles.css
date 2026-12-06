@@ -571,15 +571,22 @@ label {
 
 input, select, textarea {
   width: 100%;
-  /* --control-h must stay ≥ font-size(16px) + vertical-padding(20px) = 36px to prevent text cutoff */
   height: var(--control-h);
   font-size: 16px; /* Prevents iOS zoom */
-  padding: 10px 12px;
+  /* No vertical padding: the height alone sizes the field and the text centres in
+     it. With 10px top and bottom, any height under ~44px (36 is common inline)
+     left less room than a 16px line needs and clipped the text — "Thursdav" for
+     "Thursday". Only textarea, which grows with its text, takes vertical padding.
+     So: set a field's height freely, never add top/bottom padding to inputs or
+     selects. */
+  padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--input-border);
   background: var(--input-bg);
   color: var(--text);
 }
+
+textarea { padding: 10px 12px; }
 
 select {
   -webkit-appearance: none;
