@@ -172,12 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/82_cash_transaction_log.sql` — Money In/Out change log. Must run before the
-  code that ships with it: that code's GET reads the table, so the page fails until
-  it exists.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/81_production_shortages.sql`.
+- Believed current through `db/82_cash_transaction_log.sql`.
+- `db/82_cash_transaction_log.sql` — applied 2026-12-06, all 11 columns verified.
 - `db/81_production_shortages.sql` — applied 2026-11-29.
 - `db/80_time_approval_sort.sql` — applied 2026-11-26, constraint verified.
 - `db/79_overnight_shift_breaks.sql` — applied 2026-11-26, checksum verified before and after.
