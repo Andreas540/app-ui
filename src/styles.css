@@ -1210,6 +1210,55 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
   margin-top: 8px;
 }
 
+/* A smaller expandable block inside a card (the Summary on Time Reporting). Same
+   ▶/▼ and size as SectionHeader, with room above and below so it does not sit
+   cramped against what is around it. */
+.expand-block {
+  margin-top: 24px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+.expand-block__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+}
+.expand-block__icon { font-size: var(--expand-icon-size); color: var(--muted); }
+.expand-block__body { padding-bottom: 16px; }
+
+/* Neutral action button, one step more visible than a plain button: the stronger
+   per-theme --separator for the border instead of --border. Add time entry, Edit
+   and Unapprove on Time Reporting. */
+.btn-quiet {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--separator);
+  background: var(--btn-bg);
+  color: var(--text);
+}
+.btn-quiet.active { border-color: var(--brand-blue); }
+
+/* The search the list is showing, under the Search button. */
+.search-applied {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.search-applied strong { color: var(--text); font-weight: 600; }
+
 /* Employee card header: name, code and role on the left, Add time entry right. */
 .report-card__head {
   display: flex;

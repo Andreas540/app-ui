@@ -216,7 +216,10 @@
     "title": "Registro de Tiempo",
     "period": "Periodo",
     "addEntry": "Añadir entrada de tiempo",
-    "noEntriesForEmployee": "No hay entradas de tiempo en este periodo."
+    "noEntriesForEmployee": "No hay entradas de tiempo en este periodo.",
+    "summary": "Resumen",
+    "showing": "Mostrando:",
+    "clearSearch": "Volver a esta semana"
   },
   "employees": {
     "title": "Gestión de Empleados",

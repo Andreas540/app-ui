@@ -216,7 +216,10 @@
     "title": "Tidrapportering",
     "period": "Period",
     "addEntry": "Lägg till tid",
-    "noEntriesForEmployee": "Inga tidrapporter under perioden."
+    "noEntriesForEmployee": "Inga tidrapporter under perioden.",
+    "summary": "Sammanfattning",
+    "showing": "Visar:",
+    "clearSearch": "Tillbaka till denna vecka"
   },
   "employees": {
     "title": "Personalhantering",

@@ -216,7 +216,10 @@
     "title": "Time Reporting",
     "period": "Period",
     "addEntry": "Add time entry",
-    "noEntriesForEmployee": "No time entries in this period."
+    "noEntriesForEmployee": "No time entries in this period.",
+    "summary": "Summary",
+    "showing": "Showing:",
+    "clearSearch": "Back to this week"
   },
   "employees": {
     "title": "Employee Management",

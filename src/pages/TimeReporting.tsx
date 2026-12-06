@@ -54,6 +54,22 @@ type Employee = {
 type ApprovalSort = 'name' | 'code' | 'salary' | 'role' | 'recent'
 const APPROVAL_SORTS: ApprovalSort[] = ['name', 'code', 'salary', 'role', 'recent']
 
+/**
+ * What the list is showing. The filter fields are a draft: Search copies them here
+ * and resets the fields to the default, so the next search starts clean while these
+ * results stay on screen and editable. Saves and approvals reload this, not the draft.
+ */
+type AppliedSearch = {
+  employeeId: string
+  role: string
+  mode: PeriodMode
+  from: string        // '' = open start
+  to: string
+  /** How the period reads in the Showing line: "This week", "October 2026", … */
+  periodLabel: string
+  isDefault: boolean
+}
+
 /** Which form is open: adding for an employee, or editing one entry. One at a time. */
 type FormTarget = { employeeId: string; entryId: string | null }
 
@@ -96,6 +112,8 @@ export default function TimeReporting() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [breakOptions, setBreakOptions] = useState<BreakOptions | null>(null)
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const [applied, setApplied] = useState<AppliedSearch>(() => defaultSearch())
 
   const today = todayYMD(timezone)
 
@@ -117,6 +135,7 @@ export default function TimeReporting() {
     return { from, to: weekEndYMD(from) }
   }
 
+  // The range the filter fields currently describe (applied only on Search).
   const { rangeFrom, rangeTo } = useMemo(() => {
     if (periodMode !== 'custom') {
       const r = periodRange(periodMode)
@@ -143,6 +162,54 @@ export default function TimeReporting() {
     setPeriodMode(mode)
   }
 
+  /** All employees, all roles, this week. Uses todayYMD directly: runs before `today`'s render. */
+  function defaultSearch(): AppliedSearch {
+    const from = weekStartYMD(todayYMD(timezone))
+    return {
+      employeeId: 'all', role: 'all', mode: 'week', from, to: weekEndYMD(from),
+      periodLabel: t('timeEntry.thisWeek'), isDefault: true,
+    }
+  }
+
+  function draftPeriodLabel(): string {
+    if (periodMode === 'day') return formatLongDate(rangeFrom)
+    if (periodMode === 'month') return formatMonthYear(rangeFrom)
+    if (periodMode === 'week') {
+      const i = weekOptions.indexOf(rangeFrom)
+      if (i === 0) return t('timeEntry.thisWeek')
+      if (i === 1) return t('timeEntry.lastWeek')
+    }
+    return `${rangeFrom ? formatDate(rangeFrom) : '…'} – ${formatDate(rangeTo)}`
+  }
+
+  function resetFilters() {
+    setSelectedEmployeeId('all')
+    setSelectedRole('all')
+    setPeriodMode('week')
+    setSelectedDay('')
+    setSelectedWeek('')
+    setSelectedMonth('')
+    setCustomFrom('')
+    setCustomTo('')
+  }
+
+  function handleSearch() {
+    const def = defaultSearch()
+    const isDefault = selectedEmployeeId === 'all' && selectedRole === 'all'
+      && rangeFrom === def.from && rangeTo === def.to
+    setApplied({
+      employeeId: selectedEmployeeId, role: selectedRole, mode: periodMode,
+      from: rangeFrom, to: rangeTo, periodLabel: draftPeriodLabel(), isDefault,
+    })
+    setFormTarget(null)
+    resetFilters()
+  }
+
+  function clearSearch() {
+    setApplied(defaultSearch())
+    setFormTarget(null)
+  }
+
   useEffect(() => {
     loadEmployees()
     loadMyExclusions()
@@ -153,7 +220,7 @@ export default function TimeReporting() {
   useEffect(() => {
     loadTimeEntries()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmployeeId, rangeFrom, rangeTo])
+  }, [applied])
 
   async function loadDefaultSort() {
     try {
@@ -201,9 +268,9 @@ export default function TimeReporting() {
       setLoading(true)
       setErr(null)
       const qs = new URLSearchParams()
-      if (rangeFrom) qs.set('from', rangeFrom)
-      if (rangeTo) qs.set('to', rangeTo)
-      if (selectedEmployeeId !== 'all') qs.set('employee_id', selectedEmployeeId)
+      if (applied.from) qs.set('from', applied.from)
+      if (applied.to) qs.set('to', applied.to)
+      if (applied.employeeId !== 'all') qs.set('employee_id', applied.employeeId)
       const res = await fetch(`${apiBase()}/api/time-entries?${qs.toString()}`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error('Failed to load time entries')
       setTimeEntries(await res.json())
@@ -284,11 +351,11 @@ export default function TimeReporting() {
 
   /** The date a new shift starts on: the day shown, or today kept inside the period. */
   const addDefaultDate = useMemo(() => {
-    if (periodMode === 'day') return rangeFrom
-    if (rangeTo && today > rangeTo) return rangeTo
-    if (rangeFrom && today < rangeFrom) return rangeFrom
+    if (applied.mode === 'day') return applied.from
+    if (applied.to && today > applied.to) return applied.to
+    if (applied.from && today < applied.from) return applied.from
     return today
-  }, [periodMode, rangeFrom, rangeTo, today])
+  }, [applied, today])
 
   const availableRoles = useMemo(() => {
     const set = new Set<string>()
@@ -304,10 +371,10 @@ export default function TimeReporting() {
 
   // The role filter is applied once, here; the list, totals and select-all all read it.
   const roleScopedEntries = useMemo(() => (
-    selectedRole === 'all'
+    applied.role === 'all'
       ? timeEntries
-      : timeEntries.filter(e => jobTitleById.get(e.employee_id) === selectedRole)
-  ), [timeEntries, selectedRole, jobTitleById])
+      : timeEntries.filter(e => jobTitleById.get(e.employee_id) === applied.role)
+  ), [timeEntries, applied.role, jobTitleById])
 
   const displayedEntries = useMemo(
     () => (showApproved ? roleScopedEntries : roleScopedEntries.filter(e => !e.approved)),
@@ -326,7 +393,7 @@ export default function TimeReporting() {
     }
     // A chosen employee always gets a card, so a shift can be added for them in a
     // period where they have none.
-    if (selectedEmployeeId !== 'all' && !grouped.has(selectedEmployeeId)) grouped.set(selectedEmployeeId, [])
+    if (applied.employeeId !== 'all' && !grouped.has(applied.employeeId)) grouped.set(applied.employeeId, [])
 
     const byId = new Map(employees.map(e => [e.id, e]))
     const nameOf = (id: string) => grouped.get(id)?.[0]?.employee_name || byId.get(id)?.name || ''
@@ -368,7 +435,7 @@ export default function TimeReporting() {
     })
 
     return new Map(ids.map(id => [id, grouped.get(id)!]))
-  }, [displayedEntries, employees, sortBy, sortDesc, selectedEmployeeId])
+  }, [displayedEntries, employees, sortBy, sortDesc, applied.employeeId])
 
   const stats = useMemo(() => {
     const totalHours = roleScopedEntries.reduce((sum, e) => sum + (e.total_hours || 0), 0)
@@ -402,10 +469,6 @@ export default function TimeReporting() {
   if (err) return <div className="card page-normal"><p style={{ color: 'var(--color-error)' }}>{t('error')}: {err}</p></div>
 
   const CONTROL_H = 44
-  const smallBtn = {
-    padding: '6px 12px', fontSize: 12, height: 32, background: 'transparent',
-    border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer',
-  } as const
 
   return (
     <div className="card page-normal" style={{ position: 'relative' }}>
@@ -515,14 +578,40 @@ export default function TimeReporting() {
             />
           </div>
         )}
-        <p className="helper" style={{ marginTop: 6, marginBottom: 0, fontSize: 12 }}>
-          {rangeFrom ? formatDate(rangeFrom) : '…'} – {formatDate(rangeTo)}
-        </p>
+        <button className="primary" onClick={handleSearch} style={{ height: CONTROL_H, width: '100%', marginTop: 12 }}>
+          {t('search')}
+        </button>
+
+        {/* What the list below is showing; the fields above are already reset. */}
+        <div className="search-applied">
+          <span>
+            {t('timeReporting.showing')}{' '}
+            <strong>
+              {[
+                applied.employeeId === 'all'
+                  ? t('timeApproval.allEmployees')
+                  : (employees.find(e => e.id === applied.employeeId)?.name ?? ''),
+                applied.role !== 'all' ? applied.role : null,
+                applied.periodLabel,
+              ].filter(Boolean).join(' · ')}
+            </strong>
+          </span>
+          {!applied.isDefault && (
+            <button type="button" className="helper link-btn" onClick={clearSearch}>
+              {t('timeReporting.clearSearch')}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Summary */}
-      <div style={{ marginTop: 24, padding: 16, background: 'rgba(255,255,255,0.05)', borderRadius: 8 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 14 }}>
+      {/* Summary, collapsed until asked for */}
+      <div className="expand-block">
+        <div className="expand-block__toggle" onClick={() => setSummaryOpen(v => !v)}>
+          <span className="expand-block__icon">{summaryOpen ? '▼' : '▶'}</span>
+          {t('timeReporting.summary')}
+        </div>
+        {summaryOpen && (
+        <div className="expand-block__body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 14 }}>
           <div>
             <div className="helper" style={{ marginBottom: 4 }}>{t('timeEntry.pendingApproval')}</div>
             <div style={{ fontSize: 16, fontWeight: 600, color: '#fbbf24' }}>{stats.pendingCount}</div>
@@ -562,6 +651,7 @@ export default function TimeReporting() {
             <div style={{ fontSize: 16, fontWeight: 600 }}>{fmtMoney(stats.totalEarnings)}</div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Select all | Show approved | Sort */}
@@ -647,9 +737,8 @@ export default function TimeReporting() {
                     </h4>
                     <button
                       type="button"
-                      className={adding ? 'primary' : ''}
+                      className={adding ? 'btn-quiet active' : 'btn-quiet'}
                       onClick={() => toggleForm({ employeeId, entryId: null })}
-                      style={{ height: 32, padding: '0 12px', fontSize: 12 }}
                     >
                       + {t('timeReporting.addEntry')}
                     </button>
@@ -737,7 +826,7 @@ export default function TimeReporting() {
                                   <span style={{ fontSize: 13, color: '#22c55e', fontWeight: 600, padding: '6px 12px' }}>
                                     {t('timeApproval.approved')}
                                   </span>
-                                  <button onClick={() => handleUnapprove(entry.id)} style={smallBtn}>
+                                  <button className="btn-quiet" onClick={() => handleUnapprove(entry.id)}>
                                     {t('timeApproval.unapprove')}
                                   </button>
                                 </>
@@ -757,8 +846,8 @@ export default function TimeReporting() {
                                   </button>
                                   {/* Approved shifts are locked server-side; unapprove first. */}
                                   <button
+                                    className={editing ? 'btn-quiet active' : 'btn-quiet'}
                                     onClick={() => toggleForm({ employeeId, entryId: entry.id })}
-                                    style={editing ? { ...smallBtn, borderColor: 'var(--primary)' } : smallBtn}
                                   >
                                     {t('edit')}
                                   </button>
