@@ -165,7 +165,8 @@
     "breakEnteredTag": "entered",
     "breakRunningTag": "running since",
     "breakMinutesInvalid": "Enter a break length between 1 and 720 minutes",
-    "breakSaveFailed": "The time was saved, but a break was not: {{error}}"
+    "breakSaveFailed": "The time was saved, but a break was not: {{error}}",
+    "invalidTime": "Enter a valid time, e.g. 08:30 or 830."
   },
   "timeApproval": {
     "sortLabel": "Sort",
@@ -211,6 +212,15 @@
     "clocked": "Clocked",
     "breaks": "Breaks",
     "worked": "Worked"
+  },
+  "timeReporting": {
+    "title": "Time Reporting",
+    "period": "Period",
+    "addEntry": "Add time entry",
+    "noEntriesForEmployee": "No time entries in this period.",
+    "summary": "Summary",
+    "showing": "Showing:",
+    "showEmployees": "Show employee(s)"
   },
   "employees": {
     "title": "Employee Management",
@@ -1743,9 +1753,10 @@
       "approvalSortBy": "Sort by",
       "approvalSortOrder": "Order",
       "timePagesTitle": "Time Approval and Time Entry",
-      "timePagesDesc": "Show Time Entry as its own page, or as a section under Time Approval on one page. Users who only have access to one of the two keep that page as it is.",
+      "timePagesDesc": "Show Time Entry as its own page, as a section under Time Approval on one page, or combined into Time Reporting, where shifts are added, edited and approved in each employee's card. Users who only have access to one of the two keep that page as it is.",
       "timePagesSeparate": "Separate pages",
       "timePagesCombined": "One page",
+      "timePagesReporting": "Combined",
       "timeApprovalTitle": "Time Approval",
       "timeApprovalDesc": "Choose an approver, then tick any employee they should not be able to approve time for. A ticked employee's Approve button is disabled for that user. Leave everything unticked to allow all.",
       "approver": "Approver",
@@ -2369,7 +2380,8 @@
     "week": "Week",
     "month": "Month",
     "from": "From",
-    "to": "To"
+    "to": "To",
+    "custom": "Custom"
   },
   "delivery": {
     "deliveredInFull": "Delivered in full",

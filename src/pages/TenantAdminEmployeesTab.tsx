@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
+import type { TimePagesLayout } from '../lib/tenantConfig'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -76,8 +77,8 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const sortChanged = !!sortLoaded && (sortLoaded.sort !== sortBy || sortLoaded.desc !== sortDesc)
 
   // Time Approval and Time Entry as one page or two. Stored in tenants.ui_config.
-  const [combined, setCombined] = useState(false)
-  const [combinedLoaded, setCombinedLoaded] = useState<boolean | null>(null)
+  const [combined, setCombined] = useState<TimePagesLayout>('separate')
+  const [combinedLoaded, setCombinedLoaded] = useState<TimePagesLayout | null>(null)
   const [combinedSaving, setCombinedSaving] = useState(false)
   const [combinedDone, setCombinedDone] = useState('')
   const combinedChanged = combinedLoaded !== null && combinedLoaded !== combined
@@ -173,7 +174,10 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
     try {
       setCombinedDone('')
       const cfg = await fetchUiConfig()
-      const value = cfg.ui?.timeApprovalEntryCombined === true
+      const saved = cfg.ui?.timePagesLayout
+      const value: TimePagesLayout = saved === 'separate' || saved === 'sections' || saved === 'combined'
+        ? saved
+        : (cfg.ui?.timeApprovalEntryCombined === true ? 'sections' : 'separate')
       setCombined(value)
       setCombinedLoaded(value)
     } catch { /* leaves the defaults showing; nothing is saved without a click */ }
@@ -186,7 +190,12 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
       // ui_config is saved whole, so read the current copy and change only this
       // key — anything another admin saved in UI Settings is kept.
       const cfg = await fetchUiConfig()
-      const updated = { ...cfg, ui: { ...(cfg.ui || {}), timeApprovalEntryCombined: combined } }
+      // The boolean is kept in step so anything still reading it sees one page
+      // whenever Time Entry is not its own page.
+      const updated = {
+        ...cfg,
+        ui: { ...(cfg.ui || {}), timePagesLayout: combined, timeApprovalEntryCombined: combined !== 'separate' },
+      }
       const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -471,22 +480,22 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           {t('tenantAdmin.employees.timePagesDesc')}
         </p>
 
-        <div style={{ marginBottom: 16, maxWidth: 360 }}>
+        <div style={{ marginBottom: 16, maxWidth: 480 }}>
           <div className="seg-bar seg-bar--fill">
-            <button
-              type="button"
-              className={`seg${!combined ? ' active' : ''}`}
-              onClick={() => { setCombinedDone(''); setCombined(false) }}
-            >
-              {t('tenantAdmin.employees.timePagesSeparate')}
-            </button>
-            <button
-              type="button"
-              className={`seg${combined ? ' active' : ''}`}
-              onClick={() => { setCombinedDone(''); setCombined(true) }}
-            >
-              {t('tenantAdmin.employees.timePagesCombined')}
-            </button>
+            {([
+              ['separate', 'timePagesSeparate'],
+              ['sections', 'timePagesCombined'],
+              ['combined', 'timePagesReporting'],
+            ] as const).map(([value, key]) => (
+              <button
+                key={value}
+                type="button"
+                className={`seg${combined === value ? ' active' : ''}`}
+                onClick={() => { setCombinedDone(''); setCombined(value) }}
+              >
+                {t(`tenantAdmin.employees.${key}`)}
+              </button>
+            ))}
           </div>
         </div>
 

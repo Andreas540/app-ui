@@ -18,7 +18,8 @@ i18n
     },
 
     backend: {
-      loadPath: '/locales/{{lng}}/{{ns}}.json',
+      // ?v= ties the translations to this build; see __BUILD_ID__ in vite.config.ts.
+      loadPath: `/locales/{{lng}}/{{ns}}.json?v=${__BUILD_ID__}`,
     },
 
     react: {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { todayYMD, formatLongDate, clockMinutes, isOvernight, formatShiftEnd } from '../lib/time'
 import { DateInput } from '../components/DateInput'
+import { TimeField, parseTime } from '../components/TimeField'
 import { SectionHeader } from '../components/SectionHeader'
 
 type Employee = {
@@ -390,15 +391,23 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
     }
     // The box and the times have to agree. Without this an end before the start was
     // silently read as next-day, so 08:00 -> 07:00 saved as a 23-hour shift.
-    if (startTime === endTime) {
+    // Read again: Save can be tapped while the cursor is still in a time field,
+    // before it has normalised what was typed.
+    const start = parseTime(startTime)
+    const end = parseTime(endTime)
+    if (!start || !end) {
+      alert(t('timeEntry.invalidTime'))
+      return
+    }
+    if (start === end) {
       alert(t('timeEntry.sameStartEnd'))
       return
     }
-    if (!endNextDay && isOvernight(startTime, endTime)) {
+    if (!endNextDay && isOvernight(start, end)) {
       alert(t('timeEntry.endBeforeStart'))
       return
     }
-    if (endNextDay && !isOvernight(startTime, endTime)) {
+    if (endNextDay && !isOvernight(start, end)) {
       alert(t('timeEntry.nextDayInvalid'))
       return
     }
@@ -423,8 +432,8 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
         body: JSON.stringify({
           employee_id: selectedEmployeeId,
           work_date: workDate,
-          start_time: startTime,
-          end_time: endTime,
+          start_time: start,
+          end_time: end,
           notes: notes.trim() || null,
         }),
       })
@@ -601,7 +610,7 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
    * day where the break outran the shift.
    */
   const breakPreview = useMemo(() => {
-    const clocked = clockMinutes(startTime, endTime)
+    const clocked = clockMinutes(parseTime(startTime), parseTime(endTime))
     const stored = dayBreaks.reduce((sum, b) => sum + breakRowMinutes(b), 0)
     const added = draftBreaks
       .filter(r => r.mode === 'add')
@@ -779,57 +788,9 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
         gridTemplateColumns: '1fr 1fr',
         gap: 12
       }}>
+        <TimeField label={t('timeEntry.startTime')} value={startTime} onChange={setStartTime} placeholder="08:00" />
         <div>
-          <label>{t('timeEntry.startTime')}</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder="08:00"
-            maxLength={5}
-            value={startTime}
-            onChange={e => {
-              const val = e.target.value
-              if (val === '') { setStartTime(''); return }
-              const digits = val.replace(/\D/g, '')
-              if (digits.length === 0) setStartTime('')
-              else if (digits.length <= 2) setStartTime(digits)
-              else if (digits.length <= 4) setStartTime(digits.slice(0, 2) + ':' + digits.slice(2))
-            }}
-            onFocus={e => e.target.select()}
-            onBlur={e => {
-              const digits = e.target.value.replace(/\D/g, '')
-              if (digits.length === 4) setStartTime(digits.slice(0, 2) + ':' + digits.slice(2, 4))
-              else if (digits.length === 3) setStartTime(digits.slice(0, 2) + ':' + digits.slice(2) + '0')
-              else if (digits.length > 0 && digits.length < 3) setStartTime('08:00')
-            }}
-            style={{ height: CONTROL_H, width: '100%', boxSizing: 'border-box' }}
-          />
-        </div>
-        <div>
-          <label>{t('timeEntry.endTime')}</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder="17:00"
-            maxLength={5}
-            value={endTime}
-            onChange={e => {
-              const val = e.target.value
-              if (val === '') { setEndTime(''); return }
-              const digits = val.replace(/\D/g, '')
-              if (digits.length === 0) setEndTime('')
-              else if (digits.length <= 2) setEndTime(digits)
-              else if (digits.length <= 4) setEndTime(digits.slice(0, 2) + ':' + digits.slice(2))
-            }}
-            onFocus={e => e.target.select()}
-            onBlur={e => {
-              const digits = e.target.value.replace(/\D/g, '')
-              if (digits.length === 4) setEndTime(digits.slice(0, 2) + ':' + digits.slice(2, 4))
-              else if (digits.length === 3) setEndTime(digits.slice(0, 2) + ':' + digits.slice(2) + '0')
-              else if (digits.length > 0 && digits.length < 3) setEndTime('17:00')
-            }}
-            style={{ height: CONTROL_H, width: '100%', boxSizing: 'border-box' }}
-          />
+          <TimeField label={t('timeEntry.endTime')} value={endTime} onChange={setEndTime} placeholder="17:00" />
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, cursor: 'pointer' }}>
             <input
               type="checkbox"

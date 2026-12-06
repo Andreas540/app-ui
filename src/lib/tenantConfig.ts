@@ -45,6 +45,10 @@ export interface TenantConfig {
     /** Tenant Admin > Employees > Other: Time Entry as an expandable section under
      *  Time Approval, instead of its own page. See isTimePagesCombined(). */
     timeApprovalEntryCombined: boolean
+    /** The three-way setting that replaced the boolean above: 'sections' is the
+     *  old true, 'combined' is Time Reporting. Unset on tenants saved before it,
+     *  which then fall back to the boolean. See getTimePagesLayout(). */
+    timePagesLayout?: TimePagesLayout
   }
   booking: {
     serviceTypeLabel: string         // e.g. "Lesson", "Session", "Appointment"
@@ -203,6 +207,29 @@ export function getTenantConfig(tenantId: string | null | undefined): TenantConf
   return result
 }
 
+export type TimePagesLayout = 'separate' | 'sections' | 'combined'
+
+/** The tenant's chosen layout, whatever this user can access. */
+export function getTenantTimePagesLayout(tenantId: string | null | undefined): TimePagesLayout {
+  const ui = getTenantConfig(tenantId).ui
+  if (ui.timePagesLayout === 'separate' || ui.timePagesLayout === 'sections' || ui.timePagesLayout === 'combined') {
+    return ui.timePagesLayout
+  }
+  return ui.timeApprovalEntryCombined ? 'sections' : 'separate'
+}
+
+/**
+ * How /time-approval is laid out for this user. A user without both features gets
+ * 'separate': someone with just one keeps that page as it is.
+ */
+export function getTimePagesLayout(
+  tenantId: string | null | undefined,
+  hasFeature: (id: any) => boolean,
+): TimePagesLayout {
+  if (!(hasFeature('time-approval') && hasFeature('time-entry'))) return 'separate'
+  return getTenantTimePagesLayout(tenantId)
+}
+
 /**
  * Whether Time Approval and Time Entry show as one page for this user. Only when
  * the user has both features: someone with just one keeps that page as it is.
@@ -211,8 +238,7 @@ export function isTimePagesCombined(
   tenantId: string | null | undefined,
   hasFeature: (id: any) => boolean,
 ): boolean {
-  return getTenantConfig(tenantId).ui.timeApprovalEntryCombined
-    && hasFeature('time-approval') && hasFeature('time-entry')
+  return getTimePagesLayout(tenantId, hasFeature) !== 'separate'
 }
 
 // ---- Utility types and functions ----
