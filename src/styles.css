@@ -1190,6 +1190,61 @@ html[data-theme="vintage-light"] .bizwiz-logo-light {
   .approval-controls__sort { grid-column: 1 / -1; }
 }
 
+/* ===================== Time Reporting =====================
+   The Combined layout (TimeReporting.tsx). Period type and its picker share a row,
+   half each; Custom adds the From – To row beneath. */
+.period-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.period-filter > select,
+.period-filter > input,
+.period-filter > div { height: 44px; width: 100%; min-width: 0; }
+.period-filter__custom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* Employee card header: name, code and role on the left, Add time entry right. */
+.report-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.report-card__head h4 { margin: 0; font-size: 15px; font-weight: 600; }
+
+/* The time entry form opened inside an employee card (TimeEntryForm.tsx). */
+.inline-entry-form {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+}
+.inline-entry-form__fixed {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+.inline-entry-form__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.inline-entry-form__actions > button { height: 44px; flex: 1; }
+.inline-entry-form__delete { color: var(--color-error); border-color: salmon; }
+
 /* ===================== Production shortages =====================
    Shortages section on the Production page (ProductionShortages.tsx). */
 .shortage-radios {

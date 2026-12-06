@@ -212,6 +212,12 @@
     "breaks": "Descansos",
     "worked": "Trabajado"
   },
+  "timeReporting": {
+    "title": "Registro de Tiempo",
+    "period": "Periodo",
+    "addEntry": "Añadir entrada de tiempo",
+    "noEntriesForEmployee": "No hay entradas de tiempo en este periodo."
+  },
   "employees": {
     "title": "Gestión de Empleados",
     "role": "Rol",
@@ -1743,9 +1749,10 @@
       "approvalSortBy": "Ordenar por",
       "approvalSortOrder": "Orden",
       "timePagesTitle": "Aprobación de Tiempo y Entrada de Tiempo",
-      "timePagesDesc": "Muestra Entrada de Tiempo como página propia, o como una sección bajo Aprobación de Tiempo en una sola página. Los usuarios con acceso a solo una de las dos conservan esa página tal como está.",
+      "timePagesDesc": "Muestra Entrada de Tiempo como página propia, como una sección bajo Aprobación de Tiempo en una sola página, o combinada en Registro de Tiempo, donde los turnos se añaden, editan y aprueban en la tarjeta de cada empleado. Los usuarios con acceso a solo una de las dos conservan esa página tal como está.",
       "timePagesSeparate": "Páginas separadas",
       "timePagesCombined": "Una página",
+      "timePagesReporting": "Combinado",
       "timeApprovalTitle": "Aprobación de horas",
       "timeApprovalDesc": "Elige un aprobador y luego marca los empleados cuyas horas no debería poder aprobar. Para un empleado marcado, el botón Aprobar queda desactivado para ese usuario. Deja todo sin marcar para permitir todos.",
       "approver": "Aprobador",
@@ -2380,7 +2387,8 @@
     "week": "Semana",
     "month": "Mes",
     "from": "Desde",
-    "to": "Hasta"
+    "to": "Hasta",
+    "custom": "Personalizado"
   },
   "delivery": {
     "deliveredInFull": "Entregado por completo",

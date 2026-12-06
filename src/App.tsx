@@ -7,7 +7,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, FEATURE_NAV_KEY, buildLetterMap } from './lib/shortcuts'
 import { NAV_ITEMS, NAV_SECTIONS } from './lib/navItems'
 import { AVAILABLE_FEATURES, type FeatureId } from './lib/features'
-import { getTenantConfig, isTimePagesCombined } from './lib/tenantConfig'
+import { getTenantConfig, isTimePagesCombined, getTimePagesLayout } from './lib/tenantConfig'
 import { getAuthHeaders, listProducts, type ProductWithCost } from './lib/api'
 import QuickSalesCart, { type QuickSalesCartHandle } from './components/QuickSalesCart'
 import { FRONT_PAGE_COMPONENTS } from './lib/frontPages'
@@ -64,6 +64,7 @@ import TimeEntry from './pages/TimeEntry'
 import EmployeeManagement from './pages/EmployeeManagement'
 import TimeApproval from './pages/TimeApproval'
 import TimeApprovalEntryPage from './pages/TimeApprovalEntryPage'
+import TimeReporting from './pages/TimeReporting'
 import TimeEntrySimple from './pages/TimeEntrySimple'
 import { useIdleTimeout, clearIdleActivity } from './hooks/useIdleTimeout'
 import { useIdleLock, clearIdleLockActivity } from './hooks/useIdleLock'
@@ -1052,7 +1053,7 @@ useEffect(() => {
                       if (!feat) return null
                       return (
                         <NavLink key={item.id} to={feat.route} end={item.end} onClick={() => setNavOpen(false)}>
-                          {t(timeCombined && item.id === 'time-approval' ? 'timeApprovalEntry' : item.labelKey, { ns: 'navigation' })}
+                          {t(timeCombined && item.id === 'time-approval' ? (getTimePagesLayout(activeTenantId, hasFeature) === 'combined' ? 'timeReporting' : 'timeApprovalEntry') : item.labelKey, { ns: 'navigation' })}
                         </NavLink>
                       )
                     })}
@@ -1204,7 +1205,10 @@ useEffect(() => {
                 {hasFeature('production') && <Route path="/labor-production" element={<LaborProduction />} />}
                 {hasFeature('time-entry') && <Route path="/time-entry" element={<TimeEntry />} />}
                 {hasFeature('employees') && <Route path="/employees" element={<EmployeeManagement />} />}
-                {hasFeature('time-approval') && <Route path="/time-approval" element={isTimePagesCombined(activeTenantId, hasFeature) ? <TimeApprovalEntryPage /> : <TimeApproval />} />}
+                {hasFeature('time-approval') && <Route path="/time-approval" element={(() => {
+                  const layout = getTimePagesLayout(activeTenantId, hasFeature)
+                  return layout === 'combined' ? <TimeReporting /> : layout === 'sections' ? <TimeApprovalEntryPage /> : <TimeApproval />
+                })()} />}
 
                 {/* Booking module */}
                 {hasFeature('quick-sales') && <Route path="/pos/quick-sales" element={<QuickSalesPage />} />}

@@ -212,6 +212,12 @@
     "breaks": "Raster",
     "worked": "Arbetat"
   },
+  "timeReporting": {
+    "title": "Tidrapportering",
+    "period": "Period",
+    "addEntry": "Lägg till tid",
+    "noEntriesForEmployee": "Inga tidrapporter under perioden."
+  },
   "employees": {
     "title": "Personalhantering",
     "role": "Roll",
@@ -1743,9 +1749,10 @@
       "approvalSortBy": "Sortera efter",
       "approvalSortOrder": "Ordning",
       "timePagesTitle": "Tidsgodkännande och Tidrapportering",
-      "timePagesDesc": "Visa Tidrapportering som en egen sida, eller som en sektion under Tidsgodkännande på en sida. Användare som bara har tillgång till en av dem behåller den sidan som den är.",
+      "timePagesDesc": "Visa Tidrapportering som en egen sida, som en sektion under Tidsgodkännande på en sida, eller kombinerat, där pass läggs till, redigeras och godkänns i varje anställds kort. Användare som bara har tillgång till en av dem behåller den sidan som den är.",
       "timePagesSeparate": "Separata sidor",
       "timePagesCombined": "En sida",
+      "timePagesReporting": "Kombinerad",
       "timeApprovalTitle": "Tidsgodkännande",
       "timeApprovalDesc": "Välj en godkännare och markera sedan de anställda som hen inte ska kunna godkänna tid för. För markerade anställda är knappen Godkänn inaktiverad för den användaren. Lämna allt omarkerat för att tillåta alla.",
       "approver": "Godkännare",
@@ -2380,7 +2387,8 @@
     "week": "Vecka",
     "month": "Månad",
     "from": "Från",
-    "to": "Till"
+    "to": "Till",
+    "custom": "Anpassad"
   },
   "delivery": {
     "deliveredInFull": "Helt levererad",
