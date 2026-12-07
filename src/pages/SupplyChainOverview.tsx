@@ -6,7 +6,7 @@ import { formatDate, formatShortMonthDay, formatShortMonthDayYear, formatDateTim
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
-import { getTenantConfig } from '../lib/tenantConfig'
+import { getTenantConfig, getInventoryMode } from '../lib/tenantConfig'
 import { useTheme } from '../lib/theme'
 import { DateInput } from '../components/DateInput'
 import OrderDetailModal from '../components/OrderDetailModal'
@@ -144,7 +144,7 @@ export default function SupplyChainOverview() {
     inTransit:            scSectionFields.inTransit            !== false,
     orderedFromSuppliers: scSectionFields.orderedFromSuppliers !== false,
   }
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const isRetail = getInventoryMode(user) === 'retail'
   const inventoryGrid = isRetail
     ? 'minmax(100px, 2fr) repeat(4, minmax(62px, 1fr))'
     : 'minmax(100px, 2fr) repeat(7, minmax(62px, 1fr))'
@@ -1378,16 +1378,16 @@ export default function SupplyChainOverview() {
 
                       {isRetail ? (
                         <>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : item.qty === 0 ? 'var(--text-secondary)' : 'var(--primary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(Number(item.qty))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.committed))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : availTot === 0 ? 'var(--text-secondary)' : undefined }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(availTot)}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: item.on_order > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.on_order))}
                           </div>
                         </>
@@ -1399,19 +1399,19 @@ export default function SupplyChainOverview() {
                           <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: item.finished < 0 ? 'var(--color-error)' : undefined, fontWeight: item.finished < 0 ? 600 : undefined }}>
                             {fmtQty(Number(item.finished))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : item.qty === 0 ? 'var(--text-secondary)' : 'var(--primary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(Number(item.qty))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.committed))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availFin < 0 ? 600 : undefined, color: availFin < 0 ? 'var(--color-error)' : availFin === 0 ? 'var(--text-secondary)' : undefined }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availFin < 0 ? 600 : undefined, color: availFin < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(availFin)}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : availTot === 0 ? 'var(--text-secondary)' : undefined }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(availTot)}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: item.on_order > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.on_order))}
                           </div>
                         </>
@@ -1428,7 +1428,7 @@ export default function SupplyChainOverview() {
                         paddingTop: 4,
                         fontSize: 12,
                       }}>
-                        {isRetail ? <div /> : <><div /><div /><div /><div /></>}
+                        {isRetail ? <><div /><div /></> : <><div /><div /><div /><div /></>}
                         <div>
                           {committedOrders.map(o => (
                             <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>

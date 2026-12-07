@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import type { ProductWithCost } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
+import { getInventoryMode } from '../lib/tenantConfig'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
@@ -36,7 +37,7 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
   const { t } = useTranslation()
   const { user } = useAuth()
   const costLabel = labelProductCost || t('products.productCostUSD')
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const isRetail = getInventoryMode(user) === 'retail'
 
   const [priceData, setPriceData] = useState<PriceData | null>(null)
   const [priceLoading, setPriceLoading] = useState(false)
@@ -247,14 +248,14 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
               const fmt = (n: number) => fmtNumber(n)
               const numStyle = (n: number): React.CSSProperties => ({
                 fontSize: 16, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
-                color: n < 0 ? 'var(--color-error)' : n === 0 ? 'var(--text-secondary)' : undefined,
+                color: n < 0 ? 'var(--color-error)' : undefined,
               })
               if (isRetail) return (
                 <>
                   {tile(t('warehouse.inStockColumn'),   <span style={numStyle(inv?.qty ?? 0)}>{fmt(inv?.qty ?? 0)}</span>)}
                   {tile(t('warehouse.committedColumn'), <span style={numStyle(inv?.committed ?? 0)}>{fmt(inv?.committed ?? 0)}</span>)}
                   {tile(t('warehouse.availableColumn'), <span style={numStyle(inv?.available_total ?? 0)}>{fmt(inv?.available_total ?? 0)}</span>)}
-                  {tile(t('warehouse.onOrderColumn'),   <span style={{ ...numStyle(inv?.on_order ?? 0), color: (inv?.on_order ?? 0) > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>{fmt(inv?.on_order ?? 0)}</span>)}
+                  {tile(t('warehouse.onOrderColumn'),   <span style={numStyle(inv?.on_order ?? 0)}>{fmt(inv?.on_order ?? 0)}</span>)}
                 </>
               )
               return (
@@ -262,7 +263,7 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
                   {tile(t('warehouse.totalQtyColumn'),       <span style={numStyle(inv?.qty ?? 0)}>{fmt(inv?.qty ?? 0)}</span>)}
                   {tile(t('warehouse.committedColumn'),      <span style={numStyle(inv?.committed ?? 0)}>{fmt(inv?.committed ?? 0)}</span>)}
                   {tile(t('warehouse.availableTotalColumn'), <span style={numStyle(inv?.available_total ?? 0)}>{fmt(inv?.available_total ?? 0)}</span>)}
-                  {tile(t('warehouse.onOrderColumn'),        <span style={{ ...numStyle(inv?.on_order ?? 0), color: (inv?.on_order ?? 0) > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>{fmt(inv?.on_order ?? 0)}</span>)}
+                  {tile(t('warehouse.onOrderColumn'),        <span style={numStyle(inv?.on_order ?? 0)}>{fmt(inv?.on_order ?? 0)}</span>)}
                 </>
               )
             })()}

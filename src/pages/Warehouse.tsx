@@ -6,6 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Product, getAuthHeaders, type UnitCoverage, type CoverageOrderLine, listUnitCoverage, getAvailableCoverageLines, createUnitCoverage, updateUnitCoverage, deleteUnitCoverage, listProductCategories, createProductCategory } from '../lib/api'
 import { buildGroupOptions } from '../lib/productOptions'
 import { useAuth } from '../contexts/AuthContext'
+import { getInventoryMode } from '../lib/tenantConfig'
 import OrderDetailModal from '../components/OrderDetailModal'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 import { useCurrency } from '../lib/useCurrency'
@@ -73,7 +74,7 @@ export default function Warehouse() {
   const [searchParams] = useSearchParams()
   const { parseAmount, fmtQty } = useCurrency()
   const { user } = useAuth()
-  const isRetail = (user as any)?.businessTypeConfig?.inventory_mode === 'retail'
+  const isRetail = getInventoryMode(user) === 'retail'
   const inventoryGrid = isRetail
     ? 'minmax(100px, 2fr) repeat(4, minmax(62px, 1fr))'
     : 'minmax(100px, 2fr) repeat(7, minmax(62px, 1fr))'
@@ -748,16 +749,16 @@ export default function Warehouse() {
                         </div>
 
                         {isRetail ? <>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : item.qty === 0 ? 'var(--text-secondary)' : 'var(--primary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(Number(item.qty))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.committed))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : availTot === 0 ? 'var(--text-secondary)' : undefined }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(availTot)}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: item.on_order > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.on_order))}
                           </div>
                         </> : <>
@@ -767,19 +768,19 @@ export default function Warehouse() {
                           <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: item.finished < 0 ? 'var(--color-error)' : undefined, fontWeight: item.finished < 0 ? 600 : undefined }}>
                             {fmtQty(Number(item.finished))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : item.qty === 0 ? 'var(--text-secondary)' : 'var(--primary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: item.qty < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(Number(item.qty))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.committed))}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availFin < 0 ? 600 : undefined, color: availFin < 0 ? 'var(--color-error)' : availFin === 0 ? 'var(--text-secondary)' : undefined }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availFin < 0 ? 600 : undefined, color: availFin < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(availFin)}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : availTot === 0 ? 'var(--text-secondary)' : undefined }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: availTot < 0 ? 600 : undefined, color: availTot < 0 ? 'var(--color-error)' : undefined }}>
                             {fmtQty(availTot)}
                           </div>
-                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: item.on_order > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>
+                          <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtQty(Number(item.on_order))}
                           </div>
                         </>}
@@ -795,7 +796,8 @@ export default function Warehouse() {
                           paddingTop: 4,
                           fontSize: 12,
                         }}>
-                          {isRetail ? <><div /></> : <><div /><div /><div /><div /></>}
+                          {/* Spacers up to Committed: name + In stock, or name + Pre-prod + Finished + Total */}
+                          {isRetail ? <><div /><div /></> : <><div /><div /><div /><div /></>}
                           <div>
                             {committedOrders.map(o => (
                               <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>
@@ -806,7 +808,8 @@ export default function Warehouse() {
                               </div>
                             ))}
                           </div>
-                          <div /><div />
+                          {/* Spacers up to On order: Available, or Available finished + Available total */}
+                          {isRetail ? <div /> : <><div /><div /></>}
                           <div>
                             {onOrderOrders.map(o => (
                               <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>
@@ -1024,16 +1027,16 @@ export default function Warehouse() {
                     alignItems: 'start',
                   }}>
                     <div style={{ wordBreak: 'break-word', lineHeight: 1.3 }}>{mat.product}</div>
-                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {fmtQty(Number(mat.received))}
                     </div>
-                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
+                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {fmtQty(Math.abs(Number(mat.consumed)))}
                     </div>
-                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: mat.on_hand < 0 ? 'var(--color-error)' : mat.on_hand === 0 ? 'var(--text-secondary)' : 'var(--primary)' }}>
+                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: mat.on_hand < 0 ? 'var(--color-error)' : undefined }}>
                       {fmtQty(Number(mat.on_hand))}
                     </div>
-                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: mat.on_order > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>
+                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {fmtQty(Number(mat.on_order))}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>

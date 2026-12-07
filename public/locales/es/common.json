@@ -1500,6 +1500,12 @@
       "version": "v{{version}}"
     },
     "inventory": {
+      "modeTitle": "Modo de inventario",
+      "modeDesc": "Fabricación divide el stock en Preproducción y Terminado. Minorista muestra una sola cifra En stock. Solo cambia la visualización: el stock, la producción y las entregas se calculan igual en ambos.",
+      "modeDefault": "Predeterminado ({{mode}})",
+      "mode_manufacturing": "Fabricación",
+      "mode_retail": "Minorista",
+      "clearTitle": "Vaciar inventario",
       "title": "Inventario",
       "clearDesc": "Limpiar inventario establece el nivel de stock en 0 para los productos seleccionados. Se inserta un ajuste compensatorio — el historial de transacciones se conserva.",
       "product": "Producto",

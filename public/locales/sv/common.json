@@ -1500,6 +1500,12 @@
       "version": "v{{version}}"
     },
     "inventory": {
+      "modeTitle": "Lagerläge",
+      "modeDesc": "Tillverkning delar upp lagret i Före produktion och Färdigt. Detaljhandel visar ett I lager-värde. Bara visningen ändras: lagersaldo, produktion och leveranser beräknas likadant i båda.",
+      "modeDefault": "Standard ({{mode}})",
+      "mode_manufacturing": "Tillverkning",
+      "mode_retail": "Detaljhandel",
+      "clearTitle": "Nollställ lager",
       "title": "Lager",
       "clearDesc": "Rensa lager sätter lagernivån till 0 för valda produkter. En kompenserande transaktion läggs in — historiken bevaras.",
       "product": "Produkt",

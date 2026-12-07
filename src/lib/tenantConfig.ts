@@ -207,6 +207,22 @@ export function getTenantConfig(tenantId: string | null | undefined): TenantConf
   return result
 }
 
+export type InventoryMode = 'manufacturing' | 'retail'
+
+/**
+ * How inventory is shown: 'manufacturing' splits stock into Pre-production and
+ * Finished, 'retail' shows one In stock figure. The tenant's own choice
+ * (tenants.ui_config.inventoryMode, Tenant Admin → Inventory) wins over the business
+ * type's config_defaults.inventory_mode. Display only: stock is calculated the same.
+ * Takes the auth user so pages re-render when refreshConfig() updates it.
+ */
+export function getInventoryMode(user: unknown): InventoryMode {
+  const u = user as { uiConfig?: { inventoryMode?: unknown }; businessTypeConfig?: { inventory_mode?: unknown } } | null
+  const own = u?.uiConfig?.inventoryMode
+  if (own === 'manufacturing' || own === 'retail') return own
+  return u?.businessTypeConfig?.inventory_mode === 'retail' ? 'retail' : 'manufacturing'
+}
+
 export type TimePagesLayout = 'separate' | 'sections' | 'combined'
 
 /** The tenant's chosen layout, whatever this user can access. */

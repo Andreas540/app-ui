@@ -49,6 +49,32 @@ type LaborProductionRecord = {
   notes: string | null
 }
 
+// Y-axis label for the production history chart. Recharts' default tick wraps a long
+// name onto several lines and then drops it when the chart is too short (a period
+// with one product is 38px), so: one line, cut with … to fit, full name on hover.
+// interval={0} on the axis stops Recharts skipping labels it thinks overlap.
+const TICK_FONT = '12px system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif'
+const TICK_MAX_W = 112
+let tickCanvas: CanvasRenderingContext2D | null = null
+function fitLabel(text: string): string {
+  tickCanvas ??= document.createElement('canvas').getContext('2d')
+  if (!tickCanvas) return text
+  tickCanvas.font = TICK_FONT
+  if (tickCanvas.measureText(text).width <= TICK_MAX_W) return text
+  let cut = text
+  while (cut.length > 1 && tickCanvas.measureText(cut + '…').width > TICK_MAX_W) cut = cut.slice(0, -1)
+  return cut.trimEnd() + '…'
+}
+function ProductTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const name = String(payload?.value ?? '')
+  return (
+    <text x={x} y={y} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--text)" style={{ font: TICK_FONT }}>
+      <title>{name}</title>
+      {fitLabel(name)}
+    </text>
+  )
+}
+
 export default function LaborProduction() {
   const navigate = useNavigate()
   const { t } = useTranslation()
@@ -793,11 +819,14 @@ export default function LaborProduction() {
                     <div style={{ width: '100%', height: g.rows.length * 30 + 8, marginBottom: 4 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={g.rows} layout="vertical" margin={{ top: 0, right: 52, bottom: 0, left: 0 }}>
-                          <XAxis type="number" tick={false} axisLine={false} width={0} domain={[0, Math.ceil(graphMax * 1.15) || 1]} />
+                          {/* hide, not just tick={false}: a visible XAxis reserves 30px of height, which
+                              left a one-product period an 8px row. The domain still applies. */}
+                          <XAxis type="number" hide domain={[0, Math.ceil(graphMax * 1.15) || 1]} />
                           <YAxis
                             type="category"
                             dataKey="product_name"
-                            tick={{ fontSize: 12, fill: 'var(--text)' }}
+                            tick={<ProductTick />}
+                            interval={0}
                             axisLine={false}
                             tickLine={false}
                             width={120}
