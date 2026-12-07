@@ -16,6 +16,52 @@ const json = (code, obj) => ({
   body: JSON.stringify(obj),
 })
 
+// ── Stock receipts ('S' rows in warehouse_deliveries) ────────────────────────
+// Rule: each save of a supplier order books into stock exactly the change in its
+// received quantity, per product. The legacy DB trigger trigger_supplier_order_received
+// also books receipts when orders_suppliers.received flips (full line qty on true,
+// deletes every receipt on false), which double-counted. So a save measures what was
+// booked during it, trigger included, and writes the difference. Correct with or
+// without the trigger. Only this save's change is booked: an older order whose stock
+// is already off is not corrected behind the user's back.
+async function receiptState(sql, tenantId, orderId) {
+  const rows = await sql`
+    SELECT product_id::text AS product_id, SUM(received)::numeric AS received, SUM(booked)::numeric AS booked
+    FROM (
+      SELECT product_id, qty_received AS received, 0 AS booked
+        FROM order_items_suppliers WHERE tenant_id = ${tenantId} AND order_id = ${orderId}
+      UNION ALL
+      SELECT product_id, 0, qty
+        FROM warehouse_deliveries
+       WHERE tenant_id = ${tenantId} AND order_supplier_id = ${orderId}
+         AND supplier_manual_delivered = 'S' AND product_id IS NOT NULL
+    ) x
+    GROUP BY product_id
+  `
+  return Object.fromEntries(rows.map(r => [r.product_id, { received: Number(r.received), booked: Number(r.booked) }]))
+}
+
+async function bookReceiptChanges(sql, tenantId, orderId, before, tz) {
+  const after = await receiptState(sql, tenantId, orderId)
+  for (const productId of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const b = before[productId] || { received: 0, booked: 0 }
+    const a = after[productId]  || { received: 0, booked: 0 }
+    const missing = (a.received - b.received) - (a.booked - b.booked)
+    if (Math.abs(missing) < 1e-9) continue
+    await sql`
+      INSERT INTO warehouse_deliveries
+        (tenant_id, date, supplier_manual_delivered, product, qty, product_id, order_supplier_id)
+      SELECT ${tenantId}, (CURRENT_TIMESTAMP AT TIME ZONE ${tz})::date, 'S', p.name, ${missing}, p.id, ${orderId}
+        FROM products p WHERE p.id = ${productId}::uuid
+    `
+  }
+}
+
+async function tenantTz(sql, tenantId) {
+  const r = await sql`SELECT COALESCE(default_timezone, 'UTC') AS tz FROM tenants WHERE id = ${tenantId} LIMIT 1`
+  return r[0]?.tz || 'UTC'
+}
+
 export const handler = withErrorLogging('order_supplier', async (event) => {
     const method = event.httpMethod || 'GET'
     
@@ -196,6 +242,17 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         `
       }
 
+      // Same as PUT: an order created at a stage has all its lines at that stage.
+      if (!!received) {
+        await sql`UPDATE order_items_suppliers SET qty_received=qty WHERE order_id=${orderId} AND tenant_id=${tenantId}`
+      } else if (!!in_customs) {
+        await sql`UPDATE order_items_suppliers SET qty_in_customs=qty WHERE order_id=${orderId} AND tenant_id=${tenantId}`
+      } else if (!!delivered) {
+        await sql`UPDATE order_items_suppliers SET qty_shipped=qty WHERE order_id=${orderId} AND tenant_id=${tenantId}`
+      }
+      // The trigger fired on the header before any line existed, so it booked nothing.
+      await bookReceiptChanges(sql, tenantId, orderId, {}, await tenantTz(sql, tenantId))
+
       await updateAvgCostForProducts(sql, tenantId, cleaned.map(l => l.product_id))
       return json(200, { order_id: orderId })
     }
@@ -224,6 +281,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
 
       const tzRowPut = await sql`SELECT COALESCE(default_timezone, 'UTC') AS tz FROM tenants WHERE id = ${tenantId} LIMIT 1`
       const tzPut = tzRowPut[0]?.tz || 'UTC'
+      const receiptsBefore = await receiptState(sql, tenantId, id)
 
       // Update order header (manually set dates if provided, otherwise let trigger handle it)
       await sql`
@@ -313,8 +371,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
       }
 
       // Write stage events for any qty_* changes caused by the edit.
-      // (warehouse_deliveries is handled by the DB trigger on orders_suppliers,
-      // so we only need to write to order_supplier_stage_events here.)
+      // (Stock receipts are booked by bookReceiptChanges below.)
       const afterStage = await sql`
         SELECT ois.product_id, p.name AS product_name,
           ois.qty_shipped, ois.qty_in_customs, ois.qty_received
@@ -350,6 +407,8 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
           `
         }
       }
+
+      await bookReceiptChanges(sql, tenantId, id, receiptsBefore, tzPut)
 
       const allProductIds = [...new Set([...oldProductIds, ...cleaned.map(l => l.product_id)])]
       await updateAvgCostForProducts(sql, tenantId, allProductIds, order_date)
@@ -407,6 +466,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
       // Get tenant timezone once
       const tzRow = await sql`SELECT COALESCE(default_timezone, 'UTC') AS tz FROM tenants WHERE id = ${tenantId} LIMIT 1`
       const tz = tzRow[0]?.tz || 'UTC'
+      const receiptsBefore = await receiptState(sql, tenantId, order_id)
 
       // Snapshot all 3 stages per item BEFORE updates
       const beforeSnap = await sql`
@@ -493,40 +553,6 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         }
       }
 
-      // Write warehouse_deliveries 'S' records for received-stage deltas, aggregated by product.
-      // order_supplier_id now properly links back to the supplier order.
-      const allProductIds = new Set([
-        ...beforeSnap.map(r => String(r.product_id)),
-        ...afterSnap.map(r => String(r.product_id)),
-      ])
-      for (const productId of allProductIds) {
-        const beforeTotal = beforeSnap
-          .filter(r => String(r.product_id) === productId)
-          .reduce((s, r) => s + Number(r.qty_received), 0)
-        const afterTotal = afterSnap
-          .filter(r => String(r.product_id) === productId)
-          .reduce((s, r) => s + Number(r.qty_received), 0)
-        const delta = afterTotal - beforeTotal
-        if (delta === 0) continue
-        const productName = (
-          afterSnap.find(r => String(r.product_id) === productId) ||
-          beforeSnap.find(r => String(r.product_id) === productId)
-        )?.product_name
-        await sql`
-          INSERT INTO warehouse_deliveries
-            (tenant_id, date, supplier_manual_delivered, product, qty, product_id, order_supplier_id)
-          VALUES (
-            ${tenantId},
-            (CURRENT_TIMESTAMP AT TIME ZONE ${tz})::date,
-            'S',
-            ${productName},
-            ${delta},
-            ${productId},
-            ${order_id}
-          )
-        `
-      }
-
       // Auto-set/clear status date fields based on whether aggregate quantities
       // now match the full ordered qty for all items.
       const orderAgg = await sql`
@@ -565,6 +591,9 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
                                  ELSE delivery_date END
         WHERE id = ${order_id} AND tenant_id = ${tenantId}
       `
+
+      // After the header update, so whatever the trigger booked is counted.
+      await bookReceiptChanges(sql, tenantId, order_id, receiptsBefore, tz)
 
       return json(200, { ok: true })
     }

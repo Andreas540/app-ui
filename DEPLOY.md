@@ -172,7 +172,9 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/83_drop_supplier_receipt_trigger.sql` — run AFTER the code is live (old code
+  relies on the trigger). Verify: `SELECT tgname FROM pg_trigger WHERE tgname =
+  'trigger_supplier_order_received';` returns no rows.
 
 **Applied to production:**
 - Believed current through `db/82_cash_transaction_log.sql`.
