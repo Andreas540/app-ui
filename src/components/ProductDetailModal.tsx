@@ -248,14 +248,14 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
               const fmt = (n: number) => fmtNumber(n)
               const numStyle = (n: number): React.CSSProperties => ({
                 fontSize: 16, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
-                color: n < 0 ? 'var(--color-error)' : n === 0 ? 'var(--text-secondary)' : undefined,
+                color: n < 0 ? 'var(--color-error)' : undefined,
               })
               if (isRetail) return (
                 <>
                   {tile(t('warehouse.inStockColumn'),   <span style={numStyle(inv?.qty ?? 0)}>{fmt(inv?.qty ?? 0)}</span>)}
                   {tile(t('warehouse.committedColumn'), <span style={numStyle(inv?.committed ?? 0)}>{fmt(inv?.committed ?? 0)}</span>)}
                   {tile(t('warehouse.availableColumn'), <span style={numStyle(inv?.available_total ?? 0)}>{fmt(inv?.available_total ?? 0)}</span>)}
-                  {tile(t('warehouse.onOrderColumn'),   <span style={{ ...numStyle(inv?.on_order ?? 0), color: (inv?.on_order ?? 0) > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>{fmt(inv?.on_order ?? 0)}</span>)}
+                  {tile(t('warehouse.onOrderColumn'),   <span style={numStyle(inv?.on_order ?? 0)}>{fmt(inv?.on_order ?? 0)}</span>)}
                 </>
               )
               return (
@@ -263,7 +263,7 @@ export default function ProductDetailModal({ product, onClose, pageFields, label
                   {tile(t('warehouse.totalQtyColumn'),       <span style={numStyle(inv?.qty ?? 0)}>{fmt(inv?.qty ?? 0)}</span>)}
                   {tile(t('warehouse.committedColumn'),      <span style={numStyle(inv?.committed ?? 0)}>{fmt(inv?.committed ?? 0)}</span>)}
                   {tile(t('warehouse.availableTotalColumn'), <span style={numStyle(inv?.available_total ?? 0)}>{fmt(inv?.available_total ?? 0)}</span>)}
-                  {tile(t('warehouse.onOrderColumn'),        <span style={{ ...numStyle(inv?.on_order ?? 0), color: (inv?.on_order ?? 0) > 0 ? 'var(--primary)' : 'var(--text-secondary)' }}>{fmt(inv?.on_order ?? 0)}</span>)}
+                  {tile(t('warehouse.onOrderColumn'),        <span style={numStyle(inv?.on_order ?? 0)}>{fmt(inv?.on_order ?? 0)}</span>)}
                 </>
               )
             })()}
