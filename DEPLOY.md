@@ -172,13 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/84_cash_edit_rights.sql` — run BEFORE the code goes live. Verify:
-  `SELECT column_name, data_type, column_default FROM information_schema.columns
-  WHERE table_name = 'tenant_memberships' AND column_name = 'can_edit_cash';`
-  returns one row (boolean, default true).
+- (none)
 
 **Applied to production:**
-- Believed current through `db/83_drop_supplier_receipt_trigger.sql`.
+- Believed current through `db/84_cash_edit_rights.sql`.
+- `db/84_cash_edit_rights.sql` — applied 2026-12-08, column verified (boolean, default true).
 - `db/83_drop_supplier_receipt_trigger.sql` — applied 2026-12-07, trigger verified gone.
 - `db/82_cash_transaction_log.sql` — applied 2026-12-06, all 11 columns verified.
 - `db/81_production_shortages.sql` — applied 2026-11-29.
