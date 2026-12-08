@@ -9,7 +9,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import { useAuth } from '../contexts/AuthContext'
-import { getTenantConfig } from '../lib/tenantConfig'
+import { getTenantConfig, isEarlyRemovalEnabled, isStockRemovable } from '../lib/tenantConfig'
 import ReturnsPage from './ReturnsPage'
 import SearchCustomerOrdersCard, { type DeliveryFilter } from '../components/SearchCustomerOrdersCard'
 
@@ -28,6 +28,8 @@ type Line = {
   covers_product_id: string | null
   covers_order_item_id: string | null
   unit_identifier: string
+  /** "Removed from inventory" before delivery (db/85) */
+  stock_removed?: boolean
 }
 
 type PrevOrderItem = {
@@ -50,6 +52,8 @@ export default function NewOrder() {
   const location = useLocation()
   const { parseAmount, fmtMoney, fmtInput, fmtPct } = useCurrency()
   const { user } = useAuth()
+  // Tenant Admin → Inventory: lines may be ticked "removed from inventory" before delivery.
+  const earlyRemoval = isEarlyRemovalEnabled(user)
   const config = getTenantConfig(user?.tenantId)
   const allowMultipleRows = config.ui.multipleOrderRows
 
@@ -607,6 +611,16 @@ export default function NewOrder() {
                 />
               </div>
             </div>
+            {earlyRemoval && !delivered && isStockRemovable(prod) && (
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={l.stock_removed === true}
+                  onChange={e => updateLine(idx, { stock_removed: e.target.checked })}
+                />
+                {t('orders.stockRemoved')}
+              </label>
+            )}
             {/* Unit picker — serialized_intake products only */}
             {l.availableUnits !== undefined && (
               <div style={{ marginTop: 8 }}>
@@ -916,6 +930,7 @@ export default function NewOrder() {
                 covers_product_id: l.covers_product_id || null,
                 covers_order_item_id: l.covers_order_item_id || null,
                 unit_identifier: l.unit_identifier?.trim() || null,
+                stock_removed: earlyRemoval && !delivered && l.stock_removed === true && isStockRemovable(products.find(p => p.id === l.product_id)),
               })),
             }
 

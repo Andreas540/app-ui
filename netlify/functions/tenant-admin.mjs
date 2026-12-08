@@ -1,6 +1,7 @@
 // netlify/functions/tenant-admin.mjs
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
+import { syncOrderStock } from './utils/order-stock.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
 async function ensureBreakSchema(sql) {
@@ -127,6 +128,25 @@ async function handleGet(event) {
         slug:            tenant[0]?.booking_slug || '',
         paymentProvider: providerRow[0]?.provider || 'none',
       })
+    }
+
+    // "Removed from inventory" on orders (db/85): the setting, and the lines still
+    // removed but not fully delivered — what switching it off would return to stock.
+    if (action === 'getEarlyRemoval') {
+      const cfg = await sql`SELECT (ui_config ->> 'inventoryEarlyRemoval') = 'true' AS on FROM tenants WHERE id = ${tenantId}::uuid`
+      const affected = await sql`
+        SELECT o.id AS order_id, o.order_no, c.name AS customer, p.name AS product,
+               (oi.qty - GREATEST(oi.delivered_qty, 0)) AS qty
+        FROM order_items oi
+        JOIN orders o    ON o.id = oi.order_id
+        JOIN customers c ON c.id = o.customer_id
+        JOIN products p  ON p.id = oi.product_id
+        WHERE o.tenant_id = ${tenantId}::uuid
+          AND oi.stock_removed
+          AND oi.qty > GREATEST(oi.delivered_qty, 0)
+        ORDER BY o.order_no, p.name
+      `
+      return cors(200, { enabled: cfg[0]?.on === true, affected })
     }
 
     if (action === 'getUiConfig') {
@@ -1020,6 +1040,33 @@ if (action === 'toggleUserStatus') {
         await sql`DELETE FROM tenant_hidden_products WHERE tenant_id = ${tenantId}::uuid AND product_id = ${productId}::uuid`
       }
       return cors(200, { success: true })
+    }
+
+    // Switching off clears every tick, so with the setting off there are never ticked
+    // lines: their undelivered quantities return to stock and are committed again.
+    if (action === 'setEarlyRemoval') {
+      const enabled = body.enabled === true
+      if (!enabled) {
+        const ticked = await sql`
+          SELECT oi.order_id::text AS order_id, array_agg(DISTINCT oi.product_id::text) AS products
+          FROM order_items oi JOIN orders o ON o.id = oi.order_id
+          WHERE o.tenant_id = ${tenantId}::uuid AND oi.stock_removed
+          GROUP BY oi.order_id
+        `
+        await sql`
+          UPDATE order_items oi SET stock_removed = false
+          FROM orders o
+          WHERE o.id = oi.order_id AND o.tenant_id = ${tenantId}::uuid AND oi.stock_removed
+        `
+        for (const r of ticked) await syncOrderStock(sql, r.order_id, r.products)
+      }
+      const rows = await sql`
+        UPDATE tenants
+        SET ui_config = jsonb_set(COALESCE(ui_config, '{}'::jsonb), '{inventoryEarlyRemoval}', ${JSON.stringify(enabled)}::jsonb)
+        WHERE id = ${tenantId}::uuid
+        RETURNING ui_config
+      `
+      return cors(200, { success: true, uiConfig: rows[0]?.ui_config || {} })
     }
 
     if (action === 'setCashReporters') {

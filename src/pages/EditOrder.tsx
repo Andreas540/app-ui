@@ -9,10 +9,10 @@ import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
-import { getTenantConfig } from '../lib/tenantConfig'
+import { getTenantConfig, isEarlyRemovalEnabled, isStockRemovable } from '../lib/tenantConfig'
 
 type PartnerRef = { id: string; name: string }
-type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null }
+type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean }
 
 function emptyLine(): Line {
   return { product_id: '', qtyStr: '', priceStr: '', covers_product_id: null, unit_identifier: '', historicalProductCost: null, unit_id: null, unit_serial: null, unit_condition: null }
@@ -23,6 +23,8 @@ export default function EditOrder() {
   const { timezone } = useLocale()
   const { parseAmount, fmtInput, fmtMoney, fmtPct } = useCurrency()
   const { user } = useAuth()
+  // Tenant Admin → Inventory: lines may be ticked "removed from inventory" before delivery.
+  const earlyRemoval = isEarlyRemovalEnabled(user)
   const config = getTenantConfig(user?.tenantId)
   const { orderId } = useParams<{ orderId: string }>()
   const [generatingLink, setGeneratingLink] = useState(false)
@@ -114,6 +116,7 @@ export default function EditOrder() {
           unit_id:              i.unit_id ?? null,
           unit_serial:          i.unit_serial ?? null,
           unit_condition:       i.unit_condition ?? null,
+          stock_removed:        i.stock_removed === true,
         })))
 
         // Cost overrides
@@ -338,6 +341,7 @@ export default function EditOrder() {
             covers_product_id: l.covers_product_id || null,
             unit_identifier:   l.unit_id ? null : (l.unit_identifier?.trim() || null),
             unit_id:           l.unit_id ?? null,
+            stock_removed:     earlyRemoval && !delivered && l.stock_removed === true && isStockRemovable(products.find(p => p.id === l.product_id)),
           })),
           date:           orderDate,
           delivered,
@@ -574,6 +578,19 @@ export default function EditOrder() {
                 />
               </div>
             </div>
+            {earlyRemoval && !delivered && isStockRemovable(prod) && (
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={l.stock_removed === true}
+                  onChange={e => {
+                    const v = e.target.checked
+                    setLines(prev => prev.map((x, i) => i === idx ? { ...x, stock_removed: v } : x))
+                  }}
+                />
+                {t('orders.stockRemoved')}
+              </label>
+            )}
             <div style={{ marginTop: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <label>{t('orders.orderPriceUSD')}</label>

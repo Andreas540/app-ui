@@ -1467,3 +1467,42 @@ input.time-field--invalid { border-color: var(--color-error); }
 .cash-rights__row span { min-width: 0; overflow-wrap: anywhere; }
 .cash-rights__row input { width: 16px; height: 16px; cursor: pointer; }
 .cash-rights__row input:disabled { cursor: not-allowed; }
+
+/* Warning popup before a destructive or far-reaching action (Tenant Admin →
+   Inventory: clear inventory, switching off "removed from inventory"). */
+.confirm-backdrop {
+  position: fixed; inset: 0; z-index: 1000; padding: 16px;
+  background: var(--backdrop);
+  display: flex; align-items: center; justify-content: center;
+}
+.confirm-dialog { max-width: 460px; width: 100%; max-height: 90vh; overflow: auto; }
+.confirm-dialog h3 { margin: 0 0 12px; }
+.confirm-dialog__text { margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+.confirm-dialog__list {
+  display: grid; gap: 6px; margin-bottom: 20px; font-size: 13px;
+  max-height: 40vh; overflow: auto;
+}
+.confirm-dialog__item {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--separator);
+}
+.confirm-dialog__item span { min-width: 0; overflow-wrap: anywhere; }
+.confirm-dialog__qty { text-align: right; font-variant-numeric: tabular-nums; }
+.confirm-dialog__actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.confirm-dialog__actions button { height: 36px; padding: 0 16px; font-size: 14px; }
+button.btn-danger { background: var(--danger); border-color: var(--danger); }
+
+/* A checkbox with its label on one line, under a form field (e.g. "Removed from
+   inventory" on an order line). */
+.check-row { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; cursor: pointer; }
+.check-row input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
+
+/* Warehouse → "Removed from inventory, not delivered": per product, its orders. */
+.removed-list { display: grid; gap: 14px; padding-bottom: 14px; font-size: 14px; }
+.removed-list__head, .removed-list__order {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+}
+.removed-list__head { font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--separator); }
+.removed-list__order { grid-template-columns: auto minmax(0, 1fr) auto; padding: 4px 0 0 12px; font-size: 13px; }
+.removed-list__order span { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
+.removed-list__qty { text-align: right; font-variant-numeric: tabular-nums; }

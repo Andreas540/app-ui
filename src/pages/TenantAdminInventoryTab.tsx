@@ -43,6 +43,59 @@ export default function TenantAdminInventoryTab() {
     }).catch(() => { /* nothing is saved without a click */ })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Orders: only delivered products leave stock (default), or lines on not-delivered
+  // orders may be ticked "removed from inventory". Saved by its own action, since
+  // switching off clears every tick (stock returns) — confirmed first in a warning.
+  const [early,       setEarly]       = useState(false)
+  const [earlyLoaded, setEarlyLoaded] = useState<boolean | null>(null)
+  const [earlySaving, setEarlySaving] = useState(false)
+  const [earlyDone,   setEarlyDone]   = useState('')
+  const [earlyImpact, setEarlyImpact] = useState<{ order_id: string; order_no: number; customer: string; product: string; qty: number }[] | null>(null)
+  const earlyChanged = earlyLoaded !== null && earlyLoaded !== early
+
+  async function loadEarly() {
+    const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getEarlyRemoval`, { headers: getAuthHeaders() })
+    if (!res.ok) throw new Error(t('tenantAdmin.employees.saveFailed'))
+    return await res.json() as { enabled: boolean; affected: NonNullable<typeof earlyImpact> }
+  }
+
+  useEffect(() => {
+    loadEarly().then(d => { setEarly(d.enabled); setEarlyLoaded(d.enabled) }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function saveEarly(confirmed = false) {
+    if (!earlyChanged) return
+    try {
+      setEarlySaving(true)
+      if (!early && !confirmed) {
+        // Read the affected lines now, not when the tab opened: show what will happen.
+        const d = await loadEarly()
+        if (d.affected.length > 0) { setEarlyImpact(d.affected); return }
+      }
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'setEarlyRemoval', enabled: early }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
+      // The order forms and Warehouse read it from the auth user: applies without reload.
+      try {
+        const stored = JSON.parse(localStorage.getItem('userData') || '{}')
+        stored.uiConfig = d.uiConfig
+        localStorage.setItem('userData', JSON.stringify(stored))
+      } catch { /* ignore */ }
+      refreshConfig()
+      setEarlyImpact(null)
+      setEarlyLoaded(early)
+      setEarlyDone(t('saved'))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
+    } finally {
+      setEarlySaving(false)
+    }
+  }
+
   async function saveMode() {
     if (!modeChanged) return
     try {
@@ -177,6 +230,73 @@ export default function TenantAdminInventoryTab() {
         {modeDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{modeDone}</span>}
       </div>
 
+      <h4 style={{ marginTop: 0, marginBottom: 6 }}>{t('tenantAdmin.inventory.earlyTitle')}</h4>
+      <div style={{ marginBottom: 16, maxWidth: 480 }}>
+        <div className="seg-bar seg-bar--fill">
+          {([
+            [false, t('tenantAdmin.inventory.earlyOff')],
+            [true,  t('tenantAdmin.inventory.earlyOn')],
+          ] as const).map(([value, label]) => (
+            <button
+              key={String(value)}
+              type="button"
+              className={`seg${early === value ? ' active' : ''}`}
+              onClick={() => { setEarlyDone(''); setEarly(value) }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p style={{ marginTop: 0, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+        {t(early ? 'tenantAdmin.inventory.earlyOnDesc' : 'tenantAdmin.inventory.earlyOffDesc')}
+      </p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
+        <button
+          className={earlyChanged ? 'primary' : ''}
+          onClick={() => saveEarly()}
+          disabled={!earlyChanged || earlySaving}
+          style={{
+            height: 36, padding: '0 20px', fontSize: 13,
+            opacity: earlyChanged ? 1 : 0.5,
+            cursor: earlyChanged ? 'pointer' : 'not-allowed',
+          }}
+        >
+          {earlySaving ? t('saving') : t('saveChanges')}
+        </button>
+        {earlyDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{earlyDone}</span>}
+      </div>
+
+      {/* Switching off returns every removed, not-delivered line to stock: say which. */}
+      {earlyImpact && (
+        <div className="confirm-backdrop" onClick={() => setEarlyImpact(null)}>
+          <div className="card confirm-dialog" onClick={e => e.stopPropagation()}>
+            <h3>{t('tenantAdmin.inventory.earlyConfirmTitle')}</h3>
+            <p className="confirm-dialog__text">
+              {t('tenantAdmin.inventory.earlyConfirmText', {
+                lines: earlyImpact.length,
+                orders: new Set(earlyImpact.map(a => a.order_id)).size,
+              })}
+            </p>
+            <div className="confirm-dialog__list">
+              {earlyImpact.map((a, i) => (
+                <div key={i} className="confirm-dialog__item">
+                  <span>#{a.order_no} · {a.customer}</span>
+                  <span>{a.product}</span>
+                  <span className="confirm-dialog__qty">{Number(a.qty).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+            <div className="confirm-dialog__actions">
+              <button onClick={() => setEarlyImpact(null)}>{t('cancel')}</button>
+              <button onClick={() => saveEarly(true)} disabled={earlySaving} className="primary btn-danger">
+                {t('tenantAdmin.inventory.earlyConfirmButton')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <h4 style={{ marginTop: 0, marginBottom: 6 }}>{t('tenantAdmin.inventory.clearTitle')}</h4>
       <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
         {t('tenantAdmin.inventory.clearDesc')}
@@ -193,29 +313,17 @@ export default function TenantAdminInventoryTab() {
 
       {/* Confirmation modal */}
       {confirm && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'var(--backdrop)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}
-          onClick={() => setConfirm(null)}
-        >
-          <div className="card" style={{ maxWidth: 420, width: '100%' }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ marginTop: 0, marginBottom: 12 }}>
+        <div className="confirm-backdrop" onClick={() => setConfirm(null)}>
+          <div className="card confirm-dialog" onClick={e => e.stopPropagation()}>
+            <h3>
               {confirm === 'all'
                 ? t('tenantAdmin.inventory.confirmAll')
                 : t('tenantAdmin.inventory.confirmSelected', { count: checked.size })}
             </h3>
-            <p style={{ marginTop: 0, marginBottom: 20, fontSize: 14, color: 'var(--text-secondary)' }}>
-              {t('tenantAdmin.inventory.confirmWarning')}
-            </p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setConfirm(null)} style={{ height: 36, padding: '0 16px', fontSize: 14 }}>
-                {t('cancel')}
-              </button>
-              <button
-                onClick={() => executeClear(confirm)}
-                disabled={clearing}
-                className="primary"
-                style={{ height: 36, padding: '0 16px', fontSize: 14, background: 'var(--danger)', borderColor: 'var(--danger)' }}
-              >
+            <p className="confirm-dialog__text">{t('tenantAdmin.inventory.confirmWarning')}</p>
+            <div className="confirm-dialog__actions">
+              <button onClick={() => setConfirm(null)}>{t('cancel')}</button>
+              <button onClick={() => executeClear(confirm)} disabled={clearing} className="primary btn-danger">
                 {t('tenantAdmin.inventory.confirmButton')}
               </button>
             </div>

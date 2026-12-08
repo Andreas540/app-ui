@@ -649,7 +649,9 @@
     "unitIdentifierPlaceholder": "t.ex. serienummer (valfritt)",
     "coverageDaysLeft": "Dagar kvar: {{days}} (baserat på orderdatum)",
     "coverageExpiresToday": "Löper ut idag (baserat på orderdatum)",
-    "coverageExpired": "Gick ut för {{days}} dagar sedan (baserat på orderdatum)"
+    "coverageExpired": "Gick ut för {{days}} dagar sedan (baserat på orderdatum)",
+    "stockRemoved": "Ta bort från lager",
+    "stockRemovedStatus": "Borttagen från lager"
   },
   "warehouse": {
     "title": "Justera inventarie",
@@ -736,7 +738,9 @@
     "coverageLinkedOrder": "Order #{{order_no}}",
     "namedItemsIdentifier": "Enhets-ID",
     "namedItemsOrder": "Order",
-    "namedItemsCustomer": "Kund"
+    "namedItemsCustomer": "Kund",
+    "removedUndelivered": "Borttaget från lager, ej levererat",
+    "removedUndeliveredEmpty": "Inga orderrader är borttagna från lagret utan att vara levererade."
   },
   "customerLog": {
     "title": "Aktivitetslogg",
@@ -1519,7 +1523,15 @@
       "confirmButton": "Ja, rensa",
       "clearDone": "Klart — {{count}} produkt(er) rensade.",
       "noProducts": "Inga produkter hittades.",
-      "selectAll": "Markera alla"
+      "selectAll": "Markera alla",
+      "earlyTitle": "Ordrar och lager",
+      "earlyOff": "Levererade produkter tas bort från lagret",
+      "earlyOn": "Tillåt att ej levererade produkter tas bort från lagret",
+      "earlyOffDesc": "Produkter lämnar lagret när de levereras (från I lager i Detaljhandel, från Färdigt i Tillverkning). Fram till dess räknas de som reserverade.",
+      "earlyOnDesc": "Produkter lämnar fortfarande lagret vid leverans. Dessutom kan en produktrad på en ej levererad order bockas för \"Borttagen från lager\": hela antalet lämnar lagret direkt och räknas inte längre som reserverat. Leverans senare minskar inte lagret igen.",
+      "earlyConfirmTitle": "Återföra borttagna produkter till lagret?",
+      "earlyConfirmText": "{{lines}} produktrad(er) på {{orders}} order(s) är borttagna från lagret men inte levererade. Att byta tillbaka återför deras ej levererade antal till lagret, där de åter räknas som reserverade. Själva ordrarna ändras inte.",
+      "earlyConfirmButton": "Återför till lagret och spara"
     },
     "cash": {
       "title": "Kassahantering",

@@ -1,6 +1,7 @@
 // netlify/functions/orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -198,8 +199,16 @@ const TENANT_ID = authz.tenantId;
         covers_product_id: item.covers_product_id ?? null,
         covers_order_item_id: item.covers_order_item_id ?? null,
         unit_identifier: item.unit_identifier?.trim() || null,
+        wantsRemoval: item.stock_removed === true,
       });
     }
+
+    // "Removed from inventory" (db/85): only when the tenant enabled it, the order is
+    // not delivered (delivery covers it), and the product is counted in stock.
+    const removable = (!delivered && validatedItems.some(i => i.wantsRemoval) && await earlyRemovalEnabled(sql, TENANT_ID))
+      ? await removableProductIds(sql, TENANT_ID, validatedItems.map(i => i.product_id))
+      : new Set();
+    for (const i of validatedItems) i.stockRemoved = i.wantsRemoval && removable.has(String(i.product_id));
 
     const totalQty = validatedItems.reduce((s, i) => s + i.qtyNum, 0);
 
@@ -245,7 +254,7 @@ const TENANT_ID = authz.tenantId;
     // insert below already handles inventory when delivered=true.
     for (const item of validatedItems) {
       const [oi] = await sql`
-        INSERT INTO order_items (order_id, product_id, qty, unit_price, cost, unit_id, covers_product_id, covers_order_item_id, unit_identifier, delivered_qty)
+        INSERT INTO order_items (order_id, product_id, qty, unit_price, cost, unit_id, covers_product_id, covers_order_item_id, unit_identifier, delivered_qty, stock_removed)
         VALUES (
           ${orderId}, ${item.product_id}, ${item.qtyNum}, ${item.unitPriceNum},
           (SELECT cost FROM products WHERE id = ${item.product_id} AND tenant_id = ${TENANT_ID}),
@@ -253,7 +262,8 @@ const TENANT_ID = authz.tenantId;
           ${item.covers_product_id ?? null},
           ${item.covers_order_item_id ?? null},
           ${item.unit_identifier ?? null},
-          ${delivered ? item.qtyNum : 0}
+          ${delivered ? item.qtyNum : 0},
+          ${item.stockRemoved}
         )
         RETURNING id
       `;
@@ -350,6 +360,8 @@ if (BLANCO_CUSTOMER_IDS.includes(customer_id)) {
         `;
       }
     }
+
+    await syncOrderStock(sql, orderId, validatedItems.filter(i => i.stockRemoved).map(i => i.product_id));
 
     return cors(201, { ok: true, order_no: orderNo, order_id: orderId });
   } catch (e) {

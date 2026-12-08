@@ -223,6 +223,26 @@ export function getInventoryMode(user: unknown): InventoryMode {
   return u?.businessTypeConfig?.inventory_mode === 'retail' ? 'retail' : 'manufacturing'
 }
 
+/**
+ * Whether lines on not-delivered orders may be ticked "removed from inventory"
+ * (Tenant Admin → Inventory; tenants.ui_config.inventoryEarlyRemoval, db/85).
+ * Takes the auth user so pages re-render when refreshConfig() updates it.
+ */
+export function isEarlyRemovalEnabled(user: unknown): boolean {
+  return (user as { uiConfig?: { inventoryEarlyRemoval?: unknown } } | null)?.uiConfig?.inventoryEarlyRemoval === true
+}
+
+/** Products whose stock a ticked order line can take: counted by stock rows, not
+ *  services, input goods, add-ons, Refund/Discount or serialized units (same as
+ *  removableProductIds in netlify/functions/utils/order-stock.mjs). */
+export function isStockRemovable(p: { name?: string; category?: string | null; product_kind?: string | null; unit_tracking?: string | null } | undefined): boolean {
+  if (!p) return false
+  return (p.category ?? 'product') === 'product'
+    && (p.product_kind ?? 'standard') === 'standard'
+    && p.unit_tracking !== 'serialized_intake'
+    && (p.name ?? '').trim().toLowerCase() !== 'refund/discount'
+}
+
 export type TimePagesLayout = 'separate' | 'sections' | 'combined'
 
 /** The tenant's chosen layout, whatever this user can access. */

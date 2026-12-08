@@ -172,7 +172,10 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/85_order_stock_removed.sql` — run BEFORE the code goes live. Verify:
+  `SELECT column_name, data_type, column_default FROM information_schema.columns
+  WHERE table_name = 'order_items' AND column_name = 'stock_removed';`
+  returns one row (boolean, default false).
 
 **Applied to production:**
 - Believed current through `db/84_cash_edit_rights.sql`.

@@ -1,5 +1,6 @@
 // netlify/functions/orders-delivery.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { syncOrderStock, tickedProductIds } from './utils/order-stock.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -90,6 +91,9 @@ async function updateDeliveryStatus(event) {
         WHERE id = ${line.id}
       `;
     }
+
+    // The trigger rewrote 'D' rows from delivered_qty; put ticked lines back (db/85).
+    await syncOrderStock(sql, order_id, await tickedProductIds(sql, order_id));
 
     // Recompute order-level delivered / delivered_quantity for backward compat
     const totalQty    = orderItems.reduce((s, i) => s + Number(i.qty), 0);

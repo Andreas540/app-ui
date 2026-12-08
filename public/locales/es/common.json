@@ -649,7 +649,9 @@
     "unitIdentifierPlaceholder": "p.ej. número de serie (opcional)",
     "coverageDaysLeft": "Días restantes: {{days}} (basado en fecha de pedido)",
     "coverageExpiresToday": "Vence hoy (basado en fecha de pedido)",
-    "coverageExpired": "Venció hace {{days}} días (basado en fecha de pedido)"
+    "coverageExpired": "Venció hace {{days}} días (basado en fecha de pedido)",
+    "stockRemoved": "Retirar del inventario",
+    "stockRemovedStatus": "Retirado del inventario"
   },
   "warehouse": {
     "title": "Ajustar Inventario",
@@ -736,7 +738,9 @@
     "coverageLinkedOrder": "Pedido #{{order_no}}",
     "namedItemsIdentifier": "ID de unidad",
     "namedItemsOrder": "Pedido",
-    "namedItemsCustomer": "Cliente"
+    "namedItemsCustomer": "Cliente",
+    "removedUndelivered": "Retirado del inventario, no entregado",
+    "removedUndeliveredEmpty": "Ninguna línea de pedido está retirada del inventario sin haber sido entregada."
   },
   "customerLog": {
     "title": "Registro de actividad",
@@ -1519,7 +1523,15 @@
       "confirmButton": "Sí, limpiar",
       "clearDone": "Listo — {{count}} producto(s) limpiados.",
       "noProducts": "No se encontraron productos.",
-      "selectAll": "Seleccionar todo"
+      "selectAll": "Seleccionar todo",
+      "earlyTitle": "Pedidos e inventario",
+      "earlyOff": "Los productos entregados se retiran del inventario",
+      "earlyOn": "Permitir retirar del inventario productos no entregados",
+      "earlyOffDesc": "Los productos salen del inventario al entregarse (de En stock en modo Minorista, de Terminado en modo Fabricación). Hasta entonces cuentan como comprometidos.",
+      "earlyOnDesc": "Los productos siguen saliendo del inventario al entregarse. Además, una línea de producto en un pedido no entregado puede marcarse como \"Retirado del inventario\": toda la cantidad sale del inventario de inmediato y deja de contar como comprometida. Entregarla después no vuelve a reducir el inventario.",
+      "earlyConfirmTitle": "¿Devolver al inventario los productos retirados?",
+      "earlyConfirmText": "{{lines}} línea(s) de producto en {{orders}} pedido(s) están retiradas del inventario pero no entregadas. Volver atrás devuelve sus cantidades no entregadas al inventario, donde vuelven a contar como comprometidas. Los pedidos en sí no cambian.",
+      "earlyConfirmButton": "Devolver al inventario y guardar"
     },
     "cash": {
       "title": "Gestión de Caja",
