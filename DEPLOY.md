@@ -172,12 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/83_drop_supplier_receipt_trigger.sql` — run AFTER the code is live (old code
-  relies on the trigger). Verify: `SELECT tgname FROM pg_trigger WHERE tgname =
-  'trigger_supplier_order_received';` returns no rows.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/82_cash_transaction_log.sql`.
+- Believed current through `db/83_drop_supplier_receipt_trigger.sql`.
+- `db/83_drop_supplier_receipt_trigger.sql` — applied 2026-12-07, trigger verified gone.
 - `db/82_cash_transaction_log.sql` — applied 2026-12-06, all 11 columns verified.
 - `db/81_production_shortages.sql` — applied 2026-11-29.
 - `db/80_time_approval_sort.sql` — applied 2026-11-26, constraint verified.
