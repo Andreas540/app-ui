@@ -1523,7 +1523,10 @@
     },
     "cash": {
       "title": "Kassahantering",
-      "desc": "Välj vilka användare som får registrera kassatransaktioner.",
+      "desc": "Välj vilka användare som kan registrera kassatransaktioner, och vilka som kan ändra och ta bort sina egna poster. Administratörer kan alltid ändra och ta bort alla poster.",
+      "colRegister": "Registrera",
+      "colEdit": "Ändra & ta bort",
+      "adminAlwaysEdits": "Administratörer kan alltid ändra och ta bort",
       "noUsers": "Inga användare hittades.",
       "saved": "Sparad"
     },

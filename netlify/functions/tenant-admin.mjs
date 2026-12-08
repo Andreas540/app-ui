@@ -278,7 +278,8 @@ async function handleGet(event) {
     if (action === 'getCashReporters') {
       await sql`ALTER TABLE tenant_memberships ADD COLUMN IF NOT EXISTS can_report_cash BOOLEAN NOT NULL DEFAULT TRUE`.catch(() => {})
       const users = await sql`
-        SELECT u.id, u.name, tm.can_report_cash
+        SELECT u.id, u.name, tm.can_report_cash, tm.can_edit_cash,
+               (tm.role IN ('tenant_admin', 'super_admin')) AS is_admin
         FROM users u
         JOIN tenant_memberships tm ON tm.user_id = u.id
         WHERE tm.tenant_id = ${tenantId}::uuid
@@ -1022,8 +1023,9 @@ if (action === 'toggleUserStatus') {
     }
 
     if (action === 'setCashReporters') {
-      const { userIds } = body
+      const { userIds, editorIds } = body
       if (!Array.isArray(userIds)) return cors(400, { error: 'userIds must be an array' })
+      if (editorIds !== undefined && !Array.isArray(editorIds)) return cors(400, { error: 'editorIds must be an array' })
       await sql`ALTER TABLE tenant_memberships ADD COLUMN IF NOT EXISTS can_report_cash BOOLEAN NOT NULL DEFAULT TRUE`.catch(() => {})
       // Set true for listed users, false for all others in this tenant
       await sql`
@@ -1031,6 +1033,14 @@ if (action === 'toggleUserStatus') {
         SET can_report_cash = (user_id = ANY(${userIds}::uuid[]))
         WHERE tenant_id = ${tenantId}::uuid
       `
+      // Who may edit and delete their own entries (db/84). Admins always may.
+      if (editorIds) {
+        await sql`
+          UPDATE tenant_memberships
+          SET can_edit_cash = (user_id = ANY(${editorIds}::uuid[]))
+          WHERE tenant_id = ${tenantId}::uuid
+        `
+      }
       return cors(200, { success: true })
     }
 

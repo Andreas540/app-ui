@@ -1523,7 +1523,10 @@
     },
     "cash": {
       "title": "Gestión de Caja",
-      "desc": "Selecciona qué usuarios pueden registrar transacciones de caja.",
+      "desc": "Selecciona qué usuarios pueden registrar transacciones de caja y cuáles pueden editar y eliminar sus propias entradas. Los administradores siempre pueden editar y eliminar todas las entradas.",
+      "colRegister": "Registrar",
+      "colEdit": "Editar y eliminar",
+      "adminAlwaysEdits": "Los administradores siempre pueden editar y eliminar",
       "noUsers": "No se encontraron usuarios.",
       "saved": "Guardado"
     },

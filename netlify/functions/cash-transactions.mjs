@@ -26,6 +26,25 @@ export const handler = withErrorLogging('cash-transactions', async (event) => {
   return cors(405, { error: 'Method not allowed' })
 })
 
+/**
+ * The rights to apply: a SuperAdmin impersonating a tenant user gets exactly that
+ * user's role and features, so impersonation shows and allows what the user can.
+ * With no user selected ("admin view") the SuperAdmin keeps full rights. The log
+ * still uses authz (who() records "SuperAdmin (as Anna)").
+ */
+async function rightsOf(sql, authz) {
+  if (authz.mode !== 'super_admin_impersonating' || !authz.actingUserId || authz.actingUserId === authz.userId) {
+    return authz
+  }
+  const m = await sql`
+    SELECT role, features FROM tenant_memberships
+    WHERE user_id = ${authz.actingUserId}::uuid AND tenant_id = ${authz.tenantId}::uuid
+    LIMIT 1
+  `
+  if (!m.length) return authz
+  return { ...authz, role: m[0].role, userFeatures: m[0].features ?? null }
+}
+
 function isAdmin(authz) {
   return authz.role === 'tenant_admin' || authz.role === 'super_admin'
 }
@@ -72,6 +91,7 @@ async function getTransactions(event) {
 
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
+    const rights = await rightsOf(sql, authz)
     const TENANT_ID = authz.tenantId
 
     // Ensure table exists (idempotent)
@@ -95,7 +115,7 @@ async function getTransactions(event) {
     }
 
     // Someone limited to their own entries asks for themselves, or is refused.
-    const readAll = canReadAll(authz)
+    const readAll = canReadAll(rights)
     const self = actorId(authz)
 
     // user_id='all' or absent → aggregate all users for this tenant
@@ -137,7 +157,7 @@ async function getTransactions(event) {
 
     const transactions = targetUserId
       ? await sql`
-          SELECT ct.id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment,
+          SELECT ct.id, ct.user_id::text AS user_id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment,
                  NULL::text AS user_name,
                  cr.by AS created_by, cr.as_name AS created_as, cr.at AS created_logged_at,
                  up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
@@ -150,7 +170,7 @@ async function getTransactions(event) {
           ORDER BY ct.transaction_date DESC, ct.created_at DESC
         `
       : await sql`
-          SELECT ct.id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment, u.name AS user_name,
+          SELECT ct.id, ct.user_id::text AS user_id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment, u.name AS user_name,
                  cr.by AS created_by, cr.as_name AS created_as, cr.at AS created_logged_at,
                  up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
           FROM cash_transactions ct
@@ -194,10 +214,20 @@ async function getTransactions(event) {
             AND transaction_type = 'remittance'
         `
 
+    // Whether the person behind this page (the impersonated user too) may change
+    // their own entries — Tenant Admin → Cash. The page combines it with their role.
+    const editRow = self ? await sql`
+      SELECT can_edit_cash FROM tenant_memberships
+      WHERE user_id = ${self}::uuid AND tenant_id = ${TENANT_ID}::uuid LIMIT 1
+    ` : []
+    const can_edit_own = editRow[0]?.can_edit_cash !== false
+
     // Changes to entries dated in the period, newest first: additions, edits and
     // deletions, including entries that no longer exist. An edit that moved an
     // entry into or out of the period matches on either side.
-    const history = await sql`
+    // Only for those who may edit: admins, and users ticked under Tenant Admin → Cash
+    // "Edit & delete". Others get none, so the log is not readable by asking directly.
+    const history = !(isAdmin(rights) || can_edit_own) ? [] : await sql`
       SELECT l.id, l.transaction_id, l.action, l.changed_at,
              COALESCE(l.changed_by_name, u.name) AS changed_by,
              COALESCE(ua.name, l.acting_as_name) AS acting_as,
@@ -219,9 +249,18 @@ async function getTransactions(event) {
       LIMIT 300
     `
 
+
+    // The "Added by / Edited by" line comes from the same log: same rule as history.
+    const seesLog = isAdmin(rights) || can_edit_own
+    const txOut = seesLog ? transactions : transactions.map(tx => ({
+      ...tx, created_by: null, created_as: null, created_logged_at: null,
+      updated_by: null, updated_as: null, updated_at: null,
+    }))
+
     return cors(200, {
       users,
-      transactions,
+      can_edit_own,
+      transactions: txOut,
       ingoing_balance:    balRows[0].ingoing_balance,
       remittances_before: remitRows[0].remittances_before,
       history,
@@ -241,6 +280,7 @@ async function createTransaction(event) {
 
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
+    const rights = await rightsOf(sql, authz)
     const TENANT_ID = authz.tenantId
 
     const body = JSON.parse(event.body || '{}')
@@ -250,7 +290,7 @@ async function createTransaction(event) {
     if (error) return cors(400, { error })
 
     const actor = actorId(authz)
-    if (!isAdmin(authz) && user_id !== actor) {
+    if (!isAdmin(rights) && user_id !== actor) {
       return cors(403, { error: 'You can only register your own transactions' })
     }
 
@@ -299,6 +339,7 @@ async function deleteTransaction(event) {
 
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
+    const rights = await rightsOf(sql, authz)
     const TENANT_ID = authz.tenantId
 
     const body = JSON.parse(event.body || '{}')
@@ -306,7 +347,7 @@ async function deleteTransaction(event) {
     if (!id) return cors(400, { error: 'id required' })
 
     const actor = actorId(authz)
-    const denied = await checkRights(sql, authz, TENANT_ID, id, actor)
+    const denied = await checkRights(sql, rights, TENANT_ID, id, actor)
     if (denied) return denied
 
     await sql`
@@ -337,6 +378,7 @@ async function updateTransaction(event) {
 
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
+    const rights = await rightsOf(sql, authz)
     const TENANT_ID = authz.tenantId
 
     const body = JSON.parse(event.body || '{}')
@@ -346,7 +388,7 @@ async function updateTransaction(event) {
     if (error) return cors(400, { error })
 
     const actor = actorId(authz)
-    const denied = await checkRights(sql, authz, TENANT_ID, id, actor)
+    const denied = await checkRights(sql, rights, TENANT_ID, id, actor)
     if (denied) return denied
 
     // old is read from the statement's starting snapshot, so it holds the entry as
@@ -382,7 +424,8 @@ async function updateTransaction(event) {
 
 /**
  * 404 when the entry is not in this tenant, 403 when a non-admin tries to change
- * someone else's. null when the change may go ahead.
+ * someone else's or is not allowed to edit (tenant_memberships.can_edit_cash).
+ * null when the change may go ahead.
  */
 async function checkRights(sql, authz, tenantId, id, actor) {
   const rows = await sql`
@@ -391,8 +434,17 @@ async function checkRights(sql, authz, tenantId, id, actor) {
     LIMIT 1
   `
   if (!rows.length) return cors(404, { error: 'Transaction not found' })
-  if (!isAdmin(authz) && rows[0].user_id !== actor) {
+  if (isAdmin(authz)) return null
+  if (rows[0].user_id !== actor) {
     return cors(403, { error: 'You can only change your own transactions' })
+  }
+  // Tenant Admin → Cash: users not ticked under "can edit" may only add entries.
+  const m = await sql`
+    SELECT can_edit_cash FROM tenant_memberships
+    WHERE user_id = ${actor}::uuid AND tenant_id = ${tenantId}::uuid LIMIT 1
+  `
+  if (m[0]?.can_edit_cash === false) {
+    return cors(403, { error: 'You are not allowed to edit or delete cash transactions' })
   }
   return null
 }
