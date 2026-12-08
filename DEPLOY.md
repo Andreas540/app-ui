@@ -172,13 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/85_order_stock_removed.sql` — run BEFORE the code goes live. Verify:
-  `SELECT column_name, data_type, column_default FROM information_schema.columns
-  WHERE table_name = 'order_items' AND column_name = 'stock_removed';`
-  returns one row (boolean, default false).
+- (none)
 
 **Applied to production:**
-- Believed current through `db/84_cash_edit_rights.sql`.
+- Believed current through `db/85_order_stock_removed.sql`.
+- `db/85_order_stock_removed.sql` — applied 2026-12-08, column verified (boolean, default false); `fk_warehouse_deliveries_order_id` verified ON DELETE CASCADE.
 - `db/84_cash_edit_rights.sql` — applied 2026-12-08, column verified (boolean, default true).
 - `db/83_drop_supplier_receipt_trigger.sql` — applied 2026-12-07, trigger verified gone.
 - `db/82_cash_transaction_log.sql` — applied 2026-12-06, all 11 columns verified.
