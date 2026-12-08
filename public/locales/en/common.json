@@ -1523,7 +1523,10 @@
     },
     "cash": {
       "title": "Cash Management",
-      "desc": "Select which users can register cash transactions.",
+      "desc": "Select which users can register cash transactions, and which can edit and delete their own entries. Admins can always edit and delete every entry.",
+      "colRegister": "Register",
+      "colEdit": "Edit & delete",
+      "adminAlwaysEdits": "Admins can always edit and delete",
       "noUsers": "No users found.",
       "saved": "Saved"
     },

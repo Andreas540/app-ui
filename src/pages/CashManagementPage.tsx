@@ -9,6 +9,7 @@ interface CashUser { id: string; name: string }
 type TxType = 'cash_pickup' | 'salary' | 'expense' | 'remittance'
 interface CashTx {
   id: string
+  user_id: string
   transaction_date: string
   transaction_type: TxType
   amount: number
@@ -82,6 +83,11 @@ export default function CashManagementPage() {
   const effectiveRole = user?.impersonatingUser?.role ?? user?.role
   const effectiveUserId = user?.impersonatingUser?.id ?? user?.id
   const isAdmin = effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin'
+  // Tenant Admin → Cash "Edit & delete": from the server, for the user behind the page.
+  const [canEditOwn, setCanEditOwn] = useState(true)
+  // Admins change any entry; others only their own, and only when allowed. The
+  // server checks the same, so this only hides buttons that would be refused.
+  const canChange = (tx: CashTx) => isAdmin || (canEditOwn && tx.user_id === effectiveUserId)
   const { locale, timezone } = useLocale()
   const { fmtMoney } = useCurrency()
 
@@ -148,6 +154,7 @@ export default function CashManagementPage() {
       if (res.ok) {
         const userList: CashUser[] = data.users ?? []
         setUsers(userList)
+        setCanEditOwn(data.can_edit_own !== false)
         setTxs(data.transactions ?? [])
         setIngoing(Number(data.ingoing_balance) || 0)
         setRemittancesBefore(Number(data.remittances_before) || 0)
@@ -539,7 +546,7 @@ export default function CashManagementPage() {
                           {tx.comment}
                         </div>
                       )}
-                      {(tx.created_by || tx.updated_by) && (
+                      {(isAdmin || canEditOwn) && (tx.created_by || tx.updated_by) && (
                         <div className="cash-line__trail">
                           {tx.created_by && t('cashManagement.addedBy', { name: person(tx.created_by, tx.created_as), when: when(tx.created_logged_at!) })}
                           {tx.created_by && tx.updated_by && ' · '}
@@ -555,21 +562,23 @@ export default function CashManagementPage() {
                           {tx.amount >= 0 ? `+${fmtMoney(tx.amount)}` : `−${fmtMoney(Math.abs(tx.amount))}`}
                         </span>
                       )}
-                      <button
-                        type="button"
-                        className="helper link-btn"
-                        onClick={() => startEdit(tx)}
-                      >
-                        {t('edit')}
-                      </button>
-                      <button
-                        onClick={() => handleDelete(tx.id)}
-                        title={t('delete')}
-                        style={{
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '0 2px',
-                        }}
-                      >×</button>
+                      {canChange(tx) && <>
+                        <button
+                          type="button"
+                          className="helper link-btn"
+                          onClick={() => startEdit(tx)}
+                        >
+                          {t('edit')}
+                        </button>
+                        <button
+                          onClick={() => handleDelete(tx.id)}
+                          title={t('delete')}
+                          style={{
+                            background: 'none', border: 'none', cursor: 'pointer',
+                            color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '0 2px',
+                          }}
+                        >×</button>
+                      </>}
                     </div>
                   </div>
                   {editId === tx.id && (
@@ -615,8 +624,9 @@ export default function CashManagementPage() {
         </div>
       )}
 
-      {/* Every addition, edit and deletion of entries dated this week, newest first. */}
-      {!loading && (
+      {/* Every addition, edit and deletion of entries dated this week, newest first.
+          Only for those who may edit; the server sends no history to anyone else. */}
+      {!loading && (isAdmin || canEditOwn) && (
         <div className="expand-block">
           <div className="expand-block__toggle" onClick={() => setHistoryOpen(v => !v)}>
             <span className="expand-block__icon">{historyOpen ? '▼' : '▶'}</span>
