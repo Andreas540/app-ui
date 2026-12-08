@@ -6,7 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Product, getAuthHeaders, type UnitCoverage, type CoverageOrderLine, listUnitCoverage, getAvailableCoverageLines, createUnitCoverage, updateUnitCoverage, deleteUnitCoverage, listProductCategories, createProductCategory } from '../lib/api'
 import { buildGroupOptions } from '../lib/productOptions'
 import { useAuth } from '../contexts/AuthContext'
-import { getInventoryMode } from '../lib/tenantConfig'
+import { getInventoryMode, isEarlyRemovalEnabled } from '../lib/tenantConfig'
 import OrderDetailModal from '../components/OrderDetailModal'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 import { useCurrency } from '../lib/useCurrency'
@@ -67,6 +67,14 @@ type MaterialItem = {
   used_in: string[]
 }
 
+/** Order lines ticked "removed from inventory" and not fully delivered (db/85). */
+type RemovedUndelivered = {
+  product_id: string
+  product: string
+  qty: number
+  orders: { order_id: string; order_no: number; customer: string; qty: number }[]
+}
+
 export default function Warehouse() {
   const { t } = useTranslation()
   const { timezone } = useLocale()
@@ -75,6 +83,8 @@ export default function Warehouse() {
   const { parseAmount, fmtQty } = useCurrency()
   const { user } = useAuth()
   const isRetail = getInventoryMode(user) === 'retail'
+  // Tenant Admin → Inventory: order lines "removed from inventory" before delivery.
+  const earlyRemoval = isEarlyRemovalEnabled(user)
   const inventoryGrid = isRetail
     ? 'minmax(100px, 2fr) repeat(4, minmax(62px, 1fr))'
     : 'minmax(100px, 2fr) repeat(7, minmax(62px, 1fr))'
@@ -103,6 +113,8 @@ export default function Warehouse() {
   const [supplierModalOrder, setSupplierModalOrder] = useState<any | null>(null)
   // const [expandedCoverageUnit, setExpandedCoverageUnit] = useState<number | null>(null)
   const [namedItems, setNamedItems] = useState<NamedItem[]>([])
+  const [removedUndelivered, setRemovedUndelivered] = useState<RemovedUndelivered[]>([])
+  const [removedOpen, setRemovedOpen] = useState(false)
   const [unitFetchError, setUnitFetchError] = useState<Record<string, string>>({})
 
   const [conditions, setConditions] = useState<string[]>([])
@@ -161,7 +173,7 @@ export default function Warehouse() {
     // Also refresh inventory totals so unit_instock_count badge stays accurate
     const inv = await fetch('/.netlify/functions/warehouse-inventory', { headers: getAuthHeaders() })
     const invData = await inv.json()
-    if (inv.ok) { setInventory(invData.inventory ?? []); setMaterials(invData.materials ?? []); setNamedItems(invData.named_items ?? []) }
+    if (inv.ok) { setInventory(invData.inventory ?? []); setMaterials(invData.materials ?? []); setNamedItems(invData.named_items ?? []); setRemovedUndelivered(invData.removed_undelivered ?? []) }
   }
 
   const saveUnitEdit = async (productId: string) => {
@@ -316,6 +328,7 @@ export default function Warehouse() {
         setInventory(data.inventory || [])
         setMaterials(data.materials || [])
         setNamedItems(data.named_items || [])
+        setRemovedUndelivered(data.removed_undelivered || [])
       }
     } catch (e) {
       console.error('Failed to fetch inventory:', e)
@@ -1045,6 +1058,43 @@ export default function Warehouse() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Already out of stock and not committed, so listed to not be forgotten. */}
+      {earlyRemoval && (
+        <div className="expand-block page-normal">
+          <div className="expand-block__toggle" onClick={() => setRemovedOpen(v => !v)}>
+            <span className="expand-block__icon">{removedOpen ? '▼' : '▶'}</span>
+            {t('warehouse.removedUndelivered')} ({removedUndelivered.length})
+          </div>
+          {removedOpen && (
+            <div className="expand-block__body">
+              {removedUndelivered.length === 0 ? (
+                <div className="helper">{t('warehouse.removedUndeliveredEmpty')}</div>
+              ) : (
+                <div className="removed-list">
+                  {removedUndelivered.map(r => (
+                    <div key={r.product_id} className="removed-list__product">
+                      <div className="removed-list__head">
+                        <span>{r.product}</span>
+                        <span className="removed-list__qty">{fmtQty(Number(r.qty))}</span>
+                      </div>
+                      {r.orders.map(o => (
+                        <div key={o.order_id + r.product_id} className="removed-list__order">
+                          <button type="button" className="link-btn" onClick={() => setCustomerModalOrder({ id: o.order_id, order_no: o.order_no })}>
+                            #{o.order_no}
+                          </button>
+                          <span>{o.customer}</span>
+                          <span className="removed-list__qty">{fmtQty(Number(o.qty))}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

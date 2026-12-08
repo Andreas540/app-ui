@@ -385,6 +385,11 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
                       </span>
                     </div>
                   )}
+                  {item.stock_removed && (
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2 }}>
+                      {t('orders.stockRemovedStatus')}
+                    </div>
+                  )}
                   {coveredLabel && (
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2 }}>
                       {t('orders.coversProduct')}: {coveredLabel}

@@ -41,6 +41,7 @@ export async function handler(event) {
         WHERE o.tenant_id = ${TENANT_ID}
           AND o.delivered = FALSE
           AND oi.qty > oi.delivered_qty
+          AND NOT oi.stock_removed -- ticked lines already left stock (db/85)
           AND oi.product_id = ${productId}::uuid
         GROUP BY oi.product_id
       ),

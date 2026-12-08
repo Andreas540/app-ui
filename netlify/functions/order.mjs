@@ -2,6 +2,7 @@
 
 import { resolveAuthz }        from './utils/auth.mjs'
 import { withErrorLogging }    from './utils/with-error-logging.mjs'
+import { earlyRemovalEnabled, removableProductIds, syncOrderStock, tickedProductIds } from './utils/order-stock.mjs'
 
 export const handler = withErrorLogging('order', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -73,6 +74,7 @@ LIMIT 1
         ) AS historical_product_cost,
         oi.covers_product_id,
         oi.covers_order_item_id,
+        oi.stock_removed,
         oi.unit_identifier,
         oi.unit_id,
         iu.serial_number AS unit_serial,
@@ -328,6 +330,14 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
       WHERE tenant_id = ${TENANT_ID} AND id = ${id}
     `
 
+    // "Removed from inventory" (db/85): products ticked before this edit must be
+    // re-synced too, so unticking or removing a line returns its stock.
+    const tickedBefore = await tickedProductIds(sql, id)
+    const removable = (delivered !== true && itemList.some(i => i.stock_removed === true) && await earlyRemovalEnabled(sql, TENANT_ID))
+      ? await removableProductIds(sql, TENANT_ID, itemList.map(i => i.product_id))
+      : new Set()
+    const stockRemoved = item => item.stock_removed === true && removable.has(String(item.product_id))
+
     // Replace all order_items — must clear inventory_units FK references first
     await sql`
       UPDATE inventory_units SET order_item_id = NULL
@@ -336,7 +346,7 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
     await sql`DELETE FROM order_items WHERE order_id = ${id}`
     for (const item of itemList) {
       const inserted = await sql`
-        INSERT INTO order_items (order_id, product_id, qty, unit_price, product_cost, covers_product_id, covers_order_item_id, unit_identifier, unit_id)
+        INSERT INTO order_items (order_id, product_id, qty, unit_price, product_cost, covers_product_id, covers_order_item_id, unit_identifier, unit_id, stock_removed)
         VALUES (
           ${id},
           ${item.product_id},
@@ -346,7 +356,8 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
           ${item.covers_product_id ?? null},
           ${item.covers_order_item_id ?? null},
           ${item.unit_identifier?.trim() || null},
-          ${item.unit_id ?? null}
+          ${item.unit_id ?? null},
+          ${stockRemoved(item)}
         )
         RETURNING id
       `
@@ -406,6 +417,8 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
       `
 
     }
+
+    await syncOrderStock(sql, id, [...tickedBefore, ...itemList.filter(stockRemoved).map(i => i.product_id)])
 
     return cors(200, { ok: true })
 }

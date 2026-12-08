@@ -649,7 +649,9 @@
     "unitIdentifierPlaceholder": "e.g. serial number (optional)",
     "coverageDaysLeft": "Days left: {{days}} (based on order date)",
     "coverageExpiresToday": "Expires today (based on order date)",
-    "coverageExpired": "Expired {{days}} days ago (based on order date)"
+    "coverageExpired": "Expired {{days}} days ago (based on order date)",
+    "stockRemoved": "Remove from inventory",
+    "stockRemovedStatus": "Removed from inventory"
   },
   "warehouse": {
     "title": "Adjust Inventory",
@@ -736,7 +738,9 @@
     "coverageLinkedOrder": "Order #{{order_no}}",
     "namedItemsIdentifier": "Unit ID",
     "namedItemsOrder": "Order",
-    "namedItemsCustomer": "Customer"
+    "namedItemsCustomer": "Customer",
+    "removedUndelivered": "Removed from inventory, not delivered",
+    "removedUndeliveredEmpty": "No order lines are removed from inventory without being delivered."
   },
   "customerLog": {
     "title": "Activity Log",
@@ -1519,7 +1523,15 @@
       "confirmButton": "Yes, clear",
       "clearDone": "Done — {{count}} product(s) cleared.",
       "noProducts": "No products found.",
-      "selectAll": "Select all"
+      "selectAll": "Select all",
+      "earlyTitle": "Orders and inventory",
+      "earlyOff": "On delivery",
+      "earlyOn": "Also before delivery",
+      "earlyOffDesc": "Products leave inventory when they are delivered (from In stock in Retail mode, from Finished in Manufacturing mode). Until then they count as committed.",
+      "earlyOnDesc": "Products still leave inventory when delivered. In addition, a product line on an order that is not delivered can be ticked \"Removed from inventory\": the whole quantity leaves inventory at once and no longer counts as committed. Delivering it later does not reduce inventory again.",
+      "earlyConfirmTitle": "Return removed products to inventory?",
+      "earlyConfirmText": "{{lines}} product line(s) on {{orders}} order(s) are removed from inventory but not delivered. Switching back returns their undelivered quantities to inventory, where they count as committed again. The orders themselves do not change.",
+      "earlyConfirmButton": "Return to inventory and save"
     },
     "cash": {
       "title": "Cash Management",

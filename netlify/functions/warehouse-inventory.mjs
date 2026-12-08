@@ -35,6 +35,7 @@ async function getInventory(event) {
         WHERE o.tenant_id = ${TENANT_ID}
           AND o.delivered = FALSE
           AND oi.qty > oi.delivered_qty
+          AND NOT oi.stock_removed -- ticked lines already left stock (db/85)
           AND oi.product_id IS NOT NULL
         GROUP BY oi.product_id
       ),
@@ -158,7 +159,26 @@ async function getInventory(event) {
       `
     } catch { /* column not yet migrated */ }
 
-    return cors(200, { inventory, materials, named_items: namedItems })
+    // Lines marked "removed from inventory" (db/85) that are not fully delivered:
+    // already out of stock, not committed, so listed here so they are not forgotten.
+    const removedUndelivered = await sql`
+      SELECT oi.product_id, p.name AS product,
+        SUM(oi.qty - GREATEST(oi.delivered_qty, 0)) AS qty,
+        json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'customer', c.name,
+                                   'qty', oi.qty - GREATEST(oi.delivered_qty, 0))
+                 ORDER BY o.order_no) AS orders
+      FROM order_items oi
+      JOIN orders o    ON o.id = oi.order_id
+      JOIN customers c ON c.id = o.customer_id
+      JOIN products p  ON p.id = oi.product_id
+      WHERE o.tenant_id = ${TENANT_ID}
+        AND oi.stock_removed
+        AND oi.qty > GREATEST(oi.delivered_qty, 0)
+      GROUP BY oi.product_id, p.name
+      ORDER BY p.name
+    `
+
+    return cors(200, { inventory, materials, named_items: namedItems, removed_undelivered: removedUndelivered })
   } catch (e) {
     console.error('getInventory error:', e)
     return cors(500, { error: String(e?.message || e) })
