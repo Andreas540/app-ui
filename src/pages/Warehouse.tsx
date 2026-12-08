@@ -1065,7 +1065,7 @@ export default function Warehouse() {
 
       {/* Already out of stock and not committed, so listed to not be forgotten. */}
       {earlyRemoval && (
-        <div className="expand-block">
+        <div className="expand-block page-normal">
           <div className="expand-block__toggle" onClick={() => setRemovedOpen(v => !v)}>
             <span className="expand-block__icon">{removedOpen ? '▼' : '▶'}</span>
             {t('warehouse.removedUndelivered')} ({removedUndelivered.length})

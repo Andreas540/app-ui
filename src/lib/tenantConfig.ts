@@ -233,13 +233,13 @@ export function isEarlyRemovalEnabled(user: unknown): boolean {
 }
 
 /** Products whose stock a ticked order line can take: counted by stock rows, not
- *  services, input goods, add-ons, Refund/Discount or serialized units (same as
+ *  services, input goods, add-ons, Refund/Discount or unit-tracked products (same as
  *  removableProductIds in netlify/functions/utils/order-stock.mjs). */
 export function isStockRemovable(p: { name?: string; category?: string | null; product_kind?: string | null; unit_tracking?: string | null } | undefined): boolean {
   if (!p) return false
   return (p.category ?? 'product') === 'product'
     && (p.product_kind ?? 'standard') === 'standard'
-    && p.unit_tracking !== 'serialized_intake'
+    && (p.unit_tracking ?? 'none') === 'none'
     && (p.name ?? '').trim().toLowerCase() !== 'refund/discount'
 }
 

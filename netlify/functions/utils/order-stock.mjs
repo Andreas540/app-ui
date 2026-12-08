@@ -4,7 +4,7 @@
 // Rule, per order line: stock is reduced by the whole qty when the line is ticked,
 // otherwise by its delivered qty. A ticked line is never committed. Only for tenants
 // with ui_config.inventoryEarlyRemoval = true, and only for stock-counted products:
-// not services, input goods, add-ons or serialized units (their stock is unit status).
+// not services, input goods, add-ons or any unit-tracked product.
 //
 // The delivery trigger (handle_order_item_delivered_qty) writes 'D' rows from
 // delivered_qty only, and order edits delete and re-insert lines, so the ticked effect
@@ -31,7 +31,7 @@ export async function removableProductIds(sql, tenantId, productIds) {
       AND id = ANY(${ids}::uuid[])
       AND COALESCE(category, 'product') NOT IN ('service', 'material')
       AND COALESCE(product_kind, 'standard') = 'standard'
-      AND COALESCE(unit_tracking, 'none') <> 'serialized_intake'
+      AND COALESCE(unit_tracking, 'none') = 'none'
       AND lower(trim(name)) <> 'refund/discount'
   `
   return new Set(rows.map(r => r.id))
