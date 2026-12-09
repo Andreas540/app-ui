@@ -534,7 +534,7 @@
     "updateDelivery": "Update delivery",
     "orderedQty": "Ordered quantity",
     "currentlyDelivered": "Currently {{current}} of {{total}} delivered",
-    "deliveredQty": "New total delivered",
+    "deliveredQty": "Total delivered",
     "setToZero": "Set to 0",
     "fullDelivery": "Full delivery",
     "newStatus": "New status",
@@ -542,7 +542,7 @@
     "partiallyDeliveredWithRemaining": ", {{remaining}} remaining.",
     "deliveryDate": "Delivery date",
     "orderedHeader": "Ordered",
-    "deliveredHeader": "New total"
+    "deliveredHeader": "Delivered"
   },
   "payments": {
     "fromCustomer": "From customer",

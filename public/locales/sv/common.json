@@ -534,7 +534,7 @@
     "updateDelivery": "Uppdatera leverans",
     "orderedQty": "Beställd kvantitet",
     "currentlyDelivered": "Just nu {{current}} av {{total}} levererat",
-    "deliveredQty": "Nytt leveranstotal",
+    "deliveredQty": "Totalt levererat",
     "setToZero": "Sätt till 0",
     "fullDelivery": "Full leverans",
     "newStatus": "Ny status",
@@ -542,7 +542,7 @@
     "partiallyDeliveredWithRemaining": ", {{remaining}} återstår.",
     "deliveryDate": "Leveransdatum",
     "orderedHeader": "Beställt",
-    "deliveredHeader": "Nytt total"
+    "deliveredHeader": "Levererat"
   },
   "payments": {
     "fromCustomer": "Från kund",
