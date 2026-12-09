@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Modal from './Modal'
-import { formatDate } from '../lib/time'
+import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
+import DocPreview from './DocPreview'
+import { formatDate, todayYMD } from '../lib/time'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useLocale } from '../contexts/LocaleContext'
@@ -35,6 +37,7 @@ export default function OrderDetailModal({ isOpen, onClose, order: initialOrder,
   const { fmtMoney, fmtIntMoney } = useCurrency()
   const { timezone } = useLocale()
   const [order, setOrder] = useState(initialOrder)
+  const [printPreview, setPrintPreview] = useState<PrintPreview | null>(null)
   const [partnerSplits, setPartnerSplits] = useState<PartnerSplit[]>([])
   const [loadingPartners, setLoadingPartners] = useState(false)
   const [bookings, setBookings] = useState<any[]>([])
@@ -170,8 +173,6 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
     : 'none'
 
   function printOrder() {
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) { alert('Please allow popups to print'); return }
 
     const rows = items.length > 0
       ? items.map((item: any) =>
@@ -234,6 +235,15 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
         </body>
       </html>
     `
+
+    if (isMobileScreen()) {
+      const title = t('orderModal.orderNumber', { number: order.order_no || order.id })
+      setPrintPreview({ html, title, filename: `${title} ${todayYMD(timezone)}` })
+      return
+    }
+
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) { alert('Please allow popups to print'); return }
 
     const blob = new Blob([html], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
@@ -644,6 +654,7 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
           </button>
         </div>
       </div>
+      {printPreview && <DocPreview doc={printPreview} onClose={() => setPrintPreview(null)} />}
     </Modal>
   )
 }

@@ -7,6 +7,8 @@ import { useLocale } from '../contexts/LocaleContext'
 import OrderDetailModal from '../components/OrderDetailModal'
 import PaymentDetailModal from '../components/PaymentDetailModal'
 import PrintDialog from '../components/PrintDialog'
+import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
+import DocPreview from '../components/DocPreview'
 import { PrintManager } from '../lib/printManager'
 import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { getAuthHeaders, tPaymentType } from '../lib/api'
@@ -70,6 +72,7 @@ export default function PartnerDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { t, i18n } = useTranslation()
   const { timezone } = useLocale()
+  const [printPreview, setPrintPreview] = useState<PrintPreview | null>(null)
   const { user } = useAuth()
   const config = getTenantConfig(user?.tenantId)
   const showPartnerTransfer = config.payments.showPartnerTransfer
@@ -569,6 +572,11 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
 </body>
 </html>`
 
+    if (isMobileScreen()) {
+      setPrintPreview({ html, title: partner.name, filename: `${partner.name} ${todayYMD(timezone)}` })
+      return
+    }
+
     const printWindow = window.open('', '_blank')
     if (!printWindow) { alert(t('partnerPrint.allowPopups')); return }
     const blob = new Blob([html], { type: 'text/html' })
@@ -1048,6 +1056,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
         isPartnerPayment={true}
       />
 
+      {printPreview && <DocPreview doc={printPreview} onClose={() => setPrintPreview(null)} />}
       <PrintDialog
         isOpen={showPrintDialog}
         onClose={() => setShowPrintDialog(false)}

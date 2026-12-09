@@ -22,7 +22,8 @@ import {
   Cell,
 } from 'recharts'
 import { CHART_COLORS } from '../lib/chartColors'
-import { isMobileScreen, preloadPdfLib, sharePdf } from '../lib/sharePdf'
+import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
+import DocPreview from '../components/DocPreview'
 
 interface RecentDelivery {
   date: string
@@ -130,6 +131,7 @@ function shouldHideProduct(name: string) {
 export default function SupplyChainOverview() {
   const { t } = useTranslation()
   const { timezone } = useLocale()
+  const [previewDoc, setPreviewDoc] = useState<PrintPreview | null>(null)
   const { t: ti } = useTranslation('info')
   const { fmtQty } = useCurrency()
   const { isDark } = useTheme()
@@ -242,9 +244,6 @@ export default function SupplyChainOverview() {
     inTransit: false,
     orderedFromSuppliers: false,
   })
-
-  // Mobile shares a PDF instead of printing; load the PDF library ahead of the tap
-  useEffect(() => { if (isMobileScreen()) preloadPdfLib() }, [])
 
   useEffect(() => {
     (async () => {
@@ -443,27 +442,6 @@ export default function SupplyChainOverview() {
       return
     }
 
-    if (isMobileScreen()) {
-      const total = data.not_delivered.reduce((sum, item) => sum + Number(item.qty), 0)
-      sharePdf({
-        title: t('supplyChain.notDelivered'),
-        subtitle: formatDateTime(new Date()),
-        headers: [t('product'), t('quantity')],
-        rows: data.not_delivered.map(item => [item.product, fmtQty(item.qty)]),
-        totalRow: [t('total'), fmtQty(total)],
-        filename: `${t('supplyChain.notDelivered')} ${todayYMD(timezone)}.pdf`,
-      }).catch(e => {
-        console.error(e)
-        alert(t('pdfFailed'))
-      })
-      return
-    }
-
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) {
-      alert('Please allow popups to print')
-      return
-    }
 
     const now = formatDateTime(new Date())
 
@@ -590,6 +568,17 @@ export default function SupplyChainOverview() {
         </body>
       </html>
     `
+
+    if (isMobileScreen()) {
+      setPreviewDoc({ html, title: 'Not Delivered', filename: `Not Delivered ${todayYMD(timezone)}` })
+      return
+    }
+
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) {
+      alert('Please allow popups to print')
+      return
+    }
 
     const blob = new Blob([html], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
@@ -1198,7 +1187,7 @@ export default function SupplyChainOverview() {
               textDecoration: 'underline', fontSize: 14, fontWeight: 500,
             }}
           >
-            {isMobileScreen() ? t('sharePdf') : t('print')}
+            {t('print')}
           </button>
         </div>
 
@@ -1684,6 +1673,7 @@ export default function SupplyChainOverview() {
         order={supplierModalOrder}
         supplierName={supplierModalOrder?.supplier_name ?? ''}
       />
+      {previewDoc && <DocPreview doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
     </div>
   )
 }
