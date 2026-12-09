@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { formatDate, formatShortMonthDay, formatShortMonthDayYear, formatDateTime } from '../lib/time'
+import { formatDate, formatShortMonthDay, formatShortMonthDayYear, formatDateTime, todayYMD } from '../lib/time'
+import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
@@ -21,6 +22,7 @@ import {
   Cell,
 } from 'recharts'
 import { CHART_COLORS } from '../lib/chartColors'
+import { isMobileScreen, preloadPdfLib, sharePdf } from '../lib/sharePdf'
 
 interface RecentDelivery {
   date: string
@@ -127,6 +129,7 @@ function shouldHideProduct(name: string) {
 }
 export default function SupplyChainOverview() {
   const { t } = useTranslation()
+  const { timezone } = useLocale()
   const { t: ti } = useTranslation('info')
   const { fmtQty } = useCurrency()
   const { isDark } = useTheme()
@@ -239,6 +242,9 @@ export default function SupplyChainOverview() {
     inTransit: false,
     orderedFromSuppliers: false,
   })
+
+  // Mobile shares a PDF instead of printing; load the PDF library ahead of the tap
+  useEffect(() => { if (isMobileScreen()) preloadPdfLib() }, [])
 
   useEffect(() => {
     (async () => {
@@ -434,6 +440,22 @@ export default function SupplyChainOverview() {
   const printNotDelivered = () => {
     if (!data || data.not_delivered.length === 0) {
       alert('No data to print')
+      return
+    }
+
+    if (isMobileScreen()) {
+      const total = data.not_delivered.reduce((sum, item) => sum + Number(item.qty), 0)
+      sharePdf({
+        title: t('supplyChain.notDelivered'),
+        subtitle: formatDateTime(new Date()),
+        headers: [t('product'), t('quantity')],
+        rows: data.not_delivered.map(item => [item.product, fmtQty(item.qty)]),
+        totalRow: [t('total'), fmtQty(total)],
+        filename: `${t('supplyChain.notDelivered')} ${todayYMD(timezone)}.pdf`,
+      }).catch(e => {
+        console.error(e)
+        alert(t('pdfFailed'))
+      })
       return
     }
 
@@ -1176,7 +1198,7 @@ export default function SupplyChainOverview() {
               textDecoration: 'underline', fontSize: 14, fontWeight: 500,
             }}
           >
-            {t('print')}
+            {isMobileScreen() ? t('sharePdf') : t('print')}
           </button>
         </div>
 

@@ -39,6 +39,8 @@
   "yes": "Sí",
   "no": "No",
   "print": "Imprimir",
+  "sharePdf": "Compartir PDF",
+  "pdfFailed": "No se pudo crear el PDF.",
   "preview": "Vista previa",
   "loading": "Cargando…",
   "loadingDots": "Cargando...",
