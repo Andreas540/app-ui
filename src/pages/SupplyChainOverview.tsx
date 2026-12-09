@@ -22,7 +22,7 @@ import {
   Cell,
 } from 'recharts'
 import { CHART_COLORS } from '../lib/chartColors'
-import { isMobileScreen, type DocModel } from '../lib/docPdf'
+import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
 import DocPreview from '../components/DocPreview'
 
 interface RecentDelivery {
@@ -131,7 +131,7 @@ function shouldHideProduct(name: string) {
 export default function SupplyChainOverview() {
   const { t } = useTranslation()
   const { timezone } = useLocale()
-  const [previewDoc, setPreviewDoc] = useState<DocModel | null>(null)
+  const [previewDoc, setPreviewDoc] = useState<PrintPreview | null>(null)
   const { t: ti } = useTranslation('info')
   const { fmtQty } = useCurrency()
   const { isDark } = useTheme()
@@ -442,26 +442,6 @@ export default function SupplyChainOverview() {
       return
     }
 
-    if (isMobileScreen()) {
-      const total = data.not_delivered.reduce((sum, item) => sum + Number(item.qty), 0)
-      setPreviewDoc({
-        title: t('supplyChain.notDelivered'),
-        subtitle: formatDateTime(new Date()),
-        filename: `${t('supplyChain.notDelivered')} ${todayYMD(timezone)}`,
-        sections: [{
-          columns: [{ label: t('product'), width: 3 }, { label: t('quantity'), align: 'right' }],
-          rows: data.not_delivered.map(item => [item.product, fmtQty(item.qty)]),
-          totalRow: [t('total'), fmtQty(total)],
-        }],
-      })
-      return
-    }
-
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) {
-      alert('Please allow popups to print')
-      return
-    }
 
     const now = formatDateTime(new Date())
 
@@ -588,6 +568,17 @@ export default function SupplyChainOverview() {
         </body>
       </html>
     `
+
+    if (isMobileScreen()) {
+      setPreviewDoc({ html, title: 'Not Delivered', filename: `Not Delivered ${todayYMD(timezone)}` })
+      return
+    }
+
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) {
+      alert('Please allow popups to print')
+      return
+    }
 
     const blob = new Blob([html], { type: 'text/html' })
     const url = URL.createObjectURL(blob)

@@ -1507,11 +1507,13 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .removed-list__order span { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
 .removed-list__qty { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Mobile print preview (DocPreview): a white page with Close / Print / Share PDF.
-   The page is a document, so it stays black on white in every theme. */
+/* Mobile print preview (DocPreview): the print document as it prints, under a
+   Close / Print / Share PDF bar. Always fits the screen width; never scrolls
+   sideways. */
 .doc-preview {
   position: fixed; inset: 0; z-index: 100000;
-  background: var(--bg); overflow: auto;
+  background: #fff; overflow-x: hidden; overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .doc-preview__bar {
   position: sticky; top: 0; z-index: 1;
@@ -1521,23 +1523,4 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 }
 .doc-preview__bar button:first-child { margin-right: auto; }
 .doc-preview__error { margin: 12px; color: var(--color-error); }
-.doc-preview__paper {
-  margin: 12px; padding: 20px 16px;
-  background: #fff; color: #000; border-radius: 4px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-}
-.doc-preview__paper h1 { font-size: 20px; margin: 0 0 4px; color: #000; }
-.doc-preview__paper h2 { font-size: 15px; margin: 20px 0 4px; color: #000; }
-.doc-preview__subtitle { font-size: 12px; color: #666; }
-.doc-preview__paper table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
-.doc-preview__paper th { text-align: left; padding: 8px 4px; border-bottom: 2px solid #000; color: #000; }
-.doc-preview__paper td { padding: 7px 4px; border-bottom: 1px solid #ddd; color: #000; }
-.doc-preview__paper .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.doc-preview__total td { font-weight: 600; border-top: 2px solid #000; border-bottom: 2px solid #000; }
-
-@media print {
-  body.doc-preview-open > *:not(.doc-preview) { display: none !important; }
-  body.doc-preview-open .doc-preview { position: static; overflow: visible; background: #fff; }
-  .doc-preview__bar, .doc-preview__error { display: none !important; }
-  .doc-preview__paper { margin: 0; padding: 0; }
-}
+.doc-preview__frame { display: block; width: 100%; min-height: 60vh; border: 0; background: #fff; }

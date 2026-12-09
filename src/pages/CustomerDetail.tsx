@@ -14,6 +14,8 @@ import { getTenantConfig } from '../lib/tenantConfig'
 import { COUNTRIES } from '../lib/countries'
 import { useCurrency } from '../lib/useCurrency'
 import PrintDialog from '../components/PrintDialog'
+import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
+import DocPreview from '../components/DocPreview'
 import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
 
@@ -322,6 +324,7 @@ export default function CustomerDetailPage() {
 
   const { fmtMoney, fmtIntMoney, fmtNumber } = useCurrency()
   const { timezone: printTimezone } = useLocale()
+  const [printPreview, setPrintPreview] = useState<PrintPreview | null>(null)
   function phoneHref(p?: string) {
     const s = (p || '').replace(/[^\d+]/g, '')
     return s ? `tel:${s}` : undefined
@@ -676,6 +679,11 @@ export default function CustomerDetailPage() {
   ${paymentsBlock}
 </body>
 </html>`
+
+    if (isMobileScreen()) {
+      setPrintPreview({ html, title: customer.name, filename: `${customer.name} ${today}` })
+      return
+    }
 
     const printWindow = window.open('', '_blank')
     if (!printWindow) { alert(t('customerPrint.allowPopups')); return }
@@ -1603,6 +1611,7 @@ export default function CustomerDetailPage() {
         />
       )}
 
+      {printPreview && <DocPreview doc={printPreview} onClose={() => setPrintPreview(null)} />}
       <PrintDialog
         isOpen={!!printOptions}
         onClose={() => setPrintOptions(null)}
