@@ -39,6 +39,8 @@
   "yes": "Ja",
   "no": "Nej",
   "print": "Skriv ut",
+  "sharePdf": "Dela PDF",
+  "pdfFailed": "Kunde inte skapa PDF.",
   "preview": "Förhandsgranskning",
   "loading": "Laddar…",
   "loadingDots": "Laddar...",
