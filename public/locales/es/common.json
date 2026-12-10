@@ -282,7 +282,10 @@
     "salaryAppliedToHistory": "aplicado a todas las horas anteriores",
     "salaryEffectiveFrom": "efectivo desde {{date}}",
     "optionalNotes": "Notas opcionales...",
-    "selectDate": "Por favor selecciona una fecha"
+    "selectDate": "Por favor selecciona una fecha",
+    "language": "Idioma",
+    "languageEs": "Español",
+    "languageEn": "Inglés"
   },
   "production": {
     "sectionTitle": "Producción",
@@ -1798,7 +1801,10 @@
       "breakFlexibleHint": "El empleado pulsa Iniciar Descanso al salir y Terminar Descanso al volver. La duración es el tiempo que pase entre las dos pulsaciones.",
       "breakFixed": "Descanso de {{minutes}} minutos",
       "breakFixedHint": "Una pulsación registra los {{minutes}} minutos completos. No hay que volver: el descuento se aplica de inmediato y no hace falta marcar entrada otra vez.",
-      "breaksNoneHint": "No hay opciones de descanso seleccionadas, así que no aparece ningún botón de descanso en la página del empleado. Quien ya esté en un descanso todavía puede terminarlo."
+      "breaksNoneHint": "No hay opciones de descanso seleccionadas, así que no aparece ningún botón de descanso en la página del empleado. Quien ya esté en un descanso todavía puede terminarlo.",
+      "languageTitle": "Idioma predeterminado de los empleados",
+      "languageDesc": "El idioma marcado para un nuevo empleado. Decide en qué idioma se abre la página del empleado (registro de horas). Cada empleado se puede cambiar en Empleados.",
+      "languageSameAsTenant": "Igual que la empresa"
     },
     "tabSecurity": "Seguridad",
     "security": {

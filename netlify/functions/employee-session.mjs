@@ -1,6 +1,7 @@
 // netlify/functions/employee-session.mjs
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { loadBreakConfig } from './utils/break-config.mjs'
+import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
 import crypto from 'crypto'
 
 export async function handler(event) {
@@ -209,6 +210,14 @@ async function getEmployeeSession(event) {
     // rather than a session that will not open.
     const breakConfig = await loadBreakConfig(sql, String(rows[0].tenant_id))
 
+    // The page's starting language: the employee's own (db/86), else the tenant's
+    // default for employees. Its own query, allowed to fail like the one above.
+    const langRows = await sql`
+      SELECT language FROM employees WHERE id = ${rows[0].employee_id}::uuid LIMIT 1
+    `.catch(() => [])
+    const language = validEmployeeLanguage(langRows[0]?.language)
+      ?? await tenantEmployeeLanguage(sql, String(rows[0].tenant_id))
+
     return cors(
       200,
       {
@@ -228,6 +237,8 @@ async function getEmployeeSession(event) {
         // draw. The server re-checks this on every break POST, so a page cached
         // from before a settings change cannot book a break that is now off.
         breaks: breakConfig,
+        // 'en' | 'es': the language the page opens in; the employee can still switch.
+        language,
       },
       event
     )

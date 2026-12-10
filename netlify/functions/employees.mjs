@@ -1,5 +1,6 @@
 // netlify/functions/employees.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
 import crypto from 'crypto'
 
 export async function handler(event) {
@@ -109,21 +110,21 @@ async function getEmployees(event) {
     let rows
     if (active === 'true') {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, created_at, updated_at
+        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = TRUE
         ORDER BY name
       `
     } else if (active === 'false') {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, created_at, updated_at
+        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = FALSE
         ORDER BY name
       `
     } else {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, created_at, updated_at
+        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID}
         ORDER BY active DESC, name
@@ -170,7 +171,7 @@ async function saveEmployee(event) {
     const TENANT_ID = authz.tenantId
 
     const body = JSON.parse(event.body || '{}')
-    const { id, name, email, hour_salary, active, notes, effective_date, apply_to_history, job_title } = body
+    const { id, name, email, hour_salary, active, notes, effective_date, apply_to_history, job_title, language } = body
 
     // ── Job title list management ─────────────────────────────────────────
     // Titles are managed in their own right, not as a side effect of saving an
@@ -263,6 +264,8 @@ async function saveEmployee(event) {
       const updatedEmail = email !== undefined ? (String(email).trim() || null) : current.email
       const updatedActive = active !== undefined ? active : current.active
       const updatedNotes = notes !== undefined ? (String(notes).trim() || null) : current.notes
+      // Absent or unknown keeps the stored language (deactivate posts only id+active)
+      const updatedLanguage = validEmployeeLanguage(language) ?? current.language
 
       // Handle salary updates with history
 let newSalaryNum = hour_salary !== undefined ? hour_salary : current.hour_salary
@@ -307,7 +310,8 @@ await sql`
       ELSE hour_salary
     END,
     active = ${updatedActive},
-    notes = ${updatedNotes}
+    notes = ${updatedNotes},
+    language = ${updatedLanguage}
   WHERE id = ${id} AND tenant_id = ${TENANT_ID}
 `
 
@@ -366,9 +370,12 @@ return cors(200, {
       const newJobTitle = String(job_title || '').trim() || null
       if (newJobTitle) await ensureJobTitle({ sql, tenantId: TENANT_ID, name: newJobTitle })
 
+      // The form sends the language ticked; without one, the tenant's default
+      const newLanguage = validEmployeeLanguage(language) ?? await tenantEmployeeLanguage(sql, TENANT_ID)
+
       const result = await sql`
         INSERT INTO employees (
-          tenant_id, name, email, employee_code, hour_salary, active, notes, job_title
+          tenant_id, name, email, employee_code, hour_salary, active, notes, job_title, language
         )
         VALUES (
           ${TENANT_ID},
@@ -378,7 +385,8 @@ return cors(200, {
           ${hour_salary || null},
           ${active !== false},
           ${String(notes || '').trim() || null},
-          ${newJobTitle}
+          ${newJobTitle},
+          ${newLanguage}
         )
         RETURNING id, employee_code
       `

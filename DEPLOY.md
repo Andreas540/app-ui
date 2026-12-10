@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/86_employee_language.sql` — adds `employees.language` (default 'es'). Run BEFORE go-live.
 
 **Applied to production:**
 - Believed current through `db/85_order_stock_removed.sql`.
