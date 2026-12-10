@@ -1,5 +1,5 @@
 // src/pages/TimeEntrySimple.tsx
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { todayYMD, formatLongDate, clockMinutes, formatShiftEnd } from '../lib/time'
 import { RefreshIcon } from '../components/RefreshIcon'
@@ -261,11 +261,17 @@ function toLocalYMD(date: Date): string {
 export default function TimeEntrySimple() {
   const [lang, setLang] = useState<Language>('es')
   const t = translations[lang]
-  const [tab, setTab] = useState<'time' | 'orders'>('time')
+  // Tab and listing survive a reload (e.g. the automatic one after a deploy).
+  // sessionStorage: this browser tab only.
+  const [tab, setTab] = useState<'time' | 'orders'>(() =>
+    sessionStorage.getItem('employeePageTab') === 'orders' ? 'orders' : 'time')
+  useEffect(() => { sessionStorage.setItem('employeePageTab', tab) }, [tab])
   // Pending orders tab: one row per customer and product still to deliver
   const [pendingRows, setPendingRows] = useState<{ customer: string; product: string; qty: number }[] | null>(null)
   const [pendingFailed, setPendingFailed] = useState(false)
-  const [pendingView, setPendingView] = useState<'customer' | 'product'>('customer')
+  const [pendingView, setPendingView] = useState<'customer' | 'product'>(() =>
+    sessionStorage.getItem('employeePageListing') === 'product' ? 'product' : 'customer')
+  useEffect(() => { sessionStorage.setItem('employeePageListing', pendingView) }, [pendingView])
   // Which listings the business shows (Tenant Admin → Employees → Other)
   const [pendingViews, setPendingViews] = useState({ byCustomer: true, byProduct: true })
 
@@ -388,6 +394,7 @@ export default function TimeEntrySimple() {
         setEmployee(emp)
         if (emp.language) setLang(emp.language)
         if (!emp.pages.timeReporting) setTab('orders')
+        else if (!emp.pages.pendingOrders) setTab('time')
 
         // Clean URL (remove token) without needing a manual reload
         navigate('/time-entry-simple', { replace: true })
@@ -405,6 +412,7 @@ export default function TimeEntrySimple() {
       setEmployee(emp)
       if (emp.language) setLang(emp.language)
       if (!emp.pages.timeReporting) setTab('orders')
+      else if (!emp.pages.pendingOrders) setTab('time')
 
       if (emp.pages.timeReporting) await loadTodayEntry()
     } catch (e: any) {
@@ -438,8 +446,10 @@ export default function TimeEntrySimple() {
   // every 60 s while it is on screen. Silent: the open tab's data is refreshed in
   // place; a deactivated employee gets the no-session screen, a page taken away
   // loses its tab. No connection or a server error leaves the page as it is.
-  async function checkAccess() {
-    if (await reloadIfNewVersion()) return
+  async function checkAccess(allowReload = false) {
+    // A new deploy means a full page load, so only at a moment the employee is not
+    // reading: coming back to the page (or a tab tap), never on the 60 s timer.
+    if (allowReload && await reloadIfNewVersion()) return
     let me: any
     try {
       const res = await fetchWithCreds(`${apiBase()}/api/employee-session`, { method: 'GET' })
@@ -476,12 +486,13 @@ export default function TimeEntrySimple() {
   const hasEmployee = !!employee
   useEffect(() => {
     if (!hasEmployee) return
-    const run = () => { if (document.visibilityState === 'visible') checkAccessRef.current() }
-    const timer = window.setInterval(run, 60_000)
-    document.addEventListener('visibilitychange', run)
+    const onTimer = () => { if (document.visibilityState === 'visible') checkAccessRef.current(false) }
+    const onReturn = () => { if (document.visibilityState === 'visible') checkAccessRef.current(true) }
+    const timer = window.setInterval(onTimer, 60_000)
+    document.addEventListener('visibilitychange', onReturn)
     return () => {
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', run)
+      document.removeEventListener('visibilitychange', onReturn)
     }
   }, [hasEmployee])
 
@@ -946,8 +957,7 @@ const to = toLocalYMD(toDate)
           <p style={{ color: 'var(--text-secondary)' }}>{t.noPendingOrders}</p>
         ) : (
           pendingView === 'customer' ? (
-            // Customer | Product | Qty; the customer only on its first row, a line
-            // between customers.
+            // Customer | Product | Qty in fixed columns, a line between customers.
             <div className="pending-list pending-list--3col">
               <div className="pending-list__head">
                 <span>{t.colCustomer}</span>
@@ -955,13 +965,15 @@ const to = toLocalYMD(toDate)
                 <span>{t.colPendingQty}</span>
               </div>
               {pendingByCustomer.map(g => (
+                // One grid per customer: the name spans all its product rows, so a
+                // long name wraps alongside them instead of making a row taller.
                 <div key={g.customer} className="pending-list__group">
-                  {g.items.map((i, idx) => (
-                    <div key={i.product} className="pending-list__row">
-                      <span className="pending-list__customer">{idx === 0 ? g.customer : ''}</span>
-                      <span>{i.product}</span>
-                      <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
-                    </div>
+                  <span className="pending-list__customer" style={{ gridRow: `span ${g.items.length}` }}>{g.customer}</span>
+                  {g.items.map(i => (
+                    <Fragment key={i.product}>
+                      <span className="pending-list__cell">{i.product}</span>
+                      <span className="pending-list__cell pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                    </Fragment>
                   ))}
                 </div>
               ))}
@@ -973,7 +985,7 @@ const to = toLocalYMD(toDate)
                 <span>{t.colPendingQty}</span>
               </div>
               {pendingByProduct.map(i => (
-                <div key={i.product} className="pending-list__row pending-list__row--lined">
+                <div key={i.product} className="pending-list__row">
                   <span>{i.product}</span>
                   <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
                 </div>
