@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import {
   DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor,
   useSensor, useSensors, type DragEndEvent,
@@ -9,6 +9,7 @@ import {
 } from '@dnd-kit/sortable'
 import { restrictToVerticalAxis, restrictToParentElement } from '@dnd-kit/modifiers'
 import { CSS } from '@dnd-kit/utilities'
+import { dragLog, initDragDebug } from '../lib/dragDebug'
 
 const MOVE_PX = 6          // movement that turns a press into a drag attempt
 const HOLD_MS = 250        // the mouse hold that picks a row up (touch: 400)
@@ -42,11 +43,13 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
   // the browser fires after it is swallowed and opening needs a new click.
   const press = useRef({ x: 0, y: 0, at: 0, moved: false })
   const lastDragEnd = useRef(0)
+  useEffect(() => { initDragDebug() }, [])
 
   if (!enabled) return <div>{items.map(i => <div key={i.id}>{renderItem(i)}</div>)}</div>
 
   function onDragEnd(e: DragEndEvent) {
     lastDragEnd.current = Date.now()
+    dragLog(`dnd onDragEnd over=${e.over ? 'yes' : 'no'}`)
     const { active, over } = e
     if (!over || active.id === over.id) return
     const ids = items.map(i => i.id)
@@ -61,8 +64,9 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+      onDragStart={() => dragLog('dnd onDragStart (row lifted)')}
       onDragEnd={onDragEnd}
-      onDragCancel={() => { lastDragEnd.current = Date.now() }}
+      onDragCancel={() => { lastDragEnd.current = Date.now(); dragLog('dnd onDragCancel') }}
     >
       <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
         <div
@@ -77,6 +81,7 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
               Date.now() - lastDragEnd.current < AFTER_DRAG_MS ||
               p.moved ||
               (p.at > 0 && Date.now() - p.at >= HOLD_MS)
+            dragLog(`guard: sinceDrop=${Date.now() - lastDragEnd.current}ms moved=${p.moved} held=${p.at ? Date.now() - p.at : -1}ms -> ${sortingGesture ? 'BLOCK' : 'allow'}`)
             press.current = { x: 0, y: 0, at: 0, moved: false }
             if (sortingGesture) { e.preventDefault(); e.stopPropagation() }
           }}
