@@ -5,11 +5,13 @@
 // Tenant Admin → Employees → Other. Unset keys take BUILTIN: time reporting on,
 // pending orders off.
 //
-// Per employee: employees.external_pages (db/87) holds only the EXCEPTIONS to the
-// tenant default, e.g. { "pendingOrders": false }. An employee without an exception
-// follows the tenant, so turning a page on for the tenant gives it to everyone who
-// has not been unticked. Every employee starts with '{}', so nobody loses time
-// reporting when this ships.
+// The tenant setting is the master switch: a page turned off there is off for every
+// employee, whatever their profile says. A page turned on there is on for every
+// employee except those unticked on their profile.
+//
+// Per employee: employees.external_pages (db/87) holds only those opt-outs, e.g.
+// { "pendingOrders": false }. A stored `true` (older data) changes nothing. Every
+// employee starts with '{}', so nobody loses time reporting when this ships.
 //
 // Mirrored for display in src/lib/tenantConfig.ts (getEmployeePageDefaults).
 
@@ -23,17 +25,18 @@ export function tenantPageDefaults(uiConfig) {
 
 export function effectivePages(defaults, overrides) {
   const o = overrides && typeof overrides === 'object' ? overrides : {}
-  return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k, typeof o[k] === 'boolean' ? o[k] : defaults[k]]))
+  return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k, defaults[k] === true && o[k] !== false]))
 }
 
-/** The exceptions to store so the employee ends up with `wanted`. Keys not in
- *  `wanted` keep their current exception. */
+/** The opt-outs to store so the employee ends up with `wanted`. A page the tenant
+ *  has turned off cannot be set per employee: its key is left as it was. Keys not
+ *  in `wanted` keep their current value. */
 export function overridesFor(defaults, current, wanted) {
   const out = { ...(current && typeof current === 'object' ? current : {}) }
   for (const k of EMPLOYEE_PAGES) {
-    if (typeof wanted?.[k] !== 'boolean') continue
-    if (wanted[k] === defaults[k]) delete out[k]
-    else out[k] = wanted[k]
+    if (typeof wanted?.[k] !== 'boolean' || !defaults[k]) continue
+    if (wanted[k]) delete out[k]
+    else out[k] = false
   }
   return out
 }

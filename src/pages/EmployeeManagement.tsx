@@ -77,6 +77,10 @@ export default function EmployeeManagement() {
   const [active, setActive] = useState(true)
   const [language, setLanguage] = useState<EmployeeLanguage>('es')
   const [pages, setPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false })
+  // Pages the tenant has turned on (Tenant Admin → Employees → Other); only these
+  // can be given or taken away per employee.
+  const tenantPageDefaults = getEmployeePageDefaults(user?.tenantId)
+  const tenantPages = EMPLOYEE_PAGES.filter(p => tenantPageDefaults[p])
   const [notes, setNotes] = useState('')
   
   // Salary history options
@@ -722,11 +726,13 @@ export default function EmployeeManagement() {
             />
           </div>
 
-          {/* External employee pages; ticked by default as set in Tenant Admin */}
+          {/* External employee pages: only those turned on in Tenant Admin can be
+              given; each is ticked unless the employee has been left out */}
+          {tenantPages.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <label>{t('employees.externalPages')}</label>
             <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-              {EMPLOYEE_PAGES.map(p => (
+              {tenantPages.map(p => (
                 <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <input
                     type="checkbox"
@@ -739,6 +745,7 @@ export default function EmployeeManagement() {
               ))}
             </div>
           </div>
+          )}
 
           {/* Language of the external employee page; one is always ticked */}
           <div style={{ marginTop: 12 }}>

@@ -53,7 +53,8 @@ export interface TenantConfig {
      *  the external employee page. 'tenant' = the tenant's own language. */
     employeeLanguage?: EmployeeLanguageSetting
     /** Tenant Admin > Employees > Other: the external employee pages every
-     *  employee has unless unticked on their profile. See getEmployeePageDefaults(). */
+     *  employee has unless unticked on their profile; a page off here is off for
+     *  everyone. See getEmployeePageDefaults(). */
     employeePages?: Partial<EmployeePages>
   }
   booking: {
@@ -268,11 +269,12 @@ export function employeePageDefaultsFrom(ui: { employeePages?: Partial<EmployeeP
 export function getEmployeePageDefaults(tenantId: string | null | undefined): EmployeePages {
   return employeePageDefaultsFrom(getTenantConfig(tenantId).ui)
 }
-/** An employee's pages: their stored exceptions over the tenant default. */
+/** An employee's pages: on only when the tenant has the page on and the employee
+ *  has not been unticked. The tenant setting is the master switch. */
 export function employeePagesOf(defaults: EmployeePages, overrides: unknown): EmployeePages {
   const o = (overrides && typeof overrides === 'object' ? overrides : {}) as Partial<EmployeePages>
   const out = { ...defaults }
-  for (const k of EMPLOYEE_PAGES) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean
+  for (const k of EMPLOYEE_PAGES) out[k] = defaults[k] === true && o[k] !== false
   return out
 }
 
