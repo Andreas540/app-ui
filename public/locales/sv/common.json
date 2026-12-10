@@ -282,7 +282,10 @@
     "salaryAppliedToHistory": "tillämpas på alla tidigare timmar",
     "salaryEffectiveFrom": "gäller från {{date}}",
     "optionalNotes": "Valfria anteckningar...",
-    "selectDate": "Välj ett datum"
+    "selectDate": "Välj ett datum",
+    "language": "Språk",
+    "languageEs": "Spanska",
+    "languageEn": "Engelska"
   },
   "production": {
     "sectionTitle": "Produktion",
@@ -1798,7 +1801,10 @@
       "breakFlexibleHint": "Den anställda trycker Starta paus när hen går och Avsluta paus när hen är tillbaka. Längden är tiden som går mellan de två trycken.",
       "breakFixed": "{{minutes}} minuters paus",
       "breakFixedHint": "Ett tryck registrerar hela {{minutes}} minuter. Inget att komma tillbaka från — avdraget gäller direkt och man behöver inte stämpla in igen.",
-      "breaksNoneHint": "Inga pausalternativ är valda, så inga pausknappar visas på den anställdas sida. Den som redan är på en paus kan fortfarande avsluta den."
+      "breaksNoneHint": "Inga pausalternativ är valda, så inga pausknappar visas på den anställdas sida. Den som redan är på en paus kan fortfarande avsluta den.",
+      "languageTitle": "Anställdas standardspråk",
+      "languageDesc": "Språket som är förvalt för en ny anställd. Det bestämmer vilket språk den anställdes sida (tidrapportering) öppnas på. Varje anställd kan ändras under Anställda.",
+      "languageSameAsTenant": "Samma som företaget"
     },
     "tabSecurity": "Säkerhet",
     "security": {

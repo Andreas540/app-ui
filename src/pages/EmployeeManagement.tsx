@@ -6,6 +6,8 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
+import { useAuth } from '../contexts/AuthContext'
+import { EMPLOYEE_LANGUAGES, getNewEmployeeLanguage, type EmployeeLanguage } from '../lib/tenantConfig'
 
 type Employee = {
   id: string
@@ -14,6 +16,8 @@ type Employee = {
   employee_code: string | null
   job_title: string | null
   hour_salary: number | string | null
+  /** Language of the external employee page (db/86). */
+  language?: string | null
   active: boolean
   notes: string | null
   created_at: string
@@ -43,6 +47,7 @@ export default function EmployeeManagement() {
   const { t } = useTranslation()
   const { timezone } = useLocale()
   const { fmtMoney } = useCurrency()
+  const { user } = useAuth()
 
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
@@ -68,6 +73,7 @@ export default function EmployeeManagement() {
   const [newJobTitleName, setNewJobTitleName] = useState('')
   const [savingJobTitle, setSavingJobTitle] = useState(false)
   const [active, setActive] = useState(true)
+  const [language, setLanguage] = useState<EmployeeLanguage>('es')
   const [notes, setNotes] = useState('')
   
   // Salary history options
@@ -239,6 +245,7 @@ export default function EmployeeManagement() {
       setNotes('')
       setSalaryOption('next')
       setSpecificDate(todayYMD(timezone))
+      setLanguage(getNewEmployeeLanguage(user?.tenantId, user?.tenant_default_language))
       setShowForm(true)
 
       const nextCode = await fetchNextEmployeeCode()
@@ -261,6 +268,7 @@ export default function EmployeeManagement() {
     setOriginalSalary(safeString(employee.hour_salary))
     setActive(employee.active)
     setNotes(safeString(employee.notes))
+    setLanguage(employee.language === 'en' ? 'en' : 'es')
     setSalaryOption('next')
     setSpecificDate(todayYMD(timezone))
     setShowForm(true)
@@ -308,6 +316,7 @@ export default function EmployeeManagement() {
         hour_salary: salaryNum,
         active,
         notes: notes.trim() || null,
+        language,
         // Include salary history options when editing and salary exists
         ...(editingId && salaryNum !== null ? {
           apply_to_history: salaryOption === 'history',
@@ -705,6 +714,24 @@ export default function EmployeeManagement() {
               rows={3}
               style={{ width: '100%', padding: 8, borderRadius: 8 }}
             />
+          </div>
+
+          {/* Language of the external employee page; one is always ticked */}
+          <div style={{ marginTop: 12 }}>
+            <label>{t('employees.language')}</label>
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+              {EMPLOYEE_LANGUAGES.map(l => (
+                <label key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={language === l}
+                    onChange={() => setLanguage(l)}
+                    style={{ width: 18, height: 18 }}
+                  />
+                  <span>{t(l === 'es' ? 'employees.languageEs' : 'employees.languageEn')}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div style={{ marginTop: 12 }}>

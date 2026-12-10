@@ -15,6 +15,8 @@ type Employee = {
    *  break, so a page left open from before a change cannot book a break that is
    *  now switched off — it just gets told no. */
   breaks: BreakOptions
+  /** The language the page opens in (the employee's, set in Employees). */
+  language: Language | null
 }
 
 type BreakOptions = {
@@ -317,6 +319,7 @@ export default function TimeEntrySimple() {
           ? me.breaks.fixed.map(Number).filter((m: number) => Number.isFinite(m) && m > 0)
           : [],
       },
+      language: me.language === 'en' || me.language === 'es' ? me.language : null,
     }
   }
 
@@ -344,6 +347,7 @@ export default function TimeEntrySimple() {
         // Immediately fetch session identity while we are still on this load.
         const emp = await fetchMe()
         setEmployee(emp)
+        if (emp.language) setLang(emp.language)
 
         // Clean URL (remove token) without needing a manual reload
         navigate('/time-entry-simple', { replace: true })
@@ -357,6 +361,7 @@ export default function TimeEntrySimple() {
       // No token: just use existing cookie session
       const emp = await fetchMe()
       setEmployee(emp)
+      if (emp.language) setLang(emp.language)
 
       await loadTodayEntry()
     } catch (e: any) {

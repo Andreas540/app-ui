@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
-import type { TimePagesLayout } from '../lib/tenantConfig'
+import type { TimePagesLayout, EmployeeLanguageSetting } from '../lib/tenantConfig'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -83,8 +83,16 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const [combinedDone, setCombinedDone] = useState('')
   const combinedChanged = combinedLoaded !== null && combinedLoaded !== combined
 
+  // Language ticked for a new employee on the external employee page (time
+  // reporting). Stored in tenants.ui_config; each employee keeps their own (db/86).
+  const [empLang, setEmpLang] = useState<EmployeeLanguageSetting>('tenant')
+  const [empLangLoaded, setEmpLangLoaded] = useState<EmployeeLanguageSetting | null>(null)
+  const [empLangSaving, setEmpLangSaving] = useState(false)
+  const [empLangDone, setEmpLangDone] = useState('')
+  const empLangChanged = empLangLoaded !== null && empLangLoaded !== empLang
+
   useEffect(() => { loadUsers() }, [])
-  useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting() } }, [subTab])
+  useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting(); loadEmpLangSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
   useEffect(() => { if (subTab === 'breaks') loadBreakSettings() }, [subTab])
@@ -219,6 +227,49 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
       alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
     } finally {
       setCombinedSaving(false)
+    }
+  }
+
+  async function loadEmpLangSetting() {
+    try {
+      setEmpLangDone('')
+      const cfg = await fetchUiConfig()
+      const saved = cfg.ui?.employeeLanguage
+      const value: EmployeeLanguageSetting = saved === 'es' || saved === 'en' ? saved : 'tenant'
+      setEmpLang(value)
+      setEmpLangLoaded(value)
+    } catch { /* leaves the default showing; nothing is saved without a click */ }
+  }
+
+  async function saveEmpLangSetting() {
+    if (!empLangChanged) return
+    try {
+      setEmpLangSaving(true)
+      // ui_config is saved whole: read the current copy and change only this key.
+      const cfg = await fetchUiConfig()
+      const updated = { ...cfg, ui: { ...(cfg.ui || {}), employeeLanguage: empLang } }
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'updateUiConfig', uiConfig: updated }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
+      }
+      // New Employee reads the default from userData, so it applies without a reload.
+      try {
+        const stored = JSON.parse(localStorage.getItem('userData') || '{}')
+        stored.uiConfig = updated
+        localStorage.setItem('userData', JSON.stringify(stored))
+      } catch { /* ignore */ }
+      refreshConfig()
+      setEmpLangLoaded(empLang)
+      setEmpLangDone(t('saved'))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
+    } finally {
+      setEmpLangSaving(false)
     }
   }
 
@@ -513,6 +564,46 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
             {combinedSaving ? t('saving') : t('saveChanges')}
           </button>
           {combinedDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{combinedDone}</span>}
+        </div>
+
+        <h4 style={{ marginTop: 32, marginBottom: 6 }}>{t('tenantAdmin.employees.languageTitle')}</h4>
+        <p style={{ marginTop: 0, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          {t('tenantAdmin.employees.languageDesc')}
+        </p>
+
+        <div style={{ marginBottom: 16, maxWidth: 480 }}>
+          <div className="seg-bar seg-bar--fill">
+            {([
+              ['tenant', 'tenantAdmin.employees.languageSameAsTenant'],
+              ['es', 'employees.languageEs'],
+              ['en', 'employees.languageEn'],
+            ] as const).map(([value, key]) => (
+              <button
+                key={value}
+                type="button"
+                className={`seg${empLang === value ? ' active' : ''}`}
+                onClick={() => { setEmpLangDone(''); setEmpLang(value) }}
+              >
+                {t(key)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            className={empLangChanged ? 'primary' : ''}
+            onClick={saveEmpLangSetting}
+            disabled={!empLangChanged || empLangSaving}
+            style={{
+              height: 36, padding: '0 20px', fontSize: 13,
+              opacity: empLangChanged ? 1 : 0.5,
+              cursor: empLangChanged ? 'pointer' : 'not-allowed',
+            }}
+          >
+            {empLangSaving ? t('saving') : t('saveChanges')}
+          </button>
+          {empLangDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{empLangDone}</span>}
         </div>
       </>)}
 

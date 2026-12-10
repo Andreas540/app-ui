@@ -49,6 +49,9 @@ export interface TenantConfig {
      *  old true, 'combined' is Time Reporting. Unset on tenants saved before it,
      *  which then fall back to the boolean. See getTimePagesLayout(). */
     timePagesLayout?: TimePagesLayout
+    /** Tenant Admin > Employees > Other: the language ticked for a new employee on
+     *  the external employee page. 'tenant' = the tenant's own language. */
+    employeeLanguage?: EmployeeLanguageSetting
   }
   booking: {
     serviceTypeLabel: string         // e.g. "Lesson", "Session", "Appointment"
@@ -244,6 +247,24 @@ export function isStockRemovable(p: { name?: string; category?: string | null; p
 }
 
 export type TimePagesLayout = 'separate' | 'sections' | 'combined'
+
+/** Languages of the external employee page (time reporting). */
+export type EmployeeLanguage = 'en' | 'es'
+export type EmployeeLanguageSetting = 'tenant' | EmployeeLanguage
+export const EMPLOYEE_LANGUAGES: EmployeeLanguage[] = ['es', 'en']
+
+/** The language ticked by default for a new employee. Mirrors
+ *  netlify/functions/utils/employee-language.mjs: a tenant language the page does
+ *  not have (e.g. Swedish) gives English. */
+export function getNewEmployeeLanguage(
+  tenantId: string | null | undefined,
+  tenantLanguage: string | null | undefined,
+): EmployeeLanguage {
+  const setting = getTenantConfig(tenantId).ui.employeeLanguage
+  if (setting === 'en' || setting === 'es') return setting
+  const own = String(tenantLanguage || '').slice(0, 2).toLowerCase()
+  return own === 'es' ? 'es' : 'en'
+}
 
 /** The tenant's chosen layout, whatever this user can access. */
 export function getTenantTimePagesLayout(tenantId: string | null | undefined): TimePagesLayout {

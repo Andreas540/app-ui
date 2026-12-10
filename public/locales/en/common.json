@@ -282,7 +282,10 @@
     "salaryAppliedToHistory": "applied to all previous hours",
     "salaryEffectiveFrom": "effective from {{date}}",
     "optionalNotes": "Optional notes...",
-    "selectDate": "Please select a date"
+    "selectDate": "Please select a date",
+    "language": "Language",
+    "languageEs": "Spanish",
+    "languageEn": "English"
   },
   "production": {
     "sectionTitle": "Production",
@@ -1798,7 +1801,10 @@
       "breakFlexibleHint": "The employee taps Start Break when they leave and End Break when they return. The length is whatever time passes between the two taps.",
       "breakFixed": "{{minutes}} minute break",
       "breakFixedHint": "One tap books a whole {{minutes}} minutes. Nothing to come back from — the deduction applies immediately and there is no need to clock back in.",
-      "breaksNoneHint": "No break options selected, so no break buttons appear on the employee page. An employee who is already on a break can still end it."
+      "breaksNoneHint": "No break options selected, so no break buttons appear on the employee page. An employee who is already on a break can still end it.",
+      "languageTitle": "Employees default language",
+      "languageDesc": "The language ticked for a new employee. It decides which language the employee page (time reporting) opens in. Each employee can be changed under Employees.",
+      "languageSameAsTenant": "Same as tenant"
     },
     "tabSecurity": "Security",
     "security": {
