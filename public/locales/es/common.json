@@ -288,7 +288,7 @@
     "languageEn": "Inglés",
     "externalPages": "Páginas del empleado",
     "page_timeReporting": "Registro de horas",
-    "page_pendingOrders": "Pedidos pendientes"
+    "page_pendingOrders": "Órdenes pendientes"
   },
   "production": {
     "sectionTitle": "Producción",
@@ -1809,15 +1809,15 @@
       "languageDesc": "El idioma marcado para un nuevo empleado. Decide en qué idioma se abre la página del empleado (registro de horas). Cada empleado se puede cambiar en Empleados.",
       "languageSameAsTenant": "Igual que la empresa",
       "pagesTitle": "Páginas externas de empleados",
-      "pagesDesc": "Las páginas que los empleados pueden abrir desde su enlace personal. Solo las páginas activadas aquí aparecen en los perfiles de los empleados en Empleados; una página desactivada aquí está desactivada para todos. El registro de horas está marcado para todos los empleados (desmárcalo en un perfil para excluir a alguien). Pedidos pendientes debe marcarse en el perfil de cada empleado que deba tenerlo.",
+      "pagesDesc": "Las páginas que los empleados pueden abrir desde su enlace personal. Solo las páginas activadas aquí aparecen en los perfiles de los empleados en Empleados; una página desactivada aquí está desactivada para todos. El registro de horas está marcado para todos los empleados (desmárcalo en un perfil para excluir a alguien). Órdenes pendientes debe marcarse en el perfil de cada empleado que deba tenerlo.",
       "pagesOffTitle": "¿Desactivar para todos los empleados?",
       "pagesOffText": "Todos los empleados perderán el acceso a: {{pages}}.",
       "pagesOffConfirm": "Desactivar",
-      "pendingViewsTitle": "Listados de pedidos pendientes",
-      "pendingViewsDesc": "Qué listados ven los empleados en la página de pedidos pendientes. Con solo uno, el selector se oculta. Siempre se muestra al menos uno.",
+      "pendingViewsTitle": "Listados de órdenes pendientes",
+      "pendingViewsDesc": "Qué listados ven los empleados en la página de órdenes pendientes. Con solo uno, el selector se oculta. Siempre se muestra al menos uno.",
       "pendingView_byCustomer": "Por cliente",
       "pendingView_byProduct": "Por producto",
-      "pendingViewsInactive": "No está en uso. Activa Pedidos pendientes en Páginas externas de empleados (arriba) para elegir los listados."
+      "pendingViewsInactive": "No está en uso. Activa Órdenes pendientes en Páginas externas de empleados (arriba) para elegir los listados."
     },
     "tabSecurity": "Seguridad",
     "security": {
@@ -1997,9 +1997,9 @@
     "sortByCustomer": "Ordenar por cliente",
     "printToPdf": "Imprimir a PDF",
     "selectOrders": "Seleccionar pedidos",
-    "allOrders": "Todos los pedidos",
-    "pendingOrders": "Pedidos pendientes",
-    "deliveredOrders": "Pedidos entregados",
+    "allOrders": "Todas las órdenes",
+    "pendingOrders": "Órdenes pendientes",
+    "deliveredOrders": "Órdenes entregadas",
     "sortNewestFirst": "Por fecha de pedido (más recientes primero)",
     "sortOldestFirst": "Por fecha de pedido (más antiguos primero)",
     "currentMonth": "Mes actual"
@@ -2527,13 +2527,13 @@
     "allowPopups": "Permite las ventanas emergentes para imprimir"
   },
   "notDeliveredPage": {
-    "title": "No entregado",
+    "title": "Órdenes pendientes",
     "byCustomer": "Por cliente",
     "byProduct": "Por producto",
     "colCustomer": "Cliente",
     "colProduct": "Producto",
     "colQty": "Cant.",
     "empty": "No hay nada pendiente de entrega.",
-    "loadFailed": "No se pudieron cargar los pedidos no entregados."
+    "loadFailed": "No se pudieron cargar las órdenes pendientes."
   }
 }
