@@ -1760,7 +1760,7 @@
       "defaultDesc": "Cómo se ordena la lista para todos, salvo que elijan otra cosa.",
       "customTitle": "Orden personalizado",
       "useCustom": "Usar orden personalizado",
-      "useCustomHelp": "Cuando está activo, el orden personalizado se aplica sobre la ordenación predeterminada. Se ignora mientras la lista de abajo esté vacía.",
+      "useCustomHelp": "Cuando está activo, se ofrece Personalizado en la página de la lista. El orden de abajo es el orden de la empresa del que todos parten; cada usuario puede luego arrastrar filas en la página de la lista para crear su propio orden, que se guarda para él en todos los dispositivos.",
       "orderedTitle": "Orden personalizado",
       "orderedHelp": "Estos aparecen primero, en este orden. El resto sigue después, ordenado según el valor predeterminado anterior.",
       "availableTitle": "Añadir al orden",
@@ -2440,7 +2440,12 @@
   },
   "sorting": {
     "custom": "Personalizado",
-    "editOrder": "Editar orden"
+    "editOrder": "Editar orden",
+    "dragHint": "Mantén pulsada una fila y arrástrala para moverla. Tu orden se guarda para ti en todos los dispositivos.",
+    "dragUnavailable": "Borra la búsqueda y pon el filtro en Todos para cambiar el orden.",
+    "dragUnavailableSearch": "Borra la búsqueda para cambiar el orden.",
+    "resetOwn": "Restablecer al orden predeterminado",
+    "saveFailed": "No se pudo guardar el orden."
   },
   "period": {
     "day": "Día",

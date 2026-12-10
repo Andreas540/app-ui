@@ -276,10 +276,38 @@ export type CustomerWithOwed = {
   owed_to_partners?: number
   owed_to_me: number
   sort_order?: number | null
+  /** This user's own position (db/89), when they have dragged the list */
+  user_sort_order?: number | null
 }
 
 /** Base sort is always a real comparator; custom order is an overlay on top of it. */
-export type ListSortSettings = { defaultSort: 'name' | 'owed'; useCustom: boolean }
+export type ListSortSettings = { defaultSort: 'name' | 'owed'; useCustom: boolean; hasUserOrder?: boolean }
+
+/** Save the calling user's own order of a list (every id, in order). db/89. */
+export async function saveUserListOrder(list: 'customers' | 'partners', ids: string[]) {
+  const res = await apiFetch(`${base}/api/user-list-sort`, {
+    method: 'POST',
+    headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+    body: JSON.stringify({ list, ids }),
+  })
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}))
+    throw new Error(d.error || `Failed to save order (status ${res.status})`)
+  }
+}
+
+/** Drop the calling user's own order: back to the company order. */
+export async function resetUserListOrder(list: 'customers' | 'partners') {
+  const res = await apiFetch(`${base}/api/user-list-sort`, {
+    method: 'DELETE',
+    headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+    body: JSON.stringify({ list }),
+  })
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}))
+    throw new Error(d.error || `Failed to reset order (status ${res.status})`)
+  }
+}
 
 export async function listCustomersWithOwed(q?: string) {
   const url = `${base}/api/customers` + (q ? `?q=${encodeURIComponent(q)}` : '')
@@ -300,6 +328,7 @@ export type PartnerWithOwed = {
   name: string
   total_owed: number
   sort_order?: number | null
+  user_sort_order?: number | null
 }
 
 export async function listPartnersWithOwed(q?: string) {

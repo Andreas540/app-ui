@@ -27,6 +27,7 @@ if (authz.error) {
 }
 
 const tenantId = authz.tenantId;
+const userId = authz.actingUserId ?? authz.userId;
 
 console.log('Loading customers for tenant:', tenantId);
 
@@ -44,10 +45,15 @@ console.log('Loading customers for tenant:', tenantId);
         COALESCE(t.total_return_credits, 0)::numeric(12,2)   AS total_return_credits,
         (COALESCE(t.total_issued_store_credit, 0) - COALESCE(t.total_redeemed_store_credit, 0))::numeric(12,2) AS available_store_credit,
         (COALESCE(t.total_orders, 0) - COALESCE(t.total_payments, 0) - COALESCE(t.total_return_credits, 0))::numeric(12,2) AS owed_to_me,
-        ts.sort_order
+        ts.sort_order,
+        us.sort_order AS user_sort_order
       FROM customers c
       LEFT JOIN tenant_customer_sort ts
         ON ts.customer_id = c.id AND ts.tenant_id = ${tenantId}
+      -- This user's own dragged order (db/89), layered on the company order above
+      LEFT JOIN user_list_sort us
+        ON us.item_id = c.id AND us.tenant_id = ${tenantId}
+       AND us.user_id = ${userId}::uuid AND us.list_name = 'customers'
       LEFT JOIN LATERAL (
         SELECT
           (SELECT COALESCE(SUM(oi.qty * oi.unit_price), 0)
@@ -106,11 +112,18 @@ console.log('Loading customers for tenant:', tenantId);
 
     // Returned on every fetch so admin changes apply without the user re-logging in.
     const [s] = await sql`SELECT default_customer_sort, customer_sort_use_custom FROM tenants WHERE id = ${tenantId}`;
+    // Whether this user has an order of their own (even if every row in it has since
+    // been deleted or hidden, so nothing in `rows` carries user_sort_order).
+    const [u] = await sql`
+      SELECT EXISTS (SELECT 1 FROM user_list_sort
+                      WHERE user_id = ${userId}::uuid AND tenant_id = ${tenantId}
+                        AND list_name = 'customers') AS has_own`;
 
     return cors(200, {
       customers: rows,
       defaultSort: s?.default_customer_sort ?? 'name',
       useCustom:   s?.customer_sort_use_custom ?? false,
+      hasUserOrder: u?.has_own === true,
       partner_totals: {
         owed: owedToPartners,
         paid: paidToPartners,
