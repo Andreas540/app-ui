@@ -2516,13 +2516,13 @@
     "allowPopups": "Please allow popups to print"
   },
   "notDeliveredPage": {
-    "title": "Not delivered",
+    "title": "Pending orders",
     "byCustomer": "By customer",
     "byProduct": "By product",
     "colCustomer": "Customer",
     "colProduct": "Product",
     "colQty": "Qty",
     "empty": "Nothing waiting for delivery.",
-    "loadFailed": "Could not load not delivered orders."
+    "loadFailed": "Could not load pending orders."
   }
 }

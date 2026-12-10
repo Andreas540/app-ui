@@ -15,7 +15,7 @@
   "createInvoice": "Skapa faktura",
   "newCost": "Kostnader",
   "supplyDemand": "Utbud och efterfrågan",
-  "notDeliveredNav": "Ej levererat",
+  "notDeliveredNav": "Väntande ordrar",
   "production": "Produktion",
   "warehouse": "Inventarie",
   "newOrderSupplier": "Inköpsordrar",

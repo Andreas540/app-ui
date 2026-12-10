@@ -17,7 +17,7 @@ export const AVAILABLE_FEATURES = {
 
   // Supply Chain
   'supply-chain':    { id: 'supply-chain',    name: 'Supply & Demand', route: '/supply-chain',        category: 'Supply', module: 'supply-chain' },
-  'not-delivered':   { id: 'not-delivered',   name: 'Not delivered',   route: '/not-delivered',       category: 'Supply', module: 'supply-chain' },
+  'not-delivered':   { id: 'not-delivered',   name: 'Pending orders',  route: '/not-delivered',       category: 'Supply', module: 'supply-chain' },
   production:        { id: 'production',      name: 'Production',      route: '/labor-production',    category: 'Supply', module: 'supply-chain' },
   warehouse:         { id: 'warehouse',       name: 'Warehouse',        route: '/warehouse',           category: 'Supply', module: 'supply-chain' },
   'supplier-orders': { id: 'supplier-orders', name: 'New Order (S)',    route: '/supplier-orders/new', category: 'Supply', module: 'supply-chain' },

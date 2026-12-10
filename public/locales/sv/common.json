@@ -2527,13 +2527,13 @@
     "allowPopups": "Tillåt popup-fönster för att skriva ut"
   },
   "notDeliveredPage": {
-    "title": "Ej levererat",
+    "title": "Väntande ordrar",
     "byCustomer": "Per kund",
     "byProduct": "Per produkt",
     "colCustomer": "Kund",
     "colProduct": "Produkt",
     "colQty": "Antal",
     "empty": "Inget väntar på leverans.",
-    "loadFailed": "Kunde inte hämta ej levererade ordrar."
+    "loadFailed": "Kunde inte hämta väntande ordrar."
   }
 }
