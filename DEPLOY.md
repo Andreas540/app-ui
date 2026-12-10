@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/88_order_due_date.sql` — adds `orders.due_date` (DATE, nullable). Run BEFORE go-live.
 
 **Applied to production:**
 - Believed current through `db/87_employee_external_pages.sql`.

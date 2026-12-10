@@ -659,7 +659,8 @@
     "coverageExpiresToday": "Expires today (based on order date)",
     "coverageExpired": "Expired {{days}} days ago (based on order date)",
     "stockRemoved": "Remove from inventory",
-    "stockRemovedStatus": "Removed from inventory"
+    "stockRemovedStatus": "Removed from inventory",
+    "dueDate": "Delivery due date"
   },
   "warehouse": {
     "title": "Adjust Inventory",

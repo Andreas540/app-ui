@@ -37,6 +37,7 @@ const TENANT_ID = authz.tenantId
         o.delivered_quantity,
         o.delivery_status,
         o.delivered_at,
+        o.due_date,
         o.notes,
         o.customer_id,
         o.product_cost,
@@ -327,8 +328,13 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
           product_cost = ${product_cost ?? null},
           shipping_cost = ${shipping_cost ?? null},
           exclude_from_revenue = ${exclude_from_revenue === true}
-      WHERE tenant_id = ${TENANT_ID} AND id = ${id}
-    `
+      WHERE tenant_id = ${TENANT_ID} AND id = ${id}`
+
+    // Delivery due date (db/88): only when the caller sends it, so other callers of
+    // this endpoint never clear it.
+    if (Object.prototype.hasOwnProperty.call(body, 'due_date')) {
+      await sql`UPDATE orders SET due_date = ${body.due_date || null} WHERE tenant_id = ${TENANT_ID} AND id = ${id}`
+    }
 
     // "Removed from inventory" (db/85): products ticked before this edit must be
     // re-synced too, so unticking or removing a line returns its stock.

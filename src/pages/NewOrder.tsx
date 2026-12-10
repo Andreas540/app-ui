@@ -75,6 +75,8 @@ export default function NewOrder() {
   const [orderDate, setOrderDate] = useState<string>(todayYMD(timezone))
   const [delivered, setDelivered] = useState(false)
   const [deliveredAt, setDeliveredAt] = useState<string>(todayYMD(timezone))
+  // Delivery due date (promised to the customer); a reminder only, empty = none
+  const [dueDate, setDueDate] = useState<string>('')
   const [notes, setNotes] = useState('')
 
   // Line items
@@ -757,7 +759,7 @@ export default function NewOrder() {
         )
       })}
 
-      {/* Order value | Fully delivered | Delivery date */}
+      {/* Order value | Due date */}
       <div className="row row-2col-mobile" style={{ marginTop: 12 }}>
         <div>
           <label>{t('orders.orderValue')}</label>
@@ -769,6 +771,14 @@ export default function NewOrder() {
             style={{ height: CONTROL_H, opacity: 0.9, color: Number.isFinite(totalOrderValue) && totalOrderValue < 0 ? 'var(--color-error)' : undefined }}
           />
         </div>
+        <div>
+          <label>{t('orders.dueDate')}</label>
+          <DateInput value={dueDate} onChange={setDueDate} style={{ height: CONTROL_H }} />
+        </div>
+      </div>
+
+      {/* Fully delivered | Delivery date (when delivered) */}
+      <div className="row row-2col-mobile" style={{ marginTop: 12 }}>
         <div>
           <label>{t('fullyDelivered')}</label>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
@@ -916,6 +926,7 @@ export default function NewOrder() {
               date: orderDate,
               delivered,
               delivered_at: delivered ? deliveredAt : null,
+              due_date: dueDate || null,
               discount: 0,
               notes: notes.trim() || undefined,
               product_cost: productCostToSend,

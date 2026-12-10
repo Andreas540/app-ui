@@ -54,6 +54,8 @@ export default function EditOrder() {
   const [orderDate, setOrderDate]     = useState<string>(todayYMD(timezone))
   const [delivered, setDelivered]     = useState(false)
   const [deliveredAt, setDeliveredAt] = useState<string>(todayYMD(timezone))
+  // Delivery due date (promised to the customer); a reminder only, empty = none
+  const [dueDate, setDueDate] = useState<string>('')
   const [notes, setNotes]             = useState('')
   const [paidAmount, setPaidAmount]   = useState(0)
 
@@ -99,6 +101,7 @@ export default function EditOrder() {
         setOrderDate(order.order_date)
         setDelivered(order.delivered)
         setDeliveredAt(order.delivered_at || todayYMD(timezone))
+        setDueDate(order.due_date ? String(order.due_date).slice(0, 10) : '')
         setNotes(order.notes || '')
         setPaidAmount(Number(order.paid_amount) || 0)
 
@@ -346,6 +349,7 @@ export default function EditOrder() {
           date:           orderDate,
           delivered,
           delivered_at:   delivered ? deliveredAt : null,
+          due_date:       dueDate || null,
           notes:          notes.trim() || undefined,
           product_cost:   productCostToSend,
           shipping_cost:  shippingCostToSend,
@@ -666,7 +670,7 @@ export default function EditOrder() {
         </button>
       </div>
 
-      {/* Order value | Delivered */}
+      {/* Order value | Due date */}
       <div className="row row-2col-mobile" style={{ marginTop: 12 }}>
         <div>
           <label>{t('orders.orderValueUSD')}</label>
@@ -678,6 +682,14 @@ export default function EditOrder() {
             style={{ height: CONTROL_H, opacity: 0.9 }}
           />
         </div>
+        <div>
+          <label>{t('orders.dueDate')}</label>
+          <DateInput value={dueDate} onChange={setDueDate} style={{ height: CONTROL_H }} />
+        </div>
+      </div>
+
+      {/* Fully delivered | Delivery date (when delivered) */}
+      <div className="row row-2col-mobile" style={{ marginTop: 12 }}>
         <div style={{ display: 'flex', alignItems: 'end' }}>
           <label style={{ width: '100%' }}>
             {t('fullyDelivered')}

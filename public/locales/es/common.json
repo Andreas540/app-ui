@@ -659,7 +659,8 @@
     "coverageExpiresToday": "Vence hoy (basado en fecha de pedido)",
     "coverageExpired": "Venció hace {{days}} días (basado en fecha de pedido)",
     "stockRemoved": "Retirar del inventario",
-    "stockRemovedStatus": "Retirado del inventario"
+    "stockRemovedStatus": "Retirado del inventario",
+    "dueDate": "Fecha límite de entrega"
   },
   "warehouse": {
     "title": "Ajustar Inventario",
