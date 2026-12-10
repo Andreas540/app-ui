@@ -73,7 +73,16 @@ export async function handler(event) {
       ORDER BY LOWER(COALESCE(c.name, '')), LOWER(p.name)
     `
 
+    // Which listings the business shows (Tenant Admin → Employees → Other →
+    // Pending orders listings, ui_config.ui.pendingOrdersViews). Default both;
+    // never neither.
+    const cfg = await sql`SELECT ui_config FROM tenants WHERE id = ${TENANT_ID}::uuid LIMIT 1`.catch(() => [])
+    const v = cfg[0]?.ui_config?.ui?.pendingOrdersViews || {}
+    let views = { byCustomer: v.byCustomer !== false, byProduct: v.byProduct !== false }
+    if (!views.byCustomer && !views.byProduct) views = { byCustomer: true, byProduct: true }
+
     return cors(200, {
+      views,
       rows: rows.map(r => ({ customer: r.customer, product: r.product, qty: Number(r.qty) })),
     }, event)
   } catch (e) {

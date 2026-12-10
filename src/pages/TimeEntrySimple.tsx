@@ -264,6 +264,8 @@ export default function TimeEntrySimple() {
   const [pendingRows, setPendingRows] = useState<{ customer: string; product: string; qty: number }[] | null>(null)
   const [pendingFailed, setPendingFailed] = useState(false)
   const [pendingView, setPendingView] = useState<'customer' | 'product'>('customer')
+  // Which listings the business shows (Tenant Admin → Employees → Other)
+  const [pendingViews, setPendingViews] = useState({ byCustomer: true, byProduct: true })
 
   const navigate = useNavigate()
   const params = useParams<{ token?: string }>()
@@ -410,12 +412,32 @@ export default function TimeEntrySimple() {
     }
   }
 
+  // A page left open keeps running the code it loaded. When a new deploy has gone
+  // out (/version.json, written by the build, differs from this code's build id),
+  // reload once to pick it up. Once per build, so a stale cache can never loop.
+  async function reloadIfNewVersion(): Promise<boolean> {
+    if (import.meta.env.DEV) return false
+    try {
+      const r = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (!r.ok) return false
+      const build = (await r.json())?.build
+      if (typeof build !== 'string' || build === __BUILD_ID__) return false
+      if (sessionStorage.getItem('employeePageReloadedFor') === build) return false
+      sessionStorage.setItem('employeePageReloadedFor', build)
+      window.location.reload()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   // Background check, so a change reaches an open page without the employee
   // doing anything: on return to the page (phone unlocked, app switched back) and
   // every 60 s while it is on screen. Silent: the open tab's data is refreshed in
   // place; a deactivated employee gets the no-session screen, a page taken away
   // loses its tab. No connection or a server error leaves the page as it is.
   async function checkAccess() {
+    if (await reloadIfNewVersion()) return
     let me: any
     try {
       const res = await fetchWithCreds(`${apiBase()}/api/employee-session`, { method: 'GET' })
@@ -467,6 +489,7 @@ export default function TimeEntrySimple() {
   // Tapping the open tab refreshes it too.
   async function openTab(next: 'time' | 'orders') {
     setTab(next)
+    if (await reloadIfNewVersion()) return
     try {
       const emp = await fetchMe()
       const allowed = next === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders
@@ -489,6 +512,14 @@ export default function TimeEntrySimple() {
       if (!res.ok) { setPendingFailed(true); return }
       const data = await res.json()
       setPendingRows(Array.isArray(data?.rows) ? data.rows : [])
+      const v = {
+        byCustomer: data?.views?.byCustomer !== false,
+        byProduct: data?.views?.byProduct !== false,
+      }
+      setPendingViews(v)
+      // Only one listing: show that one
+      if (!v.byCustomer) setPendingView('product')
+      else if (!v.byProduct) setPendingView('customer')
       setPendingFailed(false)
     } catch {
       setPendingFailed(true)
@@ -896,14 +927,16 @@ const to = toLocalYMD(toDate)
       )}
 
       {showOrders && (<>
-        <div className="seg-bar seg-bar--fill" style={{ marginTop: 8, marginBottom: 12 }}>
-          <button type="button" className={`seg${pendingView === 'customer' ? ' active' : ''}`} onClick={() => setPendingView('customer')}>
-            {t.byCustomer}
-          </button>
-          <button type="button" className={`seg${pendingView === 'product' ? ' active' : ''}`} onClick={() => setPendingView('product')}>
-            {t.byProduct}
-          </button>
-        </div>
+        {pendingViews.byCustomer && pendingViews.byProduct && (
+          <div className="seg-bar seg-bar--fill" style={{ marginTop: 8, marginBottom: 12 }}>
+            <button type="button" className={`seg${pendingView === 'customer' ? ' active' : ''}`} onClick={() => setPendingView('customer')}>
+              {t.byCustomer}
+            </button>
+            <button type="button" className={`seg${pendingView === 'product' ? ' active' : ''}`} onClick={() => setPendingView('product')}>
+              {t.byProduct}
+            </button>
+          </div>
+        )}
 
         {pendingRows === null ? (
           <p style={{ color: 'var(--text-secondary)' }}>{pendingFailed ? t.pendingLoadFailed : t.loading}</p>

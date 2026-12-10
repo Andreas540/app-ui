@@ -1812,7 +1812,11 @@
       "pagesDesc": "Sidorna varje anställd får via sin personliga länk. En sida som slås på här ges till alla anställda; för att utesluta någon, bocka ur den på deras profil under Anställda. Nya anställda får sidorna som är ibockade här.",
       "pagesOffTitle": "Stänga av för alla anställda?",
       "pagesOffText": "Alla anställda som inte har justerats individuellt förlorar åtkomst till: {{pages}}.",
-      "pagesOffConfirm": "Stäng av"
+      "pagesOffConfirm": "Stäng av",
+      "pendingViewsTitle": "Listor för väntande ordrar",
+      "pendingViewsDesc": "Vilka listor anställda ser på sidan Väntande ordrar. Med bara en visas ingen växlare. Minst en visas alltid.",
+      "pendingView_byCustomer": "Per kund",
+      "pendingView_byProduct": "Per produkt"
     },
     "tabSecurity": "Säkerhet",
     "security": {

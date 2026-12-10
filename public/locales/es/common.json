@@ -1812,7 +1812,11 @@
       "pagesDesc": "Las páginas que cada empleado recibe en su enlace personal. Una página activada aquí se da a todos los empleados; para excluir a alguien, desmárcala en su perfil en Empleados. Los nuevos empleados reciben las páginas marcadas aquí.",
       "pagesOffTitle": "¿Desactivar para todos los empleados?",
       "pagesOffText": "Todos los empleados que no se hayan ajustado individualmente perderán el acceso a: {{pages}}.",
-      "pagesOffConfirm": "Desactivar"
+      "pagesOffConfirm": "Desactivar",
+      "pendingViewsTitle": "Listados de pedidos pendientes",
+      "pendingViewsDesc": "Qué listados ven los empleados en la página de pedidos pendientes. Con solo uno, el selector se oculta. Siempre se muestra al menos uno.",
+      "pendingView_byCustomer": "Por cliente",
+      "pendingView_byProduct": "Por producto"
     },
     "tabSecurity": "Seguridad",
     "security": {

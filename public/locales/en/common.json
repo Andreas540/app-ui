@@ -1812,7 +1812,11 @@
       "pagesDesc": "The pages every employee gets on their personal link. A page turned on here is given to all employees; to leave someone out, untick it on their profile under Employees. New employees get the pages ticked here.",
       "pagesOffTitle": "Turn off for all employees?",
       "pagesOffText": "Every employee who has not been adjusted individually will lose access to: {{pages}}.",
-      "pagesOffConfirm": "Turn off"
+      "pagesOffConfirm": "Turn off",
+      "pendingViewsTitle": "Pending orders listings",
+      "pendingViewsDesc": "Which listings employees see on the Pending orders page. With only one, the toggle is hidden. At least one is always shown.",
+      "pendingView_byCustomer": "By customer",
+      "pendingView_byProduct": "By product"
     },
     "tabSecurity": "Security",
     "security": {
