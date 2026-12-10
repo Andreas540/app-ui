@@ -172,10 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/86_employee_language.sql` — adds `employees.language` (default 'es'). Run BEFORE go-live.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/85_order_stock_removed.sql`.
+- Believed current through `db/86_employee_language.sql`.
+- `db/86_employee_language.sql` — applied 2026-12-10 before merge; confirmed by the 2026-12-10 schema dump (`language text DEFAULT 'es' NOT NULL`).
 - `db/85_order_stock_removed.sql` — applied 2026-12-08, column verified (boolean, default false); `fk_warehouse_deliveries_order_id` verified ON DELETE CASCADE.
 - `db/84_cash_edit_rights.sql` — applied 2026-12-08, column verified (boolean, default true).
 - `db/83_drop_supplier_receipt_trigger.sql` — applied 2026-12-07, trigger verified gone.

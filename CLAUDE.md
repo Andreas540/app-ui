@@ -12,14 +12,11 @@ against production without explicit per-migration approval), and the migration l
 live database actually contains. There is no migration ledger, so nothing in this repo
 can confirm which migrations have been run.
 
-Known gaps as of 2026-11-24:
+Known gaps as of 2026-12-10:
 
-- `db/00_live_schema_dump.sql` is real `pg_dump` output, generated 2026-11-06 at
-  migration high-water mark 70. It therefore does NOT contain migrations 71 and later
-  — among them `74_time_entry_breaks`, `75_breaks_outside_shift` and
-  `78_break_duration_minutes`, so its `calculate_time_entry_totals` is the version
-  from before breaks existed. Run `npm run schema:check` for the current gap rather
-  than trusting this line.
+- `db/00_live_schema_dump.sql` is real `pg_dump` output, regenerated 2026-12-10 at
+  migration high-water mark 86. Any migration added after that is not in it. Run
+  `npm run schema:check` for the current gap rather than trusting this line.
 - `db/01_schema_historical_2026-03-25.sql` is a retired hand-written snapshot, ~60
   migrations stale. Do not read it as current.
 

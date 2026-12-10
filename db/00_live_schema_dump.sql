@@ -2,10 +2,10 @@
 -- GENERATED FILE — do not edit by hand.
 -- Regenerate with: npm run schema:dump
 --
--- Generated:            2026-11-06 17:59 UTC
--- Highest migration in db/ at generation time: 70
+-- Generated:            2026-12-10 15:29 UTC
+-- Highest migration in db/ at generation time: 86
 --
--- If db/ now contains a migration numbered above 70, this dump is
+-- If db/ now contains a migration numbered above 86, this dump is
 -- behind and must be regenerated before being trusted. Even when current,
 -- verify behaviour-critical things (trigger bodies, constraints, column
 -- types) against the live database — see CLAUDE.md.
@@ -15,9 +15,9 @@
 -- PostgreSQL database dump
 --
 
-\restrict UpcYZbuSBok6l2WDgsFU3KDayW1A2PXGjM9TMjFj1URWWtiPrhAfIkqijHqR3LE
+\restrict pYfCJgIbXYhNwMa3aXRL59qSabNt38H8s68B3fokWSUwQbWA47rjLn7eHa0OeJ4
 
--- Dumped from database version 17.11 (9045acd)
+-- Dumped from database version 17.12 (8929cf4)
 -- Dumped by pg_dump version 18.3
 
 SET statement_timeout = 0;
@@ -360,23 +360,64 @@ DECLARE
   emp_hour_salary NUMERIC(10, 2);
   calculated_hours NUMERIC(10, 4);
   work_date_ny DATE;
+  effective_breaks INTEGER;
 BEGIN
-  -- Calculate hours if both start_time and end_time are provided
+  SELECT COALESCE(SUM(
+    CASE
+      -- Entered by a manager (db/78). No times, so nothing to subtract — the
+      -- number is the break.
+      WHEN b.duration_minutes IS NOT NULL THEN b.duration_minutes::numeric
+      WHEN b.break_end >= b.break_start
+        THEN EXTRACT(EPOCH FROM (b.break_end - b.break_start)) / 60.0
+      ELSE EXTRACT(EPOCH FROM (b.break_end - b.break_start + INTERVAL '24 hours')) / 60.0
+    END
+  ), 0)::INTEGER
+  INTO effective_breaks
+  FROM public.time_entry_breaks b
+  WHERE b.tenant_id = NEW.tenant_id
+    AND b.time_entry_id = NEW.id
+    AND (
+      -- An entered break has no start time, so the pre-shift rule below cannot be
+      -- applied to it and it always counts. A manager entering a break against a
+      -- shift is already asserting it belongs to that shift.
+      b.duration_minutes IS NOT NULL
+      OR (
+        -- A closed break that started at or after the shift start (db/75). An open
+        -- break (break_end IS NULL) still deducts nothing until it is closed, and a
+        -- break left outside a corrected shift stops counting without being erased.
+        b.break_end IS NOT NULL
+        AND (
+          NEW.start_time IS NULL
+          OR b.break_start >= NEW.start_time
+          -- NEW in 79: a shift that runs past midnight (end before start on the
+          -- clock). A break taken after midnight reads as "before" the start, so it
+          -- also counts when it started before the clock-out.
+          OR (
+            NEW.end_time IS NOT NULL
+            AND NEW.end_time < NEW.start_time
+            AND b.break_start < NEW.end_time
+          )
+        )
+      )
+    );
+
+  NEW.break_minutes := effective_breaks;
+
   IF NEW.start_time IS NOT NULL AND NEW.end_time IS NOT NULL THEN
-    -- Calculate difference in hours (handles overnight shifts)
     IF NEW.end_time >= NEW.start_time THEN
       calculated_hours := EXTRACT(EPOCH FROM (NEW.end_time - NEW.start_time)) / 3600.0;
     ELSE
-      -- Overnight shift: add 24 hours
       calculated_hours := EXTRACT(EPOCH FROM (NEW.end_time - NEW.start_time + INTERVAL '24 hours')) / 3600.0;
     END IF;
-    
+
+    calculated_hours := GREATEST(calculated_hours - (effective_breaks / 60.0), 0);
+
     NEW.total_hours := calculated_hours;
-    
-    -- Convert work_date to New York timezone for proper date boundary matching
+
+    -- Pre-existing hardcoded EST, left alone deliberately: it belongs to the
+    -- salary-history lookup, not to this change.
     work_date_ny := (NEW.work_date::timestamp AT TIME ZONE 'America/New_York')::date;
-    
-    -- Get salary from history based on work_date (most recent effective salary on or before work_date)
+
     SELECT sch.salary INTO emp_hour_salary
     FROM salary_cost_history sch
     WHERE sch.tenant_id = NEW.tenant_id
@@ -384,26 +425,23 @@ BEGIN
       AND (sch.effective_from AT TIME ZONE 'America/New_York')::date <= work_date_ny
     ORDER BY sch.effective_from DESC
     LIMIT 1;
-    
-    -- If no history found, fall back to current employee hour_salary
+
     IF emp_hour_salary IS NULL THEN
       SELECT hour_salary INTO emp_hour_salary
       FROM employees
       WHERE id = NEW.employee_id AND tenant_id = NEW.tenant_id;
     END IF;
-    
-    -- Calculate salary if employee has hour_salary set
+
     IF emp_hour_salary IS NOT NULL THEN
       NEW.salary := calculated_hours * emp_hour_salary;
     ELSE
       NEW.salary := NULL;
     END IF;
   ELSE
-    -- If we don't have both times, set both to NULL
     NEW.total_hours := NULL;
     NEW.salary := NULL;
   END IF;
-  
+
   RETURN NEW;
 END;
 $$;
@@ -590,62 +628,6 @@ BEGIN
 
   END IF;
   RETURN NEW;
-END;
-$$;
-
-
---
--- Name: handle_supplier_order_received(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.handle_supplier_order_received() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-    -- Handle UPDATE: only proceed if 'received' column actually changed
-    IF (TG_OP = 'UPDATE') THEN
-        IF (OLD.received IS DISTINCT FROM NEW.received) THEN
-            
-            -- If received changed to TRUE, create positive entries (receiving into warehouse)
-            IF NEW.received = TRUE THEN
-                INSERT INTO warehouse_deliveries (
-                    tenant_id, date, supplier_manual_delivered, product, customer,
-                    qty, order_supplier_id, product_id
-                )
-                SELECT 
-                    NEW.tenant_id, 
-                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date,
-                    'S', p.name, NULL,
-                    ois.qty, NEW.id, p.id
-                FROM order_items_suppliers ois
-                JOIN products p ON ois.product_id = p.id
-                WHERE ois.order_id = NEW.id;
-                
-            -- If received changed to FALSE, just delete all entries for this supplier order
-            ELSIF NEW.received = FALSE THEN
-                DELETE FROM warehouse_deliveries 
-                WHERE order_supplier_id = NEW.id 
-                  AND supplier_manual_delivered = 'S';
-            END IF;
-        END IF;
-    
-    -- Handle INSERT: if supplier order is created with received = TRUE
-    ELSIF (TG_OP = 'INSERT' AND NEW.received = TRUE) THEN
-        INSERT INTO warehouse_deliveries (
-            tenant_id, date, supplier_manual_delivered, product, customer,
-            qty, order_supplier_id, product_id
-        )
-        SELECT 
-            NEW.tenant_id, 
-            (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date,
-            'S', p.name, NULL,
-            ois.qty, NEW.id, p.id
-        FROM order_items_suppliers ois
-        JOIN products p ON ois.product_id = p.id
-        WHERE ois.order_id = NEW.id;
-    END IF;
-    
-    RETURN NEW;
 END;
 $$;
 
@@ -863,6 +845,34 @@ BEGIN
   WHERE oi.order_id = NEW.id;
 
   RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: sync_time_entry_break_minutes(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sync_time_entry_break_minutes() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  target_entry UUID;
+  target_tenant UUID;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    target_entry  := OLD.time_entry_id;
+    target_tenant := OLD.tenant_id;
+  ELSE
+    target_entry  := NEW.time_entry_id;
+    target_tenant := NEW.tenant_id;
+  END IF;
+
+  UPDATE public.time_entries
+  SET updated_at = NOW()
+  WHERE id = target_entry AND tenant_id = target_tenant;
+
+  RETURN NULL;
 END;
 $$;
 
@@ -1450,6 +1460,37 @@ CREATE TABLE public.business_types (
 
 
 --
+-- Name: cash_transaction_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cash_transaction_log (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    action text NOT NULL,
+    changed_by_user_id uuid,
+    changed_by_name text,
+    acting_as_user_id uuid,
+    acting_as_name text,
+    changed_at timestamp with time zone DEFAULT now() NOT NULL,
+    before jsonb,
+    after jsonb,
+    CONSTRAINT cash_transaction_log_action_check CHECK ((action = ANY (ARRAY['create'::text, 'update'::text, 'delete'::text])))
+);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN id SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN tenant_id SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN transaction_id SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN action SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN changed_by_user_id SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN changed_by_name SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN acting_as_user_id SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN acting_as_name SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN changed_at SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN before SET (pg_attver=7640204632);
+ALTER TABLE ONLY public.cash_transaction_log ALTER COLUMN after SET (pg_attver=7640204632);
+
+
+--
 -- Name: cash_transactions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1807,6 +1848,18 @@ CREATE TABLE public.customers (
 
 
 --
+-- Name: employee_job_titles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.employee_job_titles (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: employee_sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1836,8 +1889,11 @@ CREATE TABLE public.employees (
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     share_token_hash text,
     share_token_created_at timestamp with time zone,
-    hour_salary numeric(10,2)
+    hour_salary numeric(10,2),
+    job_title text,
+    language text DEFAULT 'es'::text NOT NULL
 );
+ALTER TABLE ONLY public.employees ALTER COLUMN language SET (pg_attver=7705123512);
 
 
 --
@@ -2023,9 +2079,11 @@ CREATE TABLE public.order_items (
     covers_product_id uuid,
     covers_order_item_id uuid,
     unit_identifier text,
+    stock_removed boolean DEFAULT false NOT NULL,
     CONSTRAINT order_items_product_or_service CHECK (((product_id IS NOT NULL) OR (service_id IS NOT NULL))),
     CONSTRAINT order_items_qty_check CHECK ((qty > (0)::numeric))
 );
+ALTER TABLE ONLY public.order_items ALTER COLUMN stock_removed SET (pg_attver=7677815872);
 
 
 --
@@ -2654,6 +2712,37 @@ CREATE VIEW public.product_stock AS
 
 
 --
+-- Name: production_shortages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.production_shortages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    kind text NOT NULL,
+    description text,
+    material_id uuid,
+    qty numeric(12,2),
+    status text,
+    created_by text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT production_shortages_kind_check CHECK ((kind = ANY (ARRAY['misc'::text, 'material'::text]))),
+    CONSTRAINT production_shortages_kind_chk CHECK ((((kind = 'misc'::text) AND (description IS NOT NULL) AND (material_id IS NULL)) OR ((kind = 'material'::text) AND (material_id IS NOT NULL)))),
+    CONSTRAINT production_shortages_status_check CHECK ((status = ANY (ARRAY['ordered'::text, 'shipped'::text, 'received'::text])))
+);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN id SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN tenant_id SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN kind SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN description SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN material_id SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN qty SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN status SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN created_by SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN created_at SET (pg_attver=7524975936);
+ALTER TABLE ONLY public.production_shortages ALTER COLUMN updated_at SET (pg_attver=7524975936);
+
+
+--
 -- Name: provider_connections; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3071,8 +3160,10 @@ CREATE TABLE public.tenant_memberships (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     features jsonb,
     modules jsonb,
-    can_report_cash boolean DEFAULT true NOT NULL
+    can_report_cash boolean DEFAULT true NOT NULL,
+    can_edit_cash boolean DEFAULT true NOT NULL
 );
+ALTER TABLE ONLY public.tenant_memberships ALTER COLUMN can_edit_cash SET (pg_attver=7676178496);
 
 
 --
@@ -3158,9 +3249,21 @@ CREATE TABLE public.tenants (
     customer_sort_use_custom boolean DEFAULT false NOT NULL,
     default_partner_sort text DEFAULT 'name'::text NOT NULL,
     partner_sort_use_custom boolean DEFAULT false NOT NULL,
+    break_flexible_enabled boolean DEFAULT true NOT NULL,
+    break_fixed_minutes integer[] DEFAULT '{}'::integer[] NOT NULL,
+    idle_logout_minutes integer DEFAULT 90 NOT NULL,
+    time_approval_sort text DEFAULT 'name'::text NOT NULL,
+    time_approval_sort_desc boolean DEFAULT false NOT NULL,
     CONSTRAINT tenants_idle_lock_minutes_check CHECK (((idle_lock_minutes >= 5) AND (idle_lock_minutes <= 60))),
-    CONSTRAINT tenants_pin_length_check CHECK ((pin_length = ANY (ARRAY[4, 6])))
+    CONSTRAINT tenants_idle_logout_minutes_range CHECK (((idle_logout_minutes >= 5) AND (idle_logout_minutes <= 720))),
+    CONSTRAINT tenants_pin_length_check CHECK ((pin_length = ANY (ARRAY[4, 6]))),
+    CONSTRAINT tenants_time_approval_sort_chk CHECK ((time_approval_sort = ANY (ARRAY['name'::text, 'code'::text, 'salary'::text, 'role'::text, 'recent'::text])))
 );
+ALTER TABLE ONLY public.tenants ALTER COLUMN break_flexible_enabled SET (pg_attver=7399339928);
+ALTER TABLE ONLY public.tenants ALTER COLUMN break_fixed_minutes SET (pg_attver=7399341568);
+ALTER TABLE ONLY public.tenants ALTER COLUMN idle_logout_minutes SET (pg_attver=7400468384);
+ALTER TABLE ONLY public.tenants ALTER COLUMN time_approval_sort SET (pg_attver=7464819408);
+ALTER TABLE ONLY public.tenants ALTER COLUMN time_approval_sort_desc SET (pg_attver=7464821056);
 
 
 --
@@ -3205,6 +3308,18 @@ CREATE TABLE public.terminal_callbacks (
 
 
 --
+-- Name: time_approval_exclusions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.time_approval_exclusions (
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    employee_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: time_entries; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3222,8 +3337,37 @@ CREATE TABLE public.time_entries (
     notes text,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    salary numeric(10,2)
+    salary numeric(10,2),
+    approved_by_user_id uuid,
+    break_minutes integer DEFAULT 0 NOT NULL
 );
+ALTER TABLE ONLY public.time_entries ALTER COLUMN break_minutes SET (pg_attver=7354478664);
+
+
+--
+-- Name: time_entry_breaks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.time_entry_breaks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    time_entry_id uuid NOT NULL,
+    break_start time(0) without time zone,
+    break_end time(0) without time zone,
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    duration_minutes integer,
+    CONSTRAINT time_entry_breaks_duration_chk CHECK (((duration_minutes IS NULL) OR ((duration_minutes > 0) AND (duration_minutes <= 720)))),
+    CONSTRAINT time_entry_breaks_shape_chk CHECK ((((duration_minutes IS NULL) AND (break_start IS NOT NULL)) OR ((duration_minutes IS NOT NULL) AND (break_start IS NULL) AND (break_end IS NULL))))
+);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN id SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN tenant_id SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN time_entry_id SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN break_start SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN break_end SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN created_at SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN updated_at SET (pg_attver=7354586504);
+ALTER TABLE ONLY public.time_entry_breaks ALTER COLUMN duration_minutes SET (pg_attver=7428129360);
 
 
 --
@@ -3583,6 +3727,14 @@ ALTER TABLE ONLY public.business_types
 
 
 --
+-- Name: cash_transaction_log cash_transaction_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cash_transaction_log
+    ADD CONSTRAINT cash_transaction_log_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: cash_transactions cash_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3716,6 +3868,22 @@ ALTER TABLE ONLY public.customer_service_offers
 
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT customers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: employee_job_titles employee_job_titles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.employee_job_titles
+    ADD CONSTRAINT employee_job_titles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: employee_job_titles employee_job_titles_tenant_id_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.employee_job_titles
+    ADD CONSTRAINT employee_job_titles_tenant_id_name_key UNIQUE (tenant_id, name);
 
 
 --
@@ -4015,6 +4183,14 @@ ALTER TABLE ONLY public.product_cost_history
 
 
 --
+-- Name: production_shortages production_shortages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.production_shortages
+    ADD CONSTRAINT production_shortages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4271,11 +4447,35 @@ ALTER TABLE ONLY public.terminal_callbacks
 
 
 --
+-- Name: time_approval_exclusions time_approval_exclusions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.time_approval_exclusions
+    ADD CONSTRAINT time_approval_exclusions_pkey PRIMARY KEY (tenant_id, user_id, employee_id);
+
+
+--
 -- Name: time_entries time_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.time_entries
     ADD CONSTRAINT time_entries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: time_entries time_entries_tenant_id_id_uniq; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.time_entries
+    ADD CONSTRAINT time_entries_tenant_id_id_uniq UNIQUE (tenant_id, id);
+
+
+--
+-- Name: time_entry_breaks time_entry_breaks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.time_entry_breaks
+    ADD CONSTRAINT time_entry_breaks_pkey PRIMARY KEY (id);
 
 
 --
@@ -4406,6 +4606,20 @@ CREATE INDEX idx_pos_inventory_location ON pos.pos_inventory USING btree (tenant
 --
 
 CREATE INDEX idx_pos_locations_name ON pos.pos_locations USING btree (tenant_id, provider, location_name);
+
+
+--
+-- Name: cash_transaction_log_changed_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX cash_transaction_log_changed_idx ON public.cash_transaction_log USING btree (tenant_id, changed_at DESC);
+
+
+--
+-- Name: cash_transaction_log_tx_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX cash_transaction_log_tx_idx ON public.cash_transaction_log USING btree (tenant_id, transaction_id, changed_at);
 
 
 --
@@ -4630,6 +4844,13 @@ CREATE INDEX idx_customers_tenant_email ON public.customers USING btree (tenant_
 --
 
 CREATE INDEX idx_customers_tenant_phone ON public.customers USING btree (tenant_id, phone);
+
+
+--
+-- Name: idx_employee_job_titles_tenant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_employee_job_titles_tenant ON public.employee_job_titles USING btree (tenant_id, name);
 
 
 --
@@ -5053,10 +5274,24 @@ CREATE INDEX idx_tenants_features ON public.tenants USING gin (features);
 
 
 --
+-- Name: idx_time_approval_exclusions_lookup; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_time_approval_exclusions_lookup ON public.time_approval_exclusions USING btree (tenant_id, user_id);
+
+
+--
 -- Name: idx_time_entries_approved; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_time_entries_approved ON public.time_entries USING btree (tenant_id, approved, work_date DESC);
+
+
+--
+-- Name: idx_time_entries_approved_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_time_entries_approved_by_user ON public.time_entries USING btree (approved_by_user_id);
 
 
 --
@@ -5071,6 +5306,13 @@ CREATE INDEX idx_time_entries_employee_date ON public.time_entries USING btree (
 --
 
 CREATE INDEX idx_time_entries_tenant_date ON public.time_entries USING btree (tenant_id, work_date DESC);
+
+
+--
+-- Name: idx_time_entry_breaks_entry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_time_entry_breaks_entry ON public.time_entry_breaks USING btree (tenant_id, time_entry_id);
 
 
 --
@@ -5284,6 +5526,13 @@ CREATE INDEX pch_tenant_product_effective_idx ON public.product_cost_history USI
 
 
 --
+-- Name: production_shortages_tenant_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX production_shortages_tenant_created_idx ON public.production_shortages USING btree (tenant_id, created_at DESC);
+
+
+--
 -- Name: purchase_orders_tenant_po_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5365,6 +5614,13 @@ CREATE UNIQUE INDEX tenants_booking_slug_unique ON public.tenants USING btree (b
 --
 
 CREATE UNIQUE INDEX tenants_slug_uq ON public.tenants USING btree (slug) WHERE (slug IS NOT NULL);
+
+
+--
+-- Name: uniq_time_entry_breaks_one_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uniq_time_entry_breaks_one_open ON public.time_entry_breaks USING btree (time_entry_id) WHERE ((break_end IS NULL) AND (duration_minutes IS NULL));
 
 
 --
@@ -5543,10 +5799,24 @@ CREATE TRIGGER trg_suppliers_updated_at BEFORE UPDATE ON public.suppliers FOR EA
 
 
 --
+-- Name: time_entry_breaks trg_sync_time_entry_break_minutes; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_sync_time_entry_break_minutes AFTER INSERT OR DELETE OR UPDATE ON public.time_entry_breaks FOR EACH ROW EXECUTE FUNCTION public.sync_time_entry_break_minutes();
+
+
+--
 -- Name: time_entries trg_time_entries_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_time_entries_updated_at BEFORE UPDATE ON public.time_entries FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: time_entry_breaks trg_time_entry_breaks_updated_at; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_time_entry_breaks_updated_at BEFORE UPDATE ON public.time_entry_breaks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -5582,13 +5852,6 @@ CREATE TRIGGER trigger_set_supplier_order_dates BEFORE UPDATE ON public.orders_s
 --
 
 CREATE TRIGGER trigger_set_supplier_order_dates_insert BEFORE INSERT ON public.orders_suppliers FOR EACH ROW EXECUTE FUNCTION public.set_supplier_order_dates();
-
-
---
--- Name: orders_suppliers trigger_supplier_order_received; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER trigger_supplier_order_received AFTER INSERT OR UPDATE ON public.orders_suppliers FOR EACH ROW EXECUTE FUNCTION public.handle_supplier_order_received();
 
 
 --
@@ -5686,6 +5949,14 @@ ALTER TABLE ONLY public.bookings
 
 
 --
+-- Name: cash_transaction_log cash_transaction_log_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cash_transaction_log
+    ADD CONSTRAINT cash_transaction_log_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: cash_transactions cash_transactions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5771,6 +6042,14 @@ ALTER TABLE ONLY public.customers
 
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT customers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: employee_job_titles employee_job_titles_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.employee_job_titles
+    ADD CONSTRAINT employee_job_titles_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -6182,6 +6461,22 @@ ALTER TABLE ONLY public.product_cost_history
 
 
 --
+-- Name: production_shortages production_shortages_material_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.production_shortages
+    ADD CONSTRAINT production_shortages_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.products(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: production_shortages production_shortages_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.production_shortages
+    ADD CONSTRAINT production_shortages_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: products products_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6350,6 +6645,30 @@ ALTER TABLE ONLY public.tenant_module_quotas
 
 
 --
+-- Name: time_approval_exclusions time_approval_exclusions_employee_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.time_approval_exclusions
+    ADD CONSTRAINT time_approval_exclusions_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(id) ON DELETE CASCADE;
+
+
+--
+-- Name: time_approval_exclusions time_approval_exclusions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.time_approval_exclusions
+    ADD CONSTRAINT time_approval_exclusions_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: time_entry_breaks time_entry_breaks_entry_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.time_entry_breaks
+    ADD CONSTRAINT time_entry_breaks_entry_fk FOREIGN KEY (tenant_id, time_entry_id) REFERENCES public.time_entries(tenant_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: unit_coverage unit_coverage_coverage_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6482,5 +6801,5 @@ CREATE POLICY unit_coverage_tenant_isolation ON public.unit_coverage USING ((ten
 -- PostgreSQL database dump complete
 --
 
-\unrestrict UpcYZbuSBok6l2WDgsFU3KDayW1A2PXGjM9TMjFj1URWWtiPrhAfIkqijHqR3LE
+\unrestrict pYfCJgIbXYhNwMa3aXRL59qSabNt38H8s68B3fokWSUwQbWA47rjLn7eHa0OeJ4
 
