@@ -2525,5 +2525,15 @@
     "close": "Cerrar",
     "generated": "Generado: {{date}}",
     "allowPopups": "Permite las ventanas emergentes para imprimir"
+  },
+  "notDeliveredPage": {
+    "title": "No entregado",
+    "byCustomer": "Por cliente",
+    "byProduct": "Por producto",
+    "colCustomer": "Cliente",
+    "colProduct": "Producto",
+    "colQty": "Cant.",
+    "empty": "No hay nada pendiente de entrega.",
+    "loadFailed": "No se pudieron cargar los pedidos no entregados."
   }
 }

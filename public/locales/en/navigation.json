@@ -15,6 +15,7 @@
   "createInvoice": "Create Invoice",
   "newCost": "Costs",
   "supplyDemand": "Supply & Demand",
+  "notDeliveredNav": "Not delivered",
   "production": "Production",
   "warehouse": "Inventory",
   "newOrderSupplier": "Supply Orders",

@@ -2525,5 +2525,15 @@
     "close": "Stäng",
     "generated": "Skapad: {{date}}",
     "allowPopups": "Tillåt popup-fönster för att skriva ut"
+  },
+  "notDeliveredPage": {
+    "title": "Ej levererat",
+    "byCustomer": "Per kund",
+    "byProduct": "Per produkt",
+    "colCustomer": "Kund",
+    "colProduct": "Produkt",
+    "colQty": "Antal",
+    "empty": "Inget väntar på leverans.",
+    "loadFailed": "Kunde inte hämta ej levererade ordrar."
   }
 }

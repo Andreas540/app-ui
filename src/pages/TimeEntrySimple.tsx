@@ -1,8 +1,9 @@
 // src/pages/TimeEntrySimple.tsx
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { todayYMD, formatLongDate, clockMinutes, formatShiftEnd } from '../lib/time'
 import { RefreshIcon } from '../components/RefreshIcon'
+import PendingOrdersList from '../components/PendingOrdersList'
 
 type Employee = {
   id: string
@@ -846,25 +847,6 @@ const to = toLocalYMD(toDate)
     cursor: breakBusy ? 'wait' : 'pointer',
   }
 
-  // Pending orders, grouped. The server sends customer A–Z, product A–Z.
-  const pendingByCustomer = useMemo(() => {
-    const groups: { customer: string; items: { product: string; qty: number }[] }[] = []
-    for (const r of pendingRows ?? []) {
-      const last = groups[groups.length - 1]
-      if (last && last.customer === r.customer) last.items.push({ product: r.product, qty: r.qty })
-      else groups.push({ customer: r.customer, items: [{ product: r.product, qty: r.qty }] })
-    }
-    return groups
-  }, [pendingRows])
-  const pendingByProduct = useMemo(() => {
-    const byName = new Map<string, number>()
-    for (const r of pendingRows ?? []) byName.set(r.product, (byName.get(r.product) ?? 0) + r.qty)
-    return Array.from(byName, ([product, qty]) => ({ product, qty }))
-      .sort((a, b) => a.product.localeCompare(b.product, undefined, { sensitivity: 'base' }))
-  }, [pendingRows])
-  const fmtPendingQty = (n: number) =>
-    new Intl.NumberFormat(lang === 'es' ? 'es-ES' : 'en-US', { maximumFractionDigits: 2 }).format(n)
-
   if (loading) return <div className="card page-narrow"><p>{t.loading}</p></div>
   if (err) return <div className="card page-narrow"><p style={{ color: 'var(--color-error)' }}>{t.error} {err}</p></div>
   if (!employee) return <div className="card page-narrow"><p>{t.employeeNotFound}</p></div>
@@ -956,42 +938,12 @@ const to = toLocalYMD(toDate)
         ) : pendingRows.length === 0 ? (
           <p style={{ color: 'var(--text-secondary)' }}>{t.noPendingOrders}</p>
         ) : (
-          pendingView === 'customer' ? (
-            // Customer | Product | Qty in fixed columns, a line between customers.
-            <div className="pending-list pending-list--3col">
-              <div className="pending-list__head">
-                <span>{t.colCustomer}</span>
-                <span>{t.colProduct}</span>
-                <span>{t.colPendingQty}</span>
-              </div>
-              {pendingByCustomer.map(g => (
-                // One grid per customer: the name spans all its product rows, so a
-                // long name wraps alongside them instead of making a row taller.
-                <div key={g.customer} className="pending-list__group">
-                  <span className="pending-list__customer" style={{ gridRow: `span ${g.items.length}` }}>{g.customer}</span>
-                  {g.items.map(i => (
-                    <Fragment key={i.product}>
-                      <span className="pending-list__cell">{i.product}</span>
-                      <span className="pending-list__cell pending-list__qty">{fmtPendingQty(i.qty)}</span>
-                    </Fragment>
-                  ))}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="pending-list">
-              <div className="pending-list__head">
-                <span>{t.colProduct}</span>
-                <span>{t.colPendingQty}</span>
-              </div>
-              {pendingByProduct.map(i => (
-                <div key={i.product} className="pending-list__row">
-                  <span>{i.product}</span>
-                  <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
-                </div>
-              ))}
-            </div>
-          )
+          <PendingOrdersList
+            rows={pendingRows}
+            view={pendingView}
+            labels={{ customer: t.colCustomer, product: t.colProduct, qty: t.colPendingQty }}
+            locale={lang === 'es' ? 'es-ES' : 'en-US'}
+          />
         )}
       </>)}
 

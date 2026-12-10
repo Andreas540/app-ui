@@ -46,6 +46,7 @@ import CashManagementPage from './pages/CashManagementPage'
 import CashOverviewPage from './pages/CashOverviewPage'
 import Warehouse from './pages/Warehouse'
 import SupplyChainOverview from './pages/SupplyChainOverview'
+import NotDelivered from './pages/NotDelivered'
 import TenantAdmin from './pages/TenantAdmin'
 import CustomerImportPage from './pages/CustomerImportPage'
 import CustomerConversationPage from './pages/CustomerConversationPage'
@@ -318,6 +319,7 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/reports/bizwiz':             'page_view_bizwiz',
   '/warehouse':                  'page_view_warehouse',
   '/supply-chain':               'page_view_supply_chain',
+  '/not-delivered':              'page_view_not_delivered',
   '/labor-production':           'page_view_labor_production',
   '/time-entry':                 'page_view_time_entry',
   '/employees':                  'page_view_employees',
@@ -779,6 +781,7 @@ useEffect(() => {
       
       // Inventory section
       { id: 'supply-chain', route: '/supply-chain' },
+      { id: 'not-delivered', route: '/not-delivered' },
       { id: 'suppliers', route: '/suppliers' },
       { id: 'supplier-orders', route: '/supplier-orders/new' },
       { id: 'warehouse', route: '/warehouse' },
@@ -1193,6 +1196,7 @@ useEffect(() => {
                 {hasFeature('simulations') && <Route path="/reports/simulations" element={<SimulationsPage />} />}
                 {hasFeature('warehouse') && <Route path="/warehouse" element={<Warehouse />} />}
                 {hasFeature('supply-chain') && <Route path="/supply-chain" element={<SupplyChainOverview />} />}
+                {hasFeature('not-delivered') && <Route path="/not-delivered" element={<NotDelivered />} />}
                 {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (
                   <Route path="/admin" element={<TenantAdmin />} />
                 )}
