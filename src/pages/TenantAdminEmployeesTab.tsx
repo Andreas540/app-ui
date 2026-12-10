@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
-import type { TimePagesLayout, EmployeeLanguageSetting } from '../lib/tenantConfig'
+import { EMPLOYEE_PAGES, employeePageDefaultsFrom, type TimePagesLayout, type EmployeeLanguageSetting, type EmployeePages } from '../lib/tenantConfig'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -91,8 +91,17 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const [empLangDone, setEmpLangDone] = useState('')
   const empLangChanged = empLangLoaded !== null && empLangLoaded !== empLang
 
+  // External employee pages every employee has unless unticked on their profile
+  // (ui_config.ui.employeePages; exceptions in employees.external_pages, db/87).
+  const [empPages, setEmpPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false })
+  const [empPagesLoaded, setEmpPagesLoaded] = useState<EmployeePages | null>(null)
+  const [empPagesSaving, setEmpPagesSaving] = useState(false)
+  const [empPagesDone, setEmpPagesDone] = useState('')
+  const [confirmPagesOff, setConfirmPagesOff] = useState(false)
+  const empPagesChanged = !!empPagesLoaded && EMPLOYEE_PAGES.some(k => empPagesLoaded[k] !== empPages[k])
+
   useEffect(() => { loadUsers() }, [])
-  useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting(); loadEmpLangSetting() } }, [subTab])
+  useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
   useEffect(() => { if (subTab === 'breaks') loadBreakSettings() }, [subTab])
@@ -270,6 +279,52 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
       alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
     } finally {
       setEmpLangSaving(false)
+    }
+  }
+
+  async function loadEmpPagesSetting() {
+    try {
+      setEmpPagesDone('')
+      const cfg = await fetchUiConfig()
+      const value = employeePageDefaultsFrom(cfg.ui)
+      setEmpPages(value)
+      setEmpPagesLoaded(value)
+    } catch { /* leaves the defaults showing; nothing is saved without a click */ }
+  }
+
+  async function saveEmpPagesSetting() {
+    if (!empPagesChanged) return
+    // Taking a page away reaches every employee who follows the default: ask first.
+    if (!confirmPagesOff && EMPLOYEE_PAGES.some(k => empPagesLoaded?.[k] && !empPages[k])) {
+      setConfirmPagesOff(true)
+      return
+    }
+    setConfirmPagesOff(false)
+    try {
+      setEmpPagesSaving(true)
+      const cfg = await fetchUiConfig()
+      const updated = { ...cfg, ui: { ...(cfg.ui || {}), employeePages: empPages } }
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'updateUiConfig', uiConfig: updated }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
+      }
+      try {
+        const stored = JSON.parse(localStorage.getItem('userData') || '{}')
+        stored.uiConfig = updated
+        localStorage.setItem('userData', JSON.stringify(stored))
+      } catch { /* ignore */ }
+      refreshConfig()
+      setEmpPagesLoaded(empPages)
+      setEmpPagesDone(t('saved'))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
+    } finally {
+      setEmpPagesSaving(false)
     }
   }
 
@@ -605,6 +660,57 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           </button>
           {empLangDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{empLangDone}</span>}
         </div>
+
+        <h4 style={{ marginTop: 32, marginBottom: 6 }}>{t('tenantAdmin.employees.pagesTitle')}</h4>
+        <p style={{ marginTop: 0, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          {t('tenantAdmin.employees.pagesDesc')}
+        </p>
+
+        <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
+          {EMPLOYEE_PAGES.map(p => (
+            <label key={p} className="check-row">
+              <input
+                type="checkbox"
+                checked={empPages[p]}
+                onChange={e => { setEmpPagesDone(''); setEmpPages(prev => ({ ...prev, [p]: e.target.checked })) }}
+              />
+              <span>{t(`employees.page_${p}`)}</span>
+            </label>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            className={empPagesChanged ? 'primary' : ''}
+            onClick={saveEmpPagesSetting}
+            disabled={!empPagesChanged || empPagesSaving}
+            style={{
+              height: 36, padding: '0 20px', fontSize: 13,
+              opacity: empPagesChanged ? 1 : 0.5,
+              cursor: empPagesChanged ? 'pointer' : 'not-allowed',
+            }}
+          >
+            {empPagesSaving ? t('saving') : t('saveChanges')}
+          </button>
+          {empPagesDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{empPagesDone}</span>}
+        </div>
+
+        {confirmPagesOff && (
+          <div className="confirm-backdrop" onClick={() => setConfirmPagesOff(false)}>
+            <div className="card confirm-dialog" onClick={e => e.stopPropagation()}>
+              <h3>{t('tenantAdmin.employees.pagesOffTitle')}</h3>
+              <p className="confirm-dialog__text">
+                {t('tenantAdmin.employees.pagesOffText', {
+                  pages: EMPLOYEE_PAGES.filter(k => empPagesLoaded?.[k] && !empPages[k]).map(k => t(`employees.page_${k}`)).join(', '),
+                })}
+              </p>
+              <div className="confirm-dialog__actions">
+                <button onClick={() => setConfirmPagesOff(false)}>{t('cancel')}</button>
+                <button className="btn-danger" onClick={saveEmpPagesSetting}>{t('tenantAdmin.employees.pagesOffConfirm')}</button>
+              </div>
+            </div>
+          </div>
+        )}
       </>)}
 
       {subTab === 'time-approval' && (<>

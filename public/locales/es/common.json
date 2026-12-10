@@ -285,7 +285,10 @@
     "selectDate": "Por favor selecciona una fecha",
     "language": "Idioma",
     "languageEs": "Español",
-    "languageEn": "Inglés"
+    "languageEn": "Inglés",
+    "externalPages": "Páginas del empleado",
+    "page_timeReporting": "Registro de horas",
+    "page_pendingOrders": "Pedidos pendientes"
   },
   "production": {
     "sectionTitle": "Producción",
@@ -1804,7 +1807,12 @@
       "breaksNoneHint": "No hay opciones de descanso seleccionadas, así que no aparece ningún botón de descanso en la página del empleado. Quien ya esté en un descanso todavía puede terminarlo.",
       "languageTitle": "Idioma predeterminado de los empleados",
       "languageDesc": "El idioma marcado para un nuevo empleado. Decide en qué idioma se abre la página del empleado (registro de horas). Cada empleado se puede cambiar en Empleados.",
-      "languageSameAsTenant": "Igual que la empresa"
+      "languageSameAsTenant": "Igual que la empresa",
+      "pagesTitle": "Páginas externas de empleados",
+      "pagesDesc": "Las páginas que cada empleado recibe en su enlace personal. Una página activada aquí se da a todos los empleados; para excluir a alguien, desmárcala en su perfil en Empleados. Los nuevos empleados reciben las páginas marcadas aquí.",
+      "pagesOffTitle": "¿Desactivar para todos los empleados?",
+      "pagesOffText": "Todos los empleados que no se hayan ajustado individualmente perderán el acceso a: {{pages}}.",
+      "pagesOffConfirm": "Desactivar"
     },
     "tabSecurity": "Seguridad",
     "security": {

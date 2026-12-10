@@ -2,6 +2,7 @@
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { loadBreakConfig } from './utils/break-config.mjs'
 import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
+import { loadEmployeePages } from './utils/employee-pages.mjs'
 import crypto from 'crypto'
 
 export async function handler(event) {
@@ -218,6 +219,9 @@ async function getEmployeeSession(event) {
     const language = validEmployeeLanguage(langRows[0]?.language)
       ?? await tenantEmployeeLanguage(sql, String(rows[0].tenant_id))
 
+    // Which external pages this employee has: { timeReporting, pendingOrders }
+    const pages = await loadEmployeePages(sql, String(rows[0].tenant_id), String(rows[0].employee_id))
+
     return cors(
       200,
       {
@@ -239,6 +243,7 @@ async function getEmployeeSession(event) {
         breaks: breakConfig,
         // 'en' | 'es': the language the page opens in; the employee can still switch.
         language,
+        pages,
       },
       event
     )

@@ -17,6 +17,8 @@ type Employee = {
   breaks: BreakOptions
   /** The language the page opens in (the employee's, set in Employees). */
   language: Language | null
+  /** The external pages this employee has (Tenant Admin → Employees → Other). */
+  pages: { timeReporting: boolean; pendingOrders: boolean }
 }
 
 type BreakOptions = {
@@ -64,6 +66,10 @@ type Language = 'es' | 'en'
 const translations = {
   en: {
     timeEntry: 'Time Entry',
+    tabTimeReporting: 'Time reporting',
+    tabPendingOrders: 'Pending orders',
+    pendingOrdersSoon: 'Coming soon.',
+    noPages: 'No pages are turned on for you. Please contact your manager.',
     reportingAs: 'Reporting as',
     today: 'Today',
     clockIn: 'Clock In',
@@ -114,6 +120,10 @@ const translations = {
   },
   es: {
     timeEntry: 'Registro de Tiempo',
+    tabTimeReporting: 'Registro de horas',
+    tabPendingOrders: 'Pedidos pendientes',
+    pendingOrdersSoon: 'Próximamente.',
+    noPages: 'No tienes páginas activadas. Contacta a tu responsable.',
     reportingAs: 'Reportando como',
     today: 'Hoy',
     clockIn: 'Entrada',
@@ -238,6 +248,7 @@ function toLocalYMD(date: Date): string {
 export default function TimeEntrySimple() {
   const [lang, setLang] = useState<Language>('es')
   const t = translations[lang]
+  const [tab, setTab] = useState<'time' | 'orders'>('time')
 
   const navigate = useNavigate()
   const params = useParams<{ token?: string }>()
@@ -292,7 +303,7 @@ export default function TimeEntrySimple() {
   }, [])
 
   useEffect(() => {
-    if (employee) loadTimeEntries()
+    if (employee?.pages.timeReporting) loadTimeEntries()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employee, viewPeriod])
 
@@ -320,6 +331,11 @@ export default function TimeEntrySimple() {
           : [],
       },
       language: me.language === 'en' || me.language === 'es' ? me.language : null,
+      // A server from before external pages sends none: time reporting only, as before.
+      pages: {
+        timeReporting: me.pages ? me.pages.timeReporting === true : true,
+        pendingOrders: me.pages?.pendingOrders === true,
+      },
     }
   }
 
@@ -348,13 +364,16 @@ export default function TimeEntrySimple() {
         const emp = await fetchMe()
         setEmployee(emp)
         if (emp.language) setLang(emp.language)
+        if (!emp.pages.timeReporting) setTab('orders')
 
         // Clean URL (remove token) without needing a manual reload
         navigate('/time-entry-simple', { replace: true })
 
         // tz passed explicitly: setEmployee has not landed in state yet.
-        await loadTodayEntry()
-        await loadTimeEntries(emp.timezone)
+        if (emp.pages.timeReporting) {
+          await loadTodayEntry()
+          await loadTimeEntries(emp.timezone)
+        }
         return
       }
 
@@ -362,8 +381,9 @@ export default function TimeEntrySimple() {
       const emp = await fetchMe()
       setEmployee(emp)
       if (emp.language) setLang(emp.language)
+      if (!emp.pages.timeReporting) setTab('orders')
 
-      await loadTodayEntry()
+      if (emp.pages.timeReporting) await loadTodayEntry()
     } catch (e: any) {
       setErr(e?.message || String(e))
     } finally {
@@ -682,10 +702,14 @@ const to = toLocalYMD(toDate)
   if (err) return <div className="card page-narrow"><p style={{ color: 'var(--color-error)' }}>{t.error} {err}</p></div>
   if (!employee) return <div className="card page-narrow"><p>{t.employeeNotFound}</p></div>
 
+  const showTime = employee.pages.timeReporting && tab === 'time'
+  const showOrders = employee.pages.pendingOrders && (tab === 'orders' || !employee.pages.timeReporting)
+  const bothPages = employee.pages.timeReporting && employee.pages.pendingOrders
+
   return (
     <div className="card page-narrow">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-  <h3 style={{ margin: 0 }}>{t.timeEntry}</h3>
+  <h3 style={{ margin: 0 }}>{showOrders ? t.tabPendingOrders : t.timeEntry}</h3>
   <div style={{ display: 'flex', gap: 6 }}>
     {/* Refresh button */}
     <button
@@ -737,6 +761,26 @@ const to = toLocalYMD(toDate)
   </div>
 </div>
 
+      {bothPages && (
+        <div className="seg-bar seg-bar--fill" style={{ marginBottom: 8 }}>
+          <button type="button" className={`seg${tab === 'time' ? ' active' : ''}`} onClick={() => setTab('time')}>
+            {t.tabTimeReporting}
+          </button>
+          <button type="button" className={`seg${tab === 'orders' ? ' active' : ''}`} onClick={() => setTab('orders')}>
+            {t.tabPendingOrders}
+          </button>
+        </div>
+      )}
+
+      {!employee.pages.timeReporting && !employee.pages.pendingOrders && (
+        <p style={{ color: 'var(--text-secondary)' }}>{t.noPages}</p>
+      )}
+
+      {showOrders && (
+        <p style={{ color: 'var(--text-secondary)' }}>{t.pendingOrdersSoon}</p>
+      )}
+
+      {showTime && (<>
       <div style={{ marginTop: 12, fontSize: 14, color: 'var(--text-secondary)' }}>
         {t.reportingAs} <span style={{ color: 'var(--text)', fontWeight: 600 }}>{employee.name}</span>
       </div>
@@ -1032,6 +1076,7 @@ const to = toLocalYMD(toDate)
           </div>
         </div>
       )}
+      </>)}
     </div>
   )
 }

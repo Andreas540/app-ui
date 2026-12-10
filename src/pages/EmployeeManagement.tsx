@@ -7,7 +7,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import { useAuth } from '../contexts/AuthContext'
-import { EMPLOYEE_LANGUAGES, getNewEmployeeLanguage, type EmployeeLanguage } from '../lib/tenantConfig'
+import { EMPLOYEE_LANGUAGES, getNewEmployeeLanguage, type EmployeeLanguage, EMPLOYEE_PAGES, getEmployeePageDefaults, employeePagesOf, type EmployeePages } from '../lib/tenantConfig'
 
 type Employee = {
   id: string
@@ -18,6 +18,8 @@ type Employee = {
   hour_salary: number | string | null
   /** Language of the external employee page (db/86). */
   language?: string | null
+  /** Exceptions to the tenant's default external pages (db/87). */
+  external_pages?: Partial<EmployeePages> | null
   active: boolean
   notes: string | null
   created_at: string
@@ -74,6 +76,7 @@ export default function EmployeeManagement() {
   const [savingJobTitle, setSavingJobTitle] = useState(false)
   const [active, setActive] = useState(true)
   const [language, setLanguage] = useState<EmployeeLanguage>('es')
+  const [pages, setPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false })
   const [notes, setNotes] = useState('')
   
   // Salary history options
@@ -246,6 +249,7 @@ export default function EmployeeManagement() {
       setSalaryOption('next')
       setSpecificDate(todayYMD(timezone))
       setLanguage(getNewEmployeeLanguage(user?.tenantId, user?.tenant_default_language))
+      setPages(getEmployeePageDefaults(user?.tenantId))
       setShowForm(true)
 
       const nextCode = await fetchNextEmployeeCode()
@@ -269,6 +273,7 @@ export default function EmployeeManagement() {
     setActive(employee.active)
     setNotes(safeString(employee.notes))
     setLanguage(employee.language === 'en' ? 'en' : 'es')
+    setPages(employeePagesOf(getEmployeePageDefaults(user?.tenantId), employee.external_pages))
     setSalaryOption('next')
     setSpecificDate(todayYMD(timezone))
     setShowForm(true)
@@ -317,6 +322,7 @@ export default function EmployeeManagement() {
         active,
         notes: notes.trim() || null,
         language,
+        pages,
         // Include salary history options when editing and salary exists
         ...(editingId && salaryNum !== null ? {
           apply_to_history: salaryOption === 'history',
@@ -714,6 +720,24 @@ export default function EmployeeManagement() {
               rows={3}
               style={{ width: '100%', padding: 8, borderRadius: 8 }}
             />
+          </div>
+
+          {/* External employee pages; ticked by default as set in Tenant Admin */}
+          <div style={{ marginTop: 12 }}>
+            <label>{t('employees.externalPages')}</label>
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+              {EMPLOYEE_PAGES.map(p => (
+                <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={pages[p]}
+                    onChange={e => setPages(prev => ({ ...prev, [p]: e.target.checked }))}
+                    style={{ width: 18, height: 18 }}
+                  />
+                  <span>{t(`employees.page_${p}`)}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           {/* Language of the external employee page; one is always ticked */}

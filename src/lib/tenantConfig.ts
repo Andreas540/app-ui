@@ -52,6 +52,9 @@ export interface TenantConfig {
     /** Tenant Admin > Employees > Other: the language ticked for a new employee on
      *  the external employee page. 'tenant' = the tenant's own language. */
     employeeLanguage?: EmployeeLanguageSetting
+    /** Tenant Admin > Employees > Other: the external employee pages every
+     *  employee has unless unticked on their profile. See getEmployeePageDefaults(). */
+    employeePages?: Partial<EmployeePages>
   }
   booking: {
     serviceTypeLabel: string         // e.g. "Lesson", "Session", "Appointment"
@@ -247,6 +250,31 @@ export function isStockRemovable(p: { name?: string; category?: string | null; p
 }
 
 export type TimePagesLayout = 'separate' | 'sections' | 'combined'
+
+/** External employee pages (outside the app, opened from the employee's link).
+ *  Mirrors netlify/functions/utils/employee-pages.mjs. */
+export type EmployeePage = 'timeReporting' | 'pendingOrders'
+export type EmployeePages = Record<EmployeePage, boolean>
+export const EMPLOYEE_PAGES: EmployeePage[] = ['timeReporting', 'pendingOrders']
+const EMPLOYEE_PAGES_BUILTIN: EmployeePages = { timeReporting: true, pendingOrders: false }
+
+/** The tenant's default pages, from a ui_config object (or the cached one). */
+export function employeePageDefaultsFrom(ui: { employeePages?: Partial<EmployeePages> } | undefined): EmployeePages {
+  const s = ui?.employeePages ?? {}
+  const out = { ...EMPLOYEE_PAGES_BUILTIN }
+  for (const k of EMPLOYEE_PAGES) if (typeof s[k] === 'boolean') out[k] = s[k] as boolean
+  return out
+}
+export function getEmployeePageDefaults(tenantId: string | null | undefined): EmployeePages {
+  return employeePageDefaultsFrom(getTenantConfig(tenantId).ui)
+}
+/** An employee's pages: their stored exceptions over the tenant default. */
+export function employeePagesOf(defaults: EmployeePages, overrides: unknown): EmployeePages {
+  const o = (overrides && typeof overrides === 'object' ? overrides : {}) as Partial<EmployeePages>
+  const out = { ...defaults }
+  for (const k of EMPLOYEE_PAGES) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean
+  return out
+}
 
 /** Languages of the external employee page (time reporting). */
 export type EmployeeLanguage = 'en' | 'es'

@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/87_employee_external_pages.sql` — adds `employees.external_pages` (JSONB, default '{}'). Run BEFORE go-live.
 
 **Applied to production:**
 - Believed current through `db/86_employee_language.sql`.

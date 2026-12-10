@@ -1,0 +1,59 @@
+// Which external employee pages (outside the app, opened from the employee's
+// personal link) an employee may use.
+//
+// Tenant default: tenants.ui_config.ui.employeePages ({ timeReporting, pendingOrders }),
+// Tenant Admin → Employees → Other. Unset keys take BUILTIN: time reporting on,
+// pending orders off.
+//
+// Per employee: employees.external_pages (db/87) holds only the EXCEPTIONS to the
+// tenant default, e.g. { "pendingOrders": false }. An employee without an exception
+// follows the tenant, so turning a page on for the tenant gives it to everyone who
+// has not been unticked. Every employee starts with '{}', so nobody loses time
+// reporting when this ships.
+//
+// Mirrored for display in src/lib/tenantConfig.ts (getEmployeePageDefaults).
+
+export const EMPLOYEE_PAGES = ['timeReporting', 'pendingOrders']
+const BUILTIN = { timeReporting: true, pendingOrders: false }
+
+export function tenantPageDefaults(uiConfig) {
+  const s = uiConfig?.ui?.employeePages || {}
+  return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k, typeof s[k] === 'boolean' ? s[k] : BUILTIN[k]]))
+}
+
+export function effectivePages(defaults, overrides) {
+  const o = overrides && typeof overrides === 'object' ? overrides : {}
+  return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k, typeof o[k] === 'boolean' ? o[k] : defaults[k]]))
+}
+
+/** The exceptions to store so the employee ends up with `wanted`. Keys not in
+ *  `wanted` keep their current exception. */
+export function overridesFor(defaults, current, wanted) {
+  const out = { ...(current && typeof current === 'object' ? current : {}) }
+  for (const k of EMPLOYEE_PAGES) {
+    if (typeof wanted?.[k] !== 'boolean') continue
+    if (wanted[k] === defaults[k]) delete out[k]
+    else out[k] = wanted[k]
+  }
+  return out
+}
+
+export async function loadTenantPageDefaults(sql, tenantId) {
+  const rows = await sql`SELECT ui_config FROM tenants WHERE id = ${tenantId}::uuid LIMIT 1`.catch(() => [])
+  return tenantPageDefaults(rows[0]?.ui_config)
+}
+
+/** The pages this employee may use. If the column is missing (code deployed before
+ *  db/87), today's behaviour: time reporting only. */
+export async function loadEmployeePages(sql, tenantId, employeeId) {
+  const rows = await sql`
+    SELECT t.ui_config, e.external_pages
+    FROM employees e
+    JOIN tenants t ON t.id = e.tenant_id
+    WHERE e.id = ${employeeId}::uuid AND e.tenant_id = ${tenantId}::uuid
+    LIMIT 1
+  `.catch(() => null)
+  if (rows === null) return { ...BUILTIN }
+  if (rows.length === 0) return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k, false]))
+  return effectivePages(tenantPageDefaults(rows[0].ui_config), rows[0].external_pages)
+}

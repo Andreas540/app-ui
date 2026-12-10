@@ -17,6 +17,7 @@
 import crypto from 'crypto'
 import { resolveAuthz } from './auth.mjs'
 import { FALLBACK_TZ } from './tz.mjs'
+import { loadEmployeePages } from './employee-pages.mjs'
 
 function base64urlEncode(bufOrStr) {
   const b = Buffer.isBuffer(bufOrStr) ? bufOrStr : Buffer.from(String(bufOrStr), 'utf8')
@@ -94,7 +95,18 @@ export function parseCookies(cookieHeader) {
  * handler can stamp the time without a second round trip. It is only filled in for
  * employee mode, because app mode takes its times from the request.
  */
-export async function getAuthContext({ sql, event }) {
+export async function getAuthContext({ sql, event, page = 'timeReporting' }) {
+  const ctx = await resolveAuthContext({ sql, event })
+  // An employee may only use the external pages they have (Tenant Admin →
+  // Employees → Other, adjusted per employee). App users are not limited here.
+  if (ctx.mode === 'employee') {
+    const pages = await loadEmployeePages(sql, ctx.tenantId, ctx.employeeId)
+    if (!pages[page]) return { error: 'This page is not enabled for this employee' }
+  }
+  return ctx
+}
+
+async function resolveAuthContext({ sql, event }) {
   const h = event.headers || {}
 
   // 1) Legacy: token in header (kept for backward compatibility)
