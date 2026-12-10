@@ -529,7 +529,22 @@ function MainApp() {
       const valid = await verifyAuthRef.current()
       if (!valid) window.location.href = '/login'
     }, 5 * 60 * 1000) // every 5 minutes
-    return () => clearInterval(id)
+    // Also on return to the app (tab shown again, phone unlocked), at most once a
+    // minute: pages and permissions changed by an admin meanwhile then show in the
+    // menu without a refresh or waiting for the 5-minute check.
+    let lastVisibleCheck = 0
+    const onVisible = async () => {
+      if (document.hidden || isLocked) return
+      if (Date.now() - lastVisibleCheck < 60 * 1000) return
+      lastVisibleCheck = Date.now()
+      const valid = await verifyAuthRef.current()
+      if (!valid) window.location.href = '/login'
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [isAuthenticated, isLocked])
 
   // Keep pathname ref in sync for the barcode scanner (avoids re-registering listener on nav)
