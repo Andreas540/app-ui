@@ -1816,7 +1816,8 @@
       "pendingViewsTitle": "Listor för väntande ordrar",
       "pendingViewsDesc": "Vilka listor anställda ser på sidan Väntande ordrar. Med bara en visas ingen växlare. Minst en visas alltid.",
       "pendingView_byCustomer": "Per kund",
-      "pendingView_byProduct": "Per produkt"
+      "pendingView_byProduct": "Per produkt",
+      "pendingViewsInactive": "Används inte. Slå på Väntande ordrar under Anställdas externa sidor ovan för att välja listor."
     },
     "tabSecurity": "Säkerhet",
     "security": {

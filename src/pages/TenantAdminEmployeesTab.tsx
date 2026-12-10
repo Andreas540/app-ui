@@ -752,6 +752,13 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           {t('tenantAdmin.employees.pendingViewsDesc')}
         </p>
 
+        {/* Listings only matter while the Pending orders page is on (follows the
+            ticks above, saved or not) */}
+        {!empPages.pendingOrders ? (
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)', fontStyle: 'italic', lineHeight: 1.6 }}>
+            {t('tenantAdmin.employees.pendingViewsInactive')}
+          </p>
+        ) : (<>
         <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
           {(['byCustomer', 'byProduct'] as const).map(k => {
             // The last ticked listing cannot be unticked
@@ -785,6 +792,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           </button>
           {pendingViewsDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{pendingViewsDone}</span>}
         </div>
+        </>)}
 
         {confirmPagesOff && (
           <div className="confirm-backdrop" onClick={() => setConfirmPagesOff(false)}>

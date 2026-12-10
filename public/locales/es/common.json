@@ -1816,7 +1816,8 @@
       "pendingViewsTitle": "Listados de pedidos pendientes",
       "pendingViewsDesc": "Qué listados ven los empleados en la página de pedidos pendientes. Con solo uno, el selector se oculta. Siempre se muestra al menos uno.",
       "pendingView_byCustomer": "Por cliente",
-      "pendingView_byProduct": "Por producto"
+      "pendingView_byProduct": "Por producto",
+      "pendingViewsInactive": "No está en uso. Activa Pedidos pendientes en Páginas externas de empleados (arriba) para elegir los listados."
     },
     "tabSecurity": "Seguridad",
     "security": {

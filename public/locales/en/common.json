@@ -1816,7 +1816,8 @@
       "pendingViewsTitle": "Pending orders listings",
       "pendingViewsDesc": "Which listings employees see on the Pending orders page. With only one, the toggle is hidden. At least one is always shown.",
       "pendingView_byCustomer": "By customer",
-      "pendingView_byProduct": "By product"
+      "pendingView_byProduct": "By product",
+      "pendingViewsInactive": "Not in use. Turn on Pending orders under Employee external pages above to choose listings."
     },
     "tabSecurity": "Security",
     "security": {
