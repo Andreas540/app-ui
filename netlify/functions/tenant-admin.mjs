@@ -924,6 +924,7 @@ if (action === 'toggleUserStatus') {
       await sql`DELETE FROM tenant_hidden_customers WHERE customer_id = ${customerId}::uuid AND tenant_id = ${tenantId}::uuid`
       // No FK on the sort tables, so stale rows would otherwise linger.
       await sql`DELETE FROM tenant_customer_sort WHERE customer_id = ${customerId}::uuid AND tenant_id = ${tenantId}::uuid`.catch(() => {})
+      await sql`DELETE FROM user_list_sort WHERE list_name = 'customers' AND item_id = ${customerId}::uuid AND tenant_id = ${tenantId}::uuid`.catch(() => {})
       await sql`DELETE FROM payments WHERE customer_id = ${customerId}::uuid AND tenant_id = ${tenantId}::uuid`
       await sql`DELETE FROM orders   WHERE customer_id = ${customerId}::uuid AND tenant_id = ${tenantId}::uuid`
       // Deleting the customer row cascades to: customer_links, customer_messages, shipping_cost_history
@@ -1018,6 +1019,7 @@ if (action === 'toggleUserStatus') {
       await sql`DELETE FROM tenant_hidden_partners WHERE partner_id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`
       // No FK on the sort tables, so stale rows would otherwise linger.
       await sql`DELETE FROM tenant_partner_sort WHERE partner_id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`.catch(() => {})
+      await sql`DELETE FROM user_list_sort WHERE list_name = 'partners' AND item_id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`.catch(() => {})
       await sql`DELETE FROM partners WHERE id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`
       return cors(200, { success: true })
     }

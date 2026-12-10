@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { listPartnersWithOwed, type PartnerWithOwed } from '../lib/api'
+import { listPartnersWithOwed, type PartnerWithOwed, saveUserListOrder, resetUserListOrder } from '../lib/api'
+import DragSortList from '../components/DragSortList'
 import { useAuth } from '../contexts/AuthContext'
 import { useCurrency } from '../lib/useCurrency'
 import { getTenantConfig } from '../lib/tenantConfig'
@@ -20,10 +21,12 @@ export default function Partners() {
   const [focused, setFocused] = useState(false)
   const [sortBy, setSortBy] = useState<'owed' | 'name' | 'custom'>('name')
   const [sortTouched, setSortTouched] = useState(false)
-  // enabled = admin ticked the box (drives the Edit link, even with an empty list);
-  // available = enabled AND something is actually positioned (drives the sort option).
+  // Custom is offered when the admin has ticked "Use custom order". Its order is
+  // this user's own (dragged on this page, db/89) when they have one, otherwise
+  // the company order from Tenant Admin → Sorting.
   const [customEnabled, setCustomEnabled] = useState(false)
-  const [customAvailable, setCustomAvailable] = useState(false)
+  const [hasUserOrder, setHasUserOrder] = useState(false)
+  const [orderMsg, setOrderMsg] = useState('')
   const [baseSort, setBaseSort] = useState<'owed' | 'name'>('name')
   const inputRef = useRef<HTMLInputElement | null>(null)
 
@@ -40,12 +43,14 @@ export default function Partners() {
         // Settings arrive with every fetch, so admin changes land without a re-login.
         // The admin checkbox is the switch: positions alone don't expose Custom.
         const enabled = res.useCustom === true
-        const customOn = enabled && res.partners.some(p => p.sort_order != null)
+        const own = res.hasUserOrder === true
+        // Start in Custom when there is an order to show: the user's own or the company's
+        const startCustom = enabled && (own || res.partners.some(p => p.sort_order != null))
         const base = res.defaultSort === 'owed' ? 'owed' : 'name'
         setCustomEnabled(enabled)
-        setCustomAvailable(customOn)
+        setHasUserOrder(own)
         setBaseSort(base)
-        if (!sortTouched) setSortBy(customOn ? 'custom' : base)
+        if (!sortTouched) setSortBy(startCustom ? 'custom' : base)
       } catch (e: any) {
         setErr(e?.message || String(e))
       } finally {
@@ -82,16 +87,19 @@ export default function Partners() {
   }, [partners, query])
 
   // Apply sorting to the visible set. Under 'custom', positioned rows lead in position
-  // order and everything unpositioned follows in the tenant's base sort.
+  // order and everything unpositioned follows in the tenant's base sort. Positions are
+  // the user's own when they have an order, else the company's.
+  const customOn = sortBy === 'custom' && customEnabled
   const sortedVisible = useMemo(() => {
     const byName = (a: PartnerWithOwed, b: PartnerWithOwed) => (a.name || '').localeCompare(b.name || '')
     const byOwed = (a: PartnerWithOwed, b: PartnerWithOwed) => Number(b.total_owed || 0) - Number(a.total_owed || 0)
     const base = baseSort === 'owed' ? byOwed : byName
     const arr = [...visible]
     // A stale 'custom' selection falls back once an admin switches custom off.
-    if (sortBy === 'custom' && customAvailable) {
+    if (customOn) {
+      const pos = (p: PartnerWithOwed) => (hasUserOrder ? p.user_sort_order : p.sort_order) ?? null
       arr.sort((a, b) => {
-        const ap = a.sort_order ?? null, bp = b.sort_order ?? null
+        const ap = pos(a), bp = pos(b)
         if (ap != null && bp != null) return ap - bp || base(a, b)
         if (ap != null) return -1
         if (bp != null) return 1
@@ -101,7 +109,35 @@ export default function Partners() {
       arr.sort(sortBy === 'owed' ? byOwed : byName)
     }
     return arr
-  }, [visible, sortBy, baseSort, customAvailable])
+  }, [visible, sortBy, baseSort, customOn, hasUserOrder])
+
+  // Dragging only in Custom, on the full list (not while searching).
+  const canDrag = customOn && !query.trim()
+
+  async function onReorder(ids: string[]) {
+    const prev = partners, prevOwn = hasUserOrder
+    const pos = new Map(ids.map((id, i) => [id, i + 1]))
+    setPartners(ps => ps.map(p => ({ ...p, user_sort_order: pos.get(p.id) ?? null })))
+    setHasUserOrder(true)
+    setOrderMsg('')
+    try {
+      await saveUserListOrder('partners', ids)
+    } catch {
+      setPartners(prev); setHasUserOrder(prevOwn)
+      setOrderMsg(t('sorting.saveFailed'))
+    }
+  }
+
+  async function onResetOrder() {
+    try {
+      await resetUserListOrder('partners')
+      setPartners(ps => ps.map(p => ({ ...p, user_sort_order: null })))
+      setHasUserOrder(false)
+      setOrderMsg('')
+    } catch {
+      setOrderMsg(t('sorting.saveFailed'))
+    }
+  }
 
   const BTN_H = 'calc(var(--control-h) * 0.67)'
 
@@ -214,10 +250,18 @@ export default function Partners() {
             style={{ height: BTN_H, borderRadius: 8, padding: '0 10px' }}>
             <option value="owed">{t('partners.sortOwed')}</option>
             <option value="name">{t('partners.sortName')}</option>
-            {customAvailable && <option value="custom">{t('sorting.custom')}</option>}
+            {customEnabled && <option value="custom">{t('sorting.custom')}</option>}
           </select>
         </div>
       </div>
+
+      {customOn && (
+        <div className="drag-hint">
+          {canDrag ? t('sorting.dragHint') : t('sorting.dragUnavailableSearch')}
+          {hasUserOrder && (<>{' · '}<button type="button" onClick={onResetOrder}>{t('sorting.resetOwn')}</button></>)}
+          {orderMsg && <span style={{ color: 'var(--color-error)' }}>{' '}{orderMsg}</span>}
+        </div>
+      )}
 
       <div style={{ height: 8 }} />
 
@@ -230,9 +274,12 @@ export default function Partners() {
         ) : sortedVisible.length === 0 ? (
           <p className="helper">{t('partners.noPartners')}</p>
         ) : (
-          <div>
-            {sortedVisible.map((p) => (
-              <Link key={p.id} to={`/partners/${p.id}`} className="row-link">
+          <DragSortList
+            items={sortedVisible}
+            enabled={canDrag}
+            onReorder={onReorder}
+            renderItem={(p) => (
+              <Link to={`/partners/${p.id}`} className="row-link" draggable={false}>
                 <div>
                   <div style={{ fontWeight: 600 }}>{p.name}</div>
                   <div className="helper">{t('partner')}</div>
@@ -241,8 +288,8 @@ export default function Partners() {
                   {fmtIntMoney(p.total_owed)}
                 </div>
               </Link>
-            ))}
-          </div>
+            )}
+          />
         )}
       </div>
 

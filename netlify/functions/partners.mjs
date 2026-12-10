@@ -20,6 +20,7 @@ async function listPartners(event) {
     const authz = await resolveAuthz({ sql, event });
     if (authz.error) return cors(403, { error: authz.error });
     const TENANT_ID = authz.tenantId;
+    const USER_ID = authz.actingUserId ?? authz.userId;
 
     const q = (event.queryStringParameters?.q || '').trim();
     const like = q ? `%${q.toLowerCase()}%` : null;
@@ -29,10 +30,15 @@ async function listPartners(event) {
         p.id,
         p.name,
         COALESCE(t.total_owed, 0)::numeric(12,2) AS total_owed,
-        ts.sort_order
+        ts.sort_order,
+        us.sort_order AS user_sort_order
       FROM partners p
       LEFT JOIN tenant_partner_sort ts
         ON ts.partner_id = p.id AND ts.tenant_id = ${TENANT_ID}
+      -- This user's own dragged order (db/89), layered on the company order above
+      LEFT JOIN user_list_sort us
+        ON us.item_id = p.id AND us.tenant_id = ${TENANT_ID}
+       AND us.user_id = ${USER_ID}::uuid AND us.list_name = 'partners'
       LEFT JOIN LATERAL (
         SELECT
           (
@@ -57,11 +63,16 @@ async function listPartners(event) {
 
     // Returned on every fetch so admin changes apply without the user re-logging in.
     const [s] = await sql`SELECT default_partner_sort, partner_sort_use_custom FROM tenants WHERE id = ${TENANT_ID}`;
+    const [u] = await sql`
+      SELECT EXISTS (SELECT 1 FROM user_list_sort
+                      WHERE user_id = ${USER_ID}::uuid AND tenant_id = ${TENANT_ID}
+                        AND list_name = 'partners') AS has_own`;
 
     return cors(200, {
       partners: rows,
       defaultSort: s?.default_partner_sort ?? 'name',
       useCustom:   s?.partner_sort_use_custom ?? false,
+      hasUserOrder: u?.has_own === true,
     });
   } catch (e) {
     console.error(e);

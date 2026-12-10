@@ -1760,7 +1760,7 @@
       "defaultDesc": "How the list is sorted for everyone, unless they pick something else.",
       "customTitle": "Custom order",
       "useCustom": "Use custom order",
-      "useCustomHelp": "When on, the custom order is applied on top of the default sorting. Ignored while the list below is empty.",
+      "useCustomHelp": "When on, Custom is offered on the list page. The order below is the company order everyone starts from; each user can then drag rows on the list page to make their own order, saved for them on every device.",
       "orderedTitle": "Custom order",
       "orderedHelp": "These appear first, in this order. Everything else follows, sorted by the default above.",
       "availableTitle": "Add to the order",
@@ -2429,7 +2429,12 @@
   },
   "sorting": {
     "custom": "Custom",
-    "editOrder": "Edit order"
+    "editOrder": "Edit order",
+    "dragHint": "Press and hold a row, then drag it to move it. Your order is saved for you on every device.",
+    "dragUnavailable": "Clear the search and set the filter to All to change the order.",
+    "dragUnavailableSearch": "Clear the search to change the order.",
+    "resetOwn": "Reset to custom default",
+    "saveFailed": "Could not save the order."
   },
   "period": {
     "day": "Day",

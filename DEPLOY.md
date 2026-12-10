@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/89_user_list_sort.sql` — new table `user_list_sort` (each user's own dragged order of Customers / Partners). Run BEFORE go-live.
 
 **Applied to production:**
 - Believed current through `db/88_order_due_date.sql`.

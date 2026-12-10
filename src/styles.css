@@ -1565,3 +1565,18 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
   grid-template-columns: minmax(0, 1fr) 6.5rem 5.5rem;
 }
 .pending-list__due { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Press-and-hold to drag rows (DragSortList: Customers / Partners, Custom sort).
+   No text selection, iOS link preview or native link drag while holding, so the
+   hold can turn into a drag. The lifted row floats above its neighbours. */
+.drag-row { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.drag-row a { -webkit-touch-callout: none; -webkit-user-drag: none; }
+.drag-row--active {
+  position: relative; z-index: 2;
+  background: var(--card); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  cursor: grabbing;
+}
+.drag-hint { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.drag-hint button { background: none; border: none; padding: 0; color: var(--primary); font-size: 12px; cursor: pointer; text-decoration: underline; }
+

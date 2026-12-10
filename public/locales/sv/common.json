@@ -1760,7 +1760,7 @@
       "defaultDesc": "Hur listan sorteras för alla, om de inte väljer något annat.",
       "customTitle": "Egen ordning",
       "useCustom": "Använd egen ordning",
-      "useCustomHelp": "När detta är på läggs den egna ordningen ovanpå standardsorteringen. Ignoreras när listan nedan är tom.",
+      "useCustomHelp": "När detta är på erbjuds Egen på listsidan. Ordningen nedan är företagets ordning som alla utgår från; varje användare kan sedan dra rader på listsidan för att skapa sin egen ordning, som sparas för dem på alla enheter.",
       "orderedTitle": "Egen ordning",
       "orderedHelp": "Dessa visas först, i den här ordningen. Allt annat följer efter, sorterat enligt standarden ovan.",
       "availableTitle": "Lägg till i ordningen",
@@ -2440,7 +2440,12 @@
   },
   "sorting": {
     "custom": "Egen",
-    "editOrder": "Redigera ordning"
+    "editOrder": "Redigera ordning",
+    "dragHint": "Håll ned en rad och dra den för att flytta den. Din ordning sparas för dig på alla enheter.",
+    "dragUnavailable": "Rensa sökningen och sätt filtret till Alla för att ändra ordningen.",
+    "dragUnavailableSearch": "Rensa sökningen för att ändra ordningen.",
+    "resetOwn": "Återställ till egen standard",
+    "saveFailed": "Kunde inte spara ordningen."
   },
   "period": {
     "day": "Dag",
