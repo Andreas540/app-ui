@@ -32,7 +32,7 @@ export default function NotDelivered() {
     <div className="card page-normal">
       <h3 style={{ margin: 0 }}>{t('notDeliveredPage.title')}</h3>
 
-      <div className="seg-bar seg-bar--fill" style={{ marginTop: 12, marginBottom: 12 }}>
+      <div className="seg-bar seg-bar--fill" style={{ marginTop: 12, marginBottom: 22 }}>
         <button type="button" className={`seg${view === 'customer' ? ' active' : ''}`} onClick={() => setView('customer')}>
           {t('notDeliveredPage.byCustomer')}
         </button>

@@ -923,7 +923,7 @@ const to = toLocalYMD(toDate)
 
       {showOrders && (<>
         {pendingViews.byCustomer && pendingViews.byProduct && (
-          <div className="seg-bar seg-bar--fill" style={{ marginTop: 8, marginBottom: 12 }}>
+          <div className="seg-bar seg-bar--fill" style={{ marginTop: 8, marginBottom: 22 }}>
             <button type="button" className={`seg${pendingView === 'customer' ? ' active' : ''}`} onClick={() => setPendingView('customer')}>
               {t.byCustomer}
             </button>
