@@ -10,11 +10,16 @@ import {
 import { restrictToVerticalAxis, restrictToParentElement } from '@dnd-kit/modifiers'
 import { CSS } from '@dnd-kit/utilities'
 
+const MOVE_PX = 6          // movement that turns a press into a drag attempt
+const HOLD_MS = 250        // the mouse hold that picks a row up (touch: 400)
+const AFTER_DRAG_MS = 500  // clicks this soon after a drop are part of the drag
+
 /**
  * A list whose rows can be reordered by press-and-hold, then drag: about 250 ms
  * with the mouse, 400 ms with a finger. A plain tap/click still opens the row and
  * a plain swipe still scrolls, because the drag only starts after the hold and
- * moving first cancels it. Keyboard: focus a row, Space to pick up, arrows, Space.
+ * moving first cancels it. Any press that moved or was held never opens the row:
+ * opening after sorting needs a new click. Keyboard: focus a row, Space to pick up, arrows, Space.
  *
  * `enabled` false renders the rows as an ordinary list. `onReorder` gets every id
  * in the new order after a drop; the caller saves it.
@@ -32,14 +37,16 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
     useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
-  // The click that ends a drag must not open the row it was dropped on
-  const justDragged = useRef(false)
+  // Only a short, still tap/click opens a row. A press that moved, was held long
+  // enough to pick the row up, or ended a drag is a sorting gesture, so the click
+  // the browser fires after it is swallowed and opening needs a new click.
+  const press = useRef({ x: 0, y: 0, at: 0, moved: false })
+  const lastDragEnd = useRef(0)
 
   if (!enabled) return <div>{items.map(i => <div key={i.id}>{renderItem(i)}</div>)}</div>
 
   function onDragEnd(e: DragEndEvent) {
-    justDragged.current = true
-    setTimeout(() => { justDragged.current = false }, 0)
+    lastDragEnd.current = Date.now()
     const { active, over } = e
     if (!over || active.id === over.id) return
     const ids = items.map(i => i.id)
@@ -54,13 +61,25 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-      onDragStart={() => { justDragged.current = true }}
       onDragEnd={onDragEnd}
-      onDragCancel={() => { setTimeout(() => { justDragged.current = false }, 0) }}
+      onDragCancel={() => { lastDragEnd.current = Date.now() }}
     >
       <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
         <div
-          onClickCapture={e => { if (justDragged.current) { e.preventDefault(); e.stopPropagation() } }}
+          onPointerDownCapture={e => { press.current = { x: e.clientX, y: e.clientY, at: Date.now(), moved: false } }}
+          onPointerMoveCapture={e => {
+            const p = press.current
+            if (p.at && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_PX) p.moved = true
+          }}
+          onClickCapture={e => {
+            const p = press.current
+            const sortingGesture =
+              Date.now() - lastDragEnd.current < AFTER_DRAG_MS ||
+              p.moved ||
+              (p.at > 0 && Date.now() - p.at >= HOLD_MS)
+            press.current = { x: 0, y: 0, at: 0, moved: false }
+            if (sortingGesture) { e.preventDefault(); e.stopPropagation() }
+          }}
         >
           {items.map(i => <SortableRow key={i.id} id={i.id}>{renderItem(i)}</SortableRow>)}
         </div>
