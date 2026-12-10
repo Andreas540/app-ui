@@ -1,0 +1,58 @@
+// netlify/functions/utils/pending-orders.mjs
+//
+// Every product line not yet delivered, as { customer, product, qty } per customer
+// and product, sorted customer A–Z then product A–Z. Shared by the external
+// employee page (employee-pending-orders.mjs) and the in-app Not delivered page
+// (not-delivered.mjs), so both always show the same figures.
+//
+// Pending per line = qty − delivered_qty (per-line delivery, db/39). Orders marked
+// delivered count as nothing pending. A partly delivered order from before per-line
+// tracking stores 0 on every line, so its order-level delivered_quantity is spread
+// over the lines in turn, as orders-delivery.mjs does.
+// Products: the same set as Supply chain → Not delivered (no services, materials,
+// bundles/kits, refund/discount or "other" lines).
+
+export async function loadPendingOrderRows(sql, TENANT_ID) {
+  const rows = await sql`
+    WITH lines AS (
+      SELECT
+        o.id AS order_id,
+        o.customer_id,
+        oi.product_id,
+        oi.qty,
+        CASE
+          WHEN o.delivered THEN oi.qty
+          -- Partly delivered before per-line tracking: spread the order figure
+          WHEN o.delivered_quantity > 0
+               AND NOT EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = o.id AND x.delivered_qty > 0)
+            THEN LEAST(oi.qty, GREATEST(0, o.delivered_quantity - COALESCE(SUM(oi.qty) OVER (
+                   PARTITION BY o.id ORDER BY oi.id
+                   ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)))
+          ELSE LEAST(oi.delivered_qty, oi.qty)
+        END AS delivered
+      FROM orders o
+      JOIN order_items oi ON oi.order_id = o.id
+      WHERE o.tenant_id = ${TENANT_ID}
+        AND o.delivered = FALSE
+    )
+    SELECT
+      COALESCE(c.name, '—') AS customer,
+      p.name AS product,
+      SUM(l.qty - l.delivered) AS qty
+    FROM lines l
+    JOIN products p ON p.id = l.product_id
+    LEFT JOIN customers c ON c.id = l.customer_id
+    WHERE l.qty > l.delivered
+      AND p.category NOT IN ('service', 'material')
+      AND (p.product_kind IS NULL OR p.product_kind = 'standard')
+      AND LOWER(p.name) NOT LIKE '%refund%'
+      AND LOWER(p.name) NOT LIKE '%discount%'
+      AND LOWER(p.name) NOT LIKE '%other product%'
+      AND LOWER(p.name) NOT LIKE '%other service%'
+    GROUP BY c.name, p.name
+    HAVING SUM(l.qty - l.delivered) > 0
+    ORDER BY LOWER(COALESCE(c.name, '')), LOWER(p.name)
+  `
+
+  return rows.map(r => ({ customer: r.customer, product: r.product, qty: Number(r.qty) }))
+}

@@ -20,6 +20,7 @@ export const FEATURE_NAV_KEY: Record<string, string> = {
   'invoices':             'createInvoice',
   'costs':                'newCost',
   'supply-chain':         'supplyDemand',
+  'not-delivered':        'notDeliveredNav',
   'production':           'production',
   'warehouse':            'warehouse',
   'supplier-orders':      'newOrderSupplier',

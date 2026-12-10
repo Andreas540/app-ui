@@ -34,6 +34,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'simulations',      section: 'reports',        labelKey: 'reportsSimulations' },
   // Supply Chain
   { id: 'supply-chain',     section: 'supply',         labelKey: 'supplyDemand' },
+  { id: 'not-delivered',    section: 'supply',         labelKey: 'notDeliveredNav' },
   { id: 'production',       section: 'supply',         labelKey: 'production' },
   { id: 'warehouse',        section: 'supply',         labelKey: 'warehouse' },
   { id: 'supplier-orders',  section: 'supply',         labelKey: 'newOrderSupplier' },
