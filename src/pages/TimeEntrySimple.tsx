@@ -69,7 +69,12 @@ const translations = {
     timeEntry: 'Time Entry',
     tabTimeReporting: 'Time reporting',
     tabPendingOrders: 'Pending orders',
-    pendingOrdersSoon: 'Coming soon.',
+    byCustomer: 'By customer',
+    byProduct: 'By product',
+    colProduct: 'Product',
+    colPendingQty: 'Pending qty',
+    noPendingOrders: 'No pending orders.',
+    pendingLoadFailed: 'Could not load pending orders.',
     noPages: 'No pages are turned on for you. Please contact your manager.',
     reportingAs: 'Reporting as',
     today: 'Today',
@@ -123,7 +128,12 @@ const translations = {
     timeEntry: 'Registro de Tiempo',
     tabTimeReporting: 'Registro de horas',
     tabPendingOrders: 'Pedidos pendientes',
-    pendingOrdersSoon: 'Próximamente.',
+    byCustomer: 'Por cliente',
+    byProduct: 'Por producto',
+    colProduct: 'Producto',
+    colPendingQty: 'Cant. pendiente',
+    noPendingOrders: 'No hay pedidos pendientes.',
+    pendingLoadFailed: 'No se pudieron cargar los pedidos pendientes.',
     noPages: 'No tienes páginas activadas. Contacta a tu responsable.',
     reportingAs: 'Reportando como',
     today: 'Hoy',
@@ -250,6 +260,10 @@ export default function TimeEntrySimple() {
   const [lang, setLang] = useState<Language>('es')
   const t = translations[lang]
   const [tab, setTab] = useState<'time' | 'orders'>('time')
+  // Pending orders tab: one row per customer and product still to deliver
+  const [pendingRows, setPendingRows] = useState<{ customer: string; product: string; qty: number }[] | null>(null)
+  const [pendingFailed, setPendingFailed] = useState(false)
+  const [pendingView, setPendingView] = useState<'customer' | 'product'>('customer')
 
   const navigate = useNavigate()
   const params = useParams<{ token?: string }>()
@@ -424,8 +438,15 @@ export default function TimeEntrySimple() {
       await loadTodayEntry()
       await loadTimeEntries(emp.timezone)
     }
-    // Pending orders: refresh its list here as well once the page is built.
+    if (tab === 'orders' && emp.pages.pendingOrders) await loadPendingOrders()
   }
+  // Opening the Pending orders tab (or a tab tap, which renews the employee)
+  // loads its list.
+  useEffect(() => {
+    if (employee?.pages.pendingOrders && (tab === 'orders' || !employee.pages.timeReporting)) loadPendingOrders()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, employee])
+
   const checkAccessRef = useRef(checkAccess)
   checkAccessRef.current = checkAccess
   const hasEmployee = !!employee
@@ -454,9 +475,23 @@ export default function TimeEntrySimple() {
       // New employee object: the effect on [employee] reloads the week's entries.
       setEmployee(emp)
       if (target === 'time' && emp.pages.timeReporting) await loadTodayEntry()
-      // Pending orders: its data load goes here once the page is built.
+      // Pending orders loads from the effect on [tab, employee] below.
     } catch (e: any) {
       setErr(e?.message || String(e))
+    }
+  }
+
+  // Quiet like the time loaders: no loading screen, the list is replaced in place.
+  // A failed reload keeps the list on screen; only a first load that fails says so.
+  async function loadPendingOrders() {
+    try {
+      const res = await fetchWithCreds(`${apiBase()}/api/employee-pending-orders`)
+      if (!res.ok) { setPendingFailed(true); return }
+      const data = await res.json()
+      setPendingRows(Array.isArray(data?.rows) ? data.rows : [])
+      setPendingFailed(false)
+    } catch {
+      setPendingFailed(true)
     }
   }
 
@@ -767,6 +802,25 @@ const to = toLocalYMD(toDate)
     cursor: breakBusy ? 'wait' : 'pointer',
   }
 
+  // Pending orders, grouped. The server sends customer A–Z, product A–Z.
+  const pendingByCustomer = useMemo(() => {
+    const groups: { customer: string; items: { product: string; qty: number }[] }[] = []
+    for (const r of pendingRows ?? []) {
+      const last = groups[groups.length - 1]
+      if (last && last.customer === r.customer) last.items.push({ product: r.product, qty: r.qty })
+      else groups.push({ customer: r.customer, items: [{ product: r.product, qty: r.qty }] })
+    }
+    return groups
+  }, [pendingRows])
+  const pendingByProduct = useMemo(() => {
+    const byName = new Map<string, number>()
+    for (const r of pendingRows ?? []) byName.set(r.product, (byName.get(r.product) ?? 0) + r.qty)
+    return Array.from(byName, ([product, qty]) => ({ product, qty }))
+      .sort((a, b) => a.product.localeCompare(b.product, undefined, { sensitivity: 'base' }))
+  }, [pendingRows])
+  const fmtPendingQty = (n: number) =>
+    new Intl.NumberFormat(lang === 'es' ? 'es-ES' : 'en-US', { maximumFractionDigits: 2 }).format(n)
+
   if (loading) return <div className="card page-narrow"><p>{t.loading}</p></div>
   if (err) return <div className="card page-narrow"><p style={{ color: 'var(--color-error)' }}>{t.error} {err}</p></div>
   if (!employee) return <div className="card page-narrow"><p>{t.employeeNotFound}</p></div>
@@ -841,9 +895,47 @@ const to = toLocalYMD(toDate)
         <p style={{ color: 'var(--text-secondary)' }}>{t.noPages}</p>
       )}
 
-      {showOrders && (
-        <p style={{ color: 'var(--text-secondary)' }}>{t.pendingOrdersSoon}</p>
-      )}
+      {showOrders && (<>
+        <div className="seg-bar seg-bar--fill" style={{ marginTop: 8, marginBottom: 12 }}>
+          <button type="button" className={`seg${pendingView === 'customer' ? ' active' : ''}`} onClick={() => setPendingView('customer')}>
+            {t.byCustomer}
+          </button>
+          <button type="button" className={`seg${pendingView === 'product' ? ' active' : ''}`} onClick={() => setPendingView('product')}>
+            {t.byProduct}
+          </button>
+        </div>
+
+        {pendingRows === null ? (
+          <p style={{ color: 'var(--text-secondary)' }}>{pendingFailed ? t.pendingLoadFailed : t.loading}</p>
+        ) : pendingRows.length === 0 ? (
+          <p style={{ color: 'var(--text-secondary)' }}>{t.noPendingOrders}</p>
+        ) : (
+          <div className="pending-list">
+            <div className="pending-list__head">
+              <span>{t.colProduct}</span>
+              <span>{t.colPendingQty}</span>
+            </div>
+            {pendingView === 'customer'
+              ? pendingByCustomer.map(g => (
+                  <div key={g.customer} className="pending-list__group">
+                    <div className="pending-list__customer">{g.customer}</div>
+                    {g.items.map(i => (
+                      <div key={i.product} className="pending-list__row">
+                        <span>{i.product}</span>
+                        <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))
+              : pendingByProduct.map(i => (
+                  <div key={i.product} className="pending-list__row">
+                    <span>{i.product}</span>
+                    <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                  </div>
+                ))}
+          </div>
+        )}
+      </>)}
 
       {showTime && (<>
       <div style={{ marginTop: 12, fontSize: 14, color: 'var(--text-secondary)' }}>
