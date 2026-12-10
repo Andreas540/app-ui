@@ -176,7 +176,7 @@ files.
 
 **Applied to production:**
 - Believed current through `db/86_employee_language.sql`.
-- `db/86_employee_language.sql` — applied 2026-12-10 before merge; Andreas ran the verification query (existing employees 'es').
+- `db/86_employee_language.sql` — applied 2026-12-10 before merge (Andreas confirmed "done"; verification result not shared).
 - `db/85_order_stock_removed.sql` — applied 2026-12-08, column verified (boolean, default false); `fk_warehouse_deliveries_order_id` verified ON DELETE CASCADE.
 - `db/84_cash_edit_rights.sql` — applied 2026-12-08, column verified (boolean, default true).
 - `db/83_drop_supplier_receipt_trigger.sql` — applied 2026-12-07, trigger verified gone.
