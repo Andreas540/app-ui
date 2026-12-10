@@ -253,7 +253,7 @@ export default function EmployeeManagement() {
       setSalaryOption('next')
       setSpecificDate(todayYMD(timezone))
       setLanguage(getNewEmployeeLanguage(user?.tenantId, user?.tenant_default_language))
-      setPages(getEmployeePageDefaults(user?.tenantId))
+      setPages(employeePagesOf(getEmployeePageDefaults(user?.tenantId), {}))
       setShowForm(true)
 
       const nextCode = await fetchNextEmployeeCode()
@@ -726,8 +726,8 @@ export default function EmployeeManagement() {
             />
           </div>
 
-          {/* External employee pages: only those turned on in Tenant Admin can be
-              given; each is ticked unless the employee has been left out */}
+          {/* External employee pages: only those turned on in Tenant Admin are shown.
+              Time reporting starts ticked, pending orders unticked. */}
           {tenantPages.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <label>{t('employees.externalPages')}</label>

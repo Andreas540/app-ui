@@ -6,17 +6,21 @@
 // pending orders off.
 //
 // The tenant setting is the master switch: a page turned off there is off for every
-// employee, whatever their profile says. A page turned on there is on for every
-// employee except those unticked on their profile.
+// employee, whatever their profile says. A page turned on there becomes available
+// on each employee's profile, where it starts as EMPLOYEE_START says:
+//   - time reporting: ticked for every employee (untick to leave someone out)
+//   - pending orders: unticked; tick it per employee to give access
 //
-// Per employee: employees.external_pages (db/87) holds only those opt-outs, e.g.
-// { "pendingOrders": false }. A stored `true` (older data) changes nothing. Every
-// employee starts with '{}', so nobody loses time reporting when this ships.
-//
+// Per employee: employees.external_pages (db/87) holds only what differs from
+// EMPLOYEE_START, e.g. { "pendingOrders": true } or { "timeReporting": false }.
+// Every employee starts with '{}', so nobody loses time reporting when this ships.
+
 // Mirrored for display in src/lib/tenantConfig.ts (getEmployeePageDefaults).
 
 export const EMPLOYEE_PAGES = ['timeReporting', 'pendingOrders']
 const BUILTIN = { timeReporting: true, pendingOrders: false }
+// What an employee has when the tenant has the page on and nothing is stored for them.
+const EMPLOYEE_START = { timeReporting: true, pendingOrders: false }
 
 export function tenantPageDefaults(uiConfig) {
   const s = uiConfig?.ui?.employeePages || {}
@@ -25,18 +29,19 @@ export function tenantPageDefaults(uiConfig) {
 
 export function effectivePages(defaults, overrides) {
   const o = overrides && typeof overrides === 'object' ? overrides : {}
-  return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k, defaults[k] === true && o[k] !== false]))
+  return Object.fromEntries(EMPLOYEE_PAGES.map(k => [k,
+    defaults[k] === true && (typeof o[k] === 'boolean' ? o[k] : EMPLOYEE_START[k])]))
 }
 
-/** The opt-outs to store so the employee ends up with `wanted`. A page the tenant
- *  has turned off cannot be set per employee: its key is left as it was. Keys not
- *  in `wanted` keep their current value. */
+/** What to store so the employee ends up with `wanted`. A page the tenant has
+ *  turned off cannot be set per employee: its key is left as it was. Keys not in
+ *  `wanted` keep their current value. */
 export function overridesFor(defaults, current, wanted) {
   const out = { ...(current && typeof current === 'object' ? current : {}) }
   for (const k of EMPLOYEE_PAGES) {
     if (typeof wanted?.[k] !== 'boolean' || !defaults[k]) continue
-    if (wanted[k]) delete out[k]
-    else out[k] = false
+    if (wanted[k] === EMPLOYEE_START[k]) delete out[k]
+    else out[k] = wanted[k]
   }
   return out
 }

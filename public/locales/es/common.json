@@ -1809,7 +1809,7 @@
       "languageDesc": "El idioma marcado para un nuevo empleado. Decide en qué idioma se abre la página del empleado (registro de horas). Cada empleado se puede cambiar en Empleados.",
       "languageSameAsTenant": "Igual que la empresa",
       "pagesTitle": "Páginas externas de empleados",
-      "pagesDesc": "Las páginas que los empleados pueden abrir desde su enlace personal. Una página activada aquí se da a todos los empleados; para excluir a alguien, desmárcala en su perfil en Empleados. Una página desactivada aquí está desactivada para todos y no se puede dar a empleados individuales.",
+      "pagesDesc": "Las páginas que los empleados pueden abrir desde su enlace personal. Solo las páginas activadas aquí aparecen en los perfiles de los empleados en Empleados; una página desactivada aquí está desactivada para todos. El registro de horas está marcado para todos los empleados (desmárcalo en un perfil para excluir a alguien). Pedidos pendientes debe marcarse en el perfil de cada empleado que deba tenerlo.",
       "pagesOffTitle": "¿Desactivar para todos los empleados?",
       "pagesOffText": "Todos los empleados perderán el acceso a: {{pages}}.",
       "pagesOffConfirm": "Desactivar",

@@ -1809,7 +1809,7 @@
       "languageDesc": "The language ticked for a new employee. It decides which language the employee page (time reporting) opens in. Each employee can be changed under Employees.",
       "languageSameAsTenant": "Same as tenant",
       "pagesTitle": "Employee external pages",
-      "pagesDesc": "The pages employees can open from their personal link. A page turned on here is given to all employees; to leave someone out, untick it on their profile under Employees. A page turned off here is off for everyone and cannot be given to individual employees.",
+      "pagesDesc": "The pages employees can open from their personal link. Only pages turned on here appear on employee profiles under Employees; a page turned off here is off for everyone. Time reporting is ticked for every employee (untick it on a profile to leave someone out). Pending orders must be ticked on each employee's profile who should have it.",
       "pagesOffTitle": "Turn off for all employees?",
       "pagesOffText": "Every employee will lose access to: {{pages}}.",
       "pagesOffConfirm": "Turn off",

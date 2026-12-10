@@ -1809,7 +1809,7 @@
       "languageDesc": "Språket som är förvalt för en ny anställd. Det bestämmer vilket språk den anställdes sida (tidrapportering) öppnas på. Varje anställd kan ändras under Anställda.",
       "languageSameAsTenant": "Samma som företaget",
       "pagesTitle": "Anställdas externa sidor",
-      "pagesDesc": "Sidorna anställda kan öppna via sin personliga länk. En sida som slås på här ges till alla anställda; för att utesluta någon, bocka ur den på deras profil under Anställda. En sida som är avstängd här är avstängd för alla och kan inte ges till enskilda anställda.",
+      "pagesDesc": "Sidorna anställda kan öppna via sin personliga länk. Bara sidor som är påslagna här visas på de anställdas profiler under Anställda; en sida som är avstängd här är avstängd för alla. Tidrapportering är ibockad för alla anställda (bocka ur den på en profil för att utesluta någon). Väntande ordrar måste bockas i på profilen för varje anställd som ska ha den.",
       "pagesOffTitle": "Stänga av för alla anställda?",
       "pagesOffText": "Alla anställda förlorar åtkomst till: {{pages}}.",
       "pagesOffConfirm": "Stäng av",
