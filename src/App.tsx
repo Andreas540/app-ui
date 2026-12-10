@@ -764,44 +764,30 @@ function MainApp() {
     logPageView(action)
   }, [location.pathname, isLoggedIn, hasFeature, activeTenantId])
 
-  // Auto-redirect from / if user doesn't have dashboard access
-useEffect(() => {
-  if (location.pathname === '/' && !hasFeature('dashboard') && user) {
-    // Find first available feature following menu order (top to bottom)
-    const availableFeatures = [
-      // Sales section
-      { id: 'dashboard', route: '/' },
-      { id: 'customers', route: '/customers' },
-      { id: 'partners', route: '/partners' },
-      { id: 'price-checker', route: '/price-checker' },
-      { id: 'orders', route: '/orders/new' },
-      { id: 'payments', route: '/payments' },
-      { id: 'products', route: '/products/new' },
-      { id: 'invoices', route: '/invoices/create' },
-      
-      // Inventory section
-      { id: 'supply-chain', route: '/supply-chain' },
-      { id: 'not-delivered', route: '/not-delivered' },
-      { id: 'suppliers', route: '/suppliers' },
-      { id: 'supplier-orders', route: '/supplier-orders/new' },
-      { id: 'warehouse', route: '/warehouse' },
-      
-      // Other section
-      { id: 'production', route: '/labor-production' },
-      { id: 'time-entry', route: '/time-entry' },
-      { id: 'employees', route: '/employees' },
-      { id: 'time-approval', route: '/time-approval' },
-      { id: 'costs', route: '/costs/new' },
-      { id: 'tenant-admin', route: '/admin' },
-      { id: 'settings', route: '/settings' },
-    ]
-    
-    const firstAvailable = availableFeatures.find(f => hasFeature(f.id as any))
-    if (firstAvailable) {
-      window.location.href = firstAvailable.route
+  // Start page: the Dashboard for anyone who has it. Otherwise the first page the
+  // user can see in the menu, top to bottom (NAV_SECTIONS order, NAV_ITEMS within
+  // each), skipping pages they have hidden from their menu. Search is a tool, not
+  // a page to land on, so it is skipped. If every menu page is hidden, the first
+  // accessible one is used anyway.
+  useEffect(() => {
+    if (location.pathname !== '/' || hasFeature('dashboard') || !user) return
+    const hidden: Set<string> = (() => {
+      try { return new Set<string>(JSON.parse(localStorage.getItem('userSettings') || '{}').hiddenNavItems || []) } catch { return new Set<string>() }
+    })()
+    const timeCombined = isTimePagesCombined(activeTenantId, hasFeature)
+    const sectionOrder = ['top', ...NAV_SECTIONS.map(s => s.id)]
+    const menuOrder = sectionOrder.flatMap(sec => NAV_ITEMS.filter(i => i.section === sec))
+      .filter(i => i.id !== 'search' && !(timeCombined && i.id === 'time-entry'))
+      .filter(i => hasFeature(i.id as FeatureId) && AVAILABLE_FEATURES[i.id as FeatureId])
+    const start = menuOrder.find(i => !hidden.has(i.id)) ?? menuOrder[0]
+    if (start) {
+      window.location.href = AVAILABLE_FEATURES[start.id as FeatureId].route
+    } else if (effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin') {
+      window.location.href = '/admin'
+    } else {
+      window.location.href = '/contact'
     }
-  }
-}, [location.pathname, user, hasFeature])
+  }, [location.pathname, user, hasFeature, activeTenantId, effectiveRole])
 
   if (!isLoggedIn) return <Login />
 
