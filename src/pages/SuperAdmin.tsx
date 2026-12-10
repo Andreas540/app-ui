@@ -637,6 +637,10 @@ export default function SuperAdmin() {
         throw new Error(data.error || 'Failed to save features')
       }
       
+      // Refresh this session's own features so the menu shows the change at once
+      // (it reads the copy stored at login/last verify). Harmless when the tenant
+      // edited is not the one being viewed.
+      await verifyAuth()
       alert(t('superAdmin.featuresUpdated'))
       setManagingTenantId(null)
       await loadData()
