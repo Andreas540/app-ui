@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { formatDate } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
 import PendingOrdersList, { type PendingOrderRow, type PendingOrdersView } from '../components/PendingOrdersList'
 
@@ -13,6 +14,7 @@ export default function NotDelivered() {
   const [rows, setRows] = useState<PendingOrderRow[] | null>(null)
   const [err, setErr] = useState('')
   const [view, setView] = useState<PendingOrdersView>('customer')
+  const [showDue, setShowDue] = useState(false)
 
   useEffect(() => {
     const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
@@ -32,7 +34,7 @@ export default function NotDelivered() {
     <div className="card page-normal">
       <h3 style={{ margin: 0 }}>{t('notDeliveredPage.title')}</h3>
 
-      <div className="seg-bar seg-bar--fill" style={{ marginTop: 12, marginBottom: 22 }}>
+      <div className="seg-bar seg-bar--fill" style={{ marginTop: 12, marginBottom: 14 }}>
         <button type="button" className={`seg${view === 'customer' ? ' active' : ''}`} onClick={() => setView('customer')}>
           {t('notDeliveredPage.byCustomer')}
         </button>
@@ -40,6 +42,11 @@ export default function NotDelivered() {
           {t('notDeliveredPage.byProduct')}
         </button>
       </div>
+
+      <label className="check-row" style={{ marginBottom: 16 }}>
+        <input type="checkbox" checked={showDue} onChange={e => setShowDue(e.target.checked)} />
+        <span>{t('notDeliveredPage.showDueDate')}</span>
+      </label>
 
       {rows.length === 0 ? (
         <p style={{ color: 'var(--text-secondary)' }}>{t('notDeliveredPage.empty')}</p>
@@ -51,8 +58,11 @@ export default function NotDelivered() {
             customer: t('notDeliveredPage.colCustomer'),
             product: t('notDeliveredPage.colProduct'),
             qty: t('notDeliveredPage.colQty'),
+            due: t('notDeliveredPage.colDue'),
           }}
           locale={locale}
+          showDue={showDue}
+          formatDue={formatDate}
         />
       )}
     </div>

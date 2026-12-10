@@ -1536,7 +1536,7 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 }
 .pending-list--3col .pending-list__head,
 .pending-list--3col .pending-list__group {
-  display: grid; grid-template-columns: 34% minmax(0, 1fr) 5.5em; column-gap: 10px;
+  display: grid; grid-template-columns: 34% minmax(0, 1fr) 5.5rem; column-gap: 10px;
 }
 .pending-list__head {
   padding: 0 0 6px; border-bottom: 1px solid var(--border);
@@ -1549,3 +1549,19 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .pending-list__customer { padding: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
 .pending-list__cell { padding: 6px 0; overflow-wrap: anywhere; }
 .pending-list__qty { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+/* With the Due date column (in-app Pending orders, "Show due date"): one more
+   fixed column. Fixed widths are in rem, not em: the header's smaller font would
+   otherwise make its columns narrower than the rows', and the header and every
+   row are separate grids that must line up. The By customer list is wider than a phone, so it keeps its
+   width and the wrapper scrolls sideways instead of squeezing the names. */
+.pending-list-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pending-list--4col { min-width: 540px; }
+.pending-list--4col .pending-list__head,
+.pending-list--4col .pending-list__group {
+  grid-template-columns: 30% minmax(0, 1fr) 6.5rem 5.5rem;
+}
+.pending-list--due .pending-list__head,
+.pending-list--due .pending-list__row {
+  grid-template-columns: minmax(0, 1fr) 6.5rem 5.5rem;
+}
+.pending-list__due { white-space: nowrap; font-variant-numeric: tabular-nums; }

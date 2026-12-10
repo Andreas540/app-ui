@@ -172,10 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/88_order_due_date.sql` — adds `orders.due_date` (DATE, nullable). Run BEFORE go-live.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/87_employee_external_pages.sql`.
+- Believed current through `db/88_order_due_date.sql`.
+- `db/88_order_due_date.sql` — applied 2026-12-10 before merge (PR #31), reported run by Andreas on staging and production; column not independently verified.
 - `db/87_employee_external_pages.sql` — applied 2026-12-10 before merge (PR #27); verified all 91 employees have `external_pages = '{}'`.
 - `db/86_employee_language.sql` — applied 2026-12-10 before merge; confirmed by the 2026-12-10 schema dump (`language text DEFAULT 'es' NOT NULL`).
 - `db/85_order_stock_removed.sql` — applied 2026-12-08, column verified (boolean, default false); `fk_warehouse_deliveries_order_id` verified ON DELETE CASCADE.

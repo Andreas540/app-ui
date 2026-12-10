@@ -1,7 +1,9 @@
 // netlify/functions/utils/pending-orders.mjs
 //
-// Every product line not yet delivered, as { customer, product, qty } per customer
-// and product, sorted customer A–Z then product A–Z. Shared by the external
+// Every product line not yet delivered, as { customer, product, due_date, qty } per
+// customer, product and delivery due date (db/88; null = none set), sorted customer
+// A–Z, product A–Z, due date earliest first. Callers that don't show the due date
+// add the rows up per customer and product. Shared by the external
 // employee page (employee-pending-orders.mjs) and the in-app Not delivered page
 // (not-delivered.mjs), so both always show the same figures.
 //
@@ -18,6 +20,7 @@ export async function loadPendingOrderRows(sql, TENANT_ID) {
       SELECT
         o.id AS order_id,
         o.customer_id,
+        o.due_date,
         oi.product_id,
         oi.qty,
         CASE
@@ -38,6 +41,7 @@ export async function loadPendingOrderRows(sql, TENANT_ID) {
     SELECT
       COALESCE(c.name, '—') AS customer,
       p.name AS product,
+      to_char(l.due_date, 'YYYY-MM-DD') AS due_date,
       SUM(l.qty - l.delivered) AS qty
     FROM lines l
     JOIN products p ON p.id = l.product_id
@@ -49,10 +53,10 @@ export async function loadPendingOrderRows(sql, TENANT_ID) {
       AND LOWER(p.name) NOT LIKE '%discount%'
       AND LOWER(p.name) NOT LIKE '%other product%'
       AND LOWER(p.name) NOT LIKE '%other service%'
-    GROUP BY c.name, p.name
+    GROUP BY c.name, p.name, l.due_date
     HAVING SUM(l.qty - l.delivered) > 0
-    ORDER BY LOWER(COALESCE(c.name, '')), LOWER(p.name)
+    ORDER BY LOWER(COALESCE(c.name, '')), LOWER(p.name), l.due_date NULLS LAST
   `
 
-  return rows.map(r => ({ customer: r.customer, product: r.product, qty: Number(r.qty) }))
+  return rows.map(r => ({ customer: r.customer, product: r.product, due_date: r.due_date || null, qty: Number(r.qty) }))
 }
