@@ -1,7 +1,8 @@
 // src/pages/TimeEntrySimple.tsx
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { todayYMD, formatLongDate, clockMinutes, formatShiftEnd } from '../lib/time'
+import { RefreshIcon } from '../components/RefreshIcon'
 
 type Employee = {
   id: string
@@ -316,6 +317,10 @@ export default function TimeEntrySimple() {
       throw new Error(t.noSession)
     }
 
+    return toEmployee(me)
+  }
+
+  function toEmployee(me: any): Employee {
     return {
       id: String(me.employee.id),
       name: String(me.employee.name || 'Employee'),
@@ -388,6 +393,70 @@ export default function TimeEntrySimple() {
       setErr(e?.message || String(e))
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Background check, so a change reaches an open page without the employee
+  // doing anything: on return to the page (phone unlocked, app switched back) and
+  // every 60 s while it is on screen. Silent: the open tab's data is refreshed in
+  // place; a deactivated employee gets the no-session screen, a page taken away
+  // loses its tab. No connection or a server error leaves the page as it is.
+  async function checkAccess() {
+    let me: any
+    try {
+      const res = await fetchWithCreds(`${apiBase()}/api/employee-session`, { method: 'GET' })
+      if (!res.ok) return
+      me = await res.json()
+    } catch { return }
+    if (me?.active !== true || !me?.employee?.id) { setErr(t.noSession); return }
+    const emp = toEmployee(me)
+    // Same pages: keep the employee object, so nothing on screen reloads.
+    setEmployee(prev =>
+      prev && prev.pages.timeReporting === emp.pages.timeReporting && prev.pages.pendingOrders === emp.pages.pendingOrders
+        ? prev
+        : emp)
+    setTab(prev => ((prev === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders)
+      ? prev
+      : (emp.pages.timeReporting ? 'time' : 'orders')))
+    // Fresh data for the tab on screen, quietly (the loaders show no loading
+    // state), so e.g. "Pending" turns into "Approved" by itself.
+    if (tab === 'time' && emp.pages.timeReporting) {
+      await loadTodayEntry()
+      await loadTimeEntries(emp.timezone)
+    }
+    // Pending orders: refresh its list here as well once the page is built.
+  }
+  const checkAccessRef = useRef(checkAccess)
+  checkAccessRef.current = checkAccess
+  const hasEmployee = !!employee
+  useEffect(() => {
+    if (!hasEmployee) return
+    const run = () => { if (document.visibilityState === 'visible') checkAccessRef.current() }
+    const timer = window.setInterval(run, 60_000)
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', run)
+    }
+  }, [hasEmployee])
+
+  // A tab tap re-asks the server who this is and which pages they have, then
+  // reloads that tab. A page taken away since the page was opened disappears; a
+  // deactivated employee gets the no-session screen; the tab's data is fresh.
+  // Tapping the open tab refreshes it too.
+  async function openTab(next: 'time' | 'orders') {
+    setTab(next)
+    try {
+      const emp = await fetchMe()
+      const allowed = next === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders
+      const target = allowed ? next : (emp.pages.timeReporting ? 'time' : 'orders')
+      setTab(target)
+      // New employee object: the effect on [employee] reloads the week's entries.
+      setEmployee(emp)
+      if (target === 'time' && emp.pages.timeReporting) await loadTodayEntry()
+      // Pending orders: its data load goes here once the page is built.
+    } catch (e: any) {
+      setErr(e?.message || String(e))
     }
   }
 
@@ -711,22 +780,18 @@ const to = toLocalYMD(toDate)
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
   <h3 style={{ margin: 0 }}>{showOrders ? t.tabPendingOrders : t.timeEntry}</h3>
   <div style={{ display: 'flex', gap: 6 }}>
-    {/* Refresh button */}
+    {/* Refresh button: the same icon and button as Time reporting in the app */}
     <button
-  onClick={() => {
-    window.location.reload()
-  }}
+      onClick={() => { window.location.reload() }}
       style={{
-        fontSize: 18,
-        padding: '4px 8px',
-        background: 'transparent',
-        border: '1px solid var(--border)',
-        borderRadius: 4,
-        cursor: 'pointer',
+        width: 40, height: 40, padding: 0, border: '2px solid transparent', borderRadius: 8,
+        cursor: 'pointer', background: 'transparent', color: 'var(--text)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}
       title={lang === 'es' ? 'Actualizar' : 'Refresh'}
+      aria-label={lang === 'es' ? 'Actualizar' : 'Refresh'}
     >
-      🔄
+      <RefreshIcon />
     </button>
     <button
       onClick={() => setLang('en')}
@@ -763,10 +828,10 @@ const to = toLocalYMD(toDate)
 
       {bothPages && (
         <div className="seg-bar seg-bar--fill" style={{ marginBottom: 8 }}>
-          <button type="button" className={`seg${tab === 'time' ? ' active' : ''}`} onClick={() => setTab('time')}>
+          <button type="button" className={`seg${tab === 'time' ? ' active' : ''}`} onClick={() => openTab('time')}>
             {t.tabTimeReporting}
           </button>
-          <button type="button" className={`seg${tab === 'orders' ? ' active' : ''}`} onClick={() => setTab('orders')}>
+          <button type="button" className={`seg${tab === 'orders' ? ' active' : ''}`} onClick={() => openTab('orders')}>
             {t.tabPendingOrders}
           </button>
         </div>
