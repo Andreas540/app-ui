@@ -71,6 +71,7 @@ const translations = {
     tabPendingOrders: 'Pending orders',
     byCustomer: 'By customer',
     byProduct: 'By product',
+    colCustomer: 'Customer',
     colProduct: 'Product',
     colPendingQty: 'Pending qty',
     noPendingOrders: 'No pending orders.',
@@ -130,6 +131,7 @@ const translations = {
     tabPendingOrders: 'Pedidos pendientes',
     byCustomer: 'Por cliente',
     byProduct: 'Por producto',
+    colCustomer: 'Cliente',
     colProduct: 'Producto',
     colPendingQty: 'Cant. pendiente',
     noPendingOrders: 'No hay pedidos pendientes.',
@@ -943,30 +945,41 @@ const to = toLocalYMD(toDate)
         ) : pendingRows.length === 0 ? (
           <p style={{ color: 'var(--text-secondary)' }}>{t.noPendingOrders}</p>
         ) : (
-          <div className="pending-list">
-            <div className="pending-list__head">
-              <span>{t.colProduct}</span>
-              <span>{t.colPendingQty}</span>
+          pendingView === 'customer' ? (
+            // Customer | Product | Qty; the customer only on its first row, a line
+            // between customers.
+            <div className="pending-list pending-list--3col">
+              <div className="pending-list__head">
+                <span>{t.colCustomer}</span>
+                <span>{t.colProduct}</span>
+                <span>{t.colPendingQty}</span>
+              </div>
+              {pendingByCustomer.map(g => (
+                <div key={g.customer} className="pending-list__group">
+                  {g.items.map((i, idx) => (
+                    <div key={i.product} className="pending-list__row">
+                      <span className="pending-list__customer">{idx === 0 ? g.customer : ''}</span>
+                      <span>{i.product}</span>
+                      <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
-            {pendingView === 'customer'
-              ? pendingByCustomer.map(g => (
-                  <div key={g.customer} className="pending-list__group">
-                    <div className="pending-list__customer">{g.customer}</div>
-                    {g.items.map(i => (
-                      <div key={i.product} className="pending-list__row">
-                        <span>{i.product}</span>
-                        <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
-                      </div>
-                    ))}
-                  </div>
-                ))
-              : pendingByProduct.map(i => (
-                  <div key={i.product} className="pending-list__row">
-                    <span>{i.product}</span>
-                    <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
-                  </div>
-                ))}
-          </div>
+          ) : (
+            <div className="pending-list">
+              <div className="pending-list__head">
+                <span>{t.colProduct}</span>
+                <span>{t.colPendingQty}</span>
+              </div>
+              {pendingByProduct.map(i => (
+                <div key={i.product} className="pending-list__row pending-list__row--lined">
+                  <span>{i.product}</span>
+                  <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                </div>
+              ))}
+            </div>
+          )
         )}
       </>)}
 
