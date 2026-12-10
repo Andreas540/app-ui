@@ -2535,6 +2535,8 @@
     "colProduct": "Produkt",
     "colQty": "Antal",
     "empty": "Inget väntar på leverans.",
-    "loadFailed": "Kunde inte hämta väntande ordrar."
+    "loadFailed": "Kunde inte hämta väntande ordrar.",
+    "showDueDate": "Visa leverans senast",
+    "colDue": "Senast"
   }
 }

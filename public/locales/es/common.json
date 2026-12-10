@@ -2535,6 +2535,8 @@
     "colProduct": "Producto",
     "colQty": "Cant.",
     "empty": "No hay nada pendiente de entrega.",
-    "loadFailed": "No se pudieron cargar las órdenes pendientes."
+    "loadFailed": "No se pudieron cargar las órdenes pendientes.",
+    "showDueDate": "Mostrar fecha límite",
+    "colDue": "Fecha límite"
   }
 }
