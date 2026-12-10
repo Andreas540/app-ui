@@ -285,7 +285,10 @@
     "selectDate": "Please select a date",
     "language": "Language",
     "languageEs": "Spanish",
-    "languageEn": "English"
+    "languageEn": "English",
+    "externalPages": "Employee pages",
+    "page_timeReporting": "Time reporting",
+    "page_pendingOrders": "Pending orders"
   },
   "production": {
     "sectionTitle": "Production",
@@ -1804,7 +1807,17 @@
       "breaksNoneHint": "No break options selected, so no break buttons appear on the employee page. An employee who is already on a break can still end it.",
       "languageTitle": "Employees default language",
       "languageDesc": "The language ticked for a new employee. It decides which language the employee page (time reporting) opens in. Each employee can be changed under Employees.",
-      "languageSameAsTenant": "Same as tenant"
+      "languageSameAsTenant": "Same as tenant",
+      "pagesTitle": "Employee external pages",
+      "pagesDesc": "The pages employees can open from their personal link. Only pages turned on here appear on employee profiles under Employees; a page turned off here is off for everyone. Time reporting is ticked for every employee (untick it on a profile to leave someone out). Pending orders must be ticked on each employee's profile who should have it.",
+      "pagesOffTitle": "Turn off for all employees?",
+      "pagesOffText": "Every employee will lose access to: {{pages}}.",
+      "pagesOffConfirm": "Turn off",
+      "pendingViewsTitle": "Pending orders listings",
+      "pendingViewsDesc": "Which listings employees see on the Pending orders page. With only one, the toggle is hidden. At least one is always shown.",
+      "pendingView_byCustomer": "By customer",
+      "pendingView_byProduct": "By product",
+      "pendingViewsInactive": "Not in use. Turn on Pending orders under Employee external pages above to choose listings."
     },
     "tabSecurity": "Security",
     "security": {

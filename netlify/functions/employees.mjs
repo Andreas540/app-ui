@@ -1,6 +1,7 @@
 // netlify/functions/employees.mjs
 import { resolveAuthz } from './utils/auth.mjs'
 import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
+import { loadTenantPageDefaults, overridesFor } from './utils/employee-pages.mjs'
 import crypto from 'crypto'
 
 export async function handler(event) {
@@ -110,21 +111,21 @@ async function getEmployees(event) {
     let rows
     if (active === 'true') {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, created_at, updated_at
+        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, external_pages, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = TRUE
         ORDER BY name
       `
     } else if (active === 'false') {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, created_at, updated_at
+        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, external_pages, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = FALSE
         ORDER BY name
       `
     } else {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, created_at, updated_at
+        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, external_pages, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID}
         ORDER BY active DESC, name
@@ -171,7 +172,7 @@ async function saveEmployee(event) {
     const TENANT_ID = authz.tenantId
 
     const body = JSON.parse(event.body || '{}')
-    const { id, name, email, hour_salary, active, notes, effective_date, apply_to_history, job_title, language } = body
+    const { id, name, email, hour_salary, active, notes, effective_date, apply_to_history, job_title, language, pages } = body
 
     // ── Job title list management ─────────────────────────────────────────
     // Titles are managed in their own right, not as a side effect of saving an
@@ -266,6 +267,11 @@ async function saveEmployee(event) {
       const updatedNotes = notes !== undefined ? (String(notes).trim() || null) : current.notes
       // Absent or unknown keeps the stored language (deactivate posts only id+active)
       const updatedLanguage = validEmployeeLanguage(language) ?? current.language
+      // pages = { timeReporting, pendingOrders } as ticked; stored as exceptions to
+      // the tenant default. Absent keeps what is stored.
+      const updatedPages = pages && typeof pages === 'object'
+        ? overridesFor(await loadTenantPageDefaults(sql, TENANT_ID), current.external_pages, pages)
+        : current.external_pages
 
       // Handle salary updates with history
 let newSalaryNum = hour_salary !== undefined ? hour_salary : current.hour_salary
@@ -311,7 +317,8 @@ await sql`
     END,
     active = ${updatedActive},
     notes = ${updatedNotes},
-    language = ${updatedLanguage}
+    language = ${updatedLanguage},
+    external_pages = ${JSON.stringify(updatedPages ?? {})}::jsonb
   WHERE id = ${id} AND tenant_id = ${TENANT_ID}
 `
 
@@ -372,10 +379,14 @@ return cors(200, {
 
       // The form sends the language ticked; without one, the tenant's default
       const newLanguage = validEmployeeLanguage(language) ?? await tenantEmployeeLanguage(sql, TENANT_ID)
+      // Without pages, the employee follows the tenant default entirely ('{}')
+      const newPages = pages && typeof pages === 'object'
+        ? overridesFor(await loadTenantPageDefaults(sql, TENANT_ID), {}, pages)
+        : {}
 
       const result = await sql`
         INSERT INTO employees (
-          tenant_id, name, email, employee_code, hour_salary, active, notes, job_title, language
+          tenant_id, name, email, employee_code, hour_salary, active, notes, job_title, language, external_pages
         )
         VALUES (
           ${TENANT_ID},
@@ -386,7 +397,8 @@ return cors(200, {
           ${active !== false},
           ${String(notes || '').trim() || null},
           ${newJobTitle},
-          ${newLanguage}
+          ${newLanguage},
+          ${JSON.stringify(newPages)}::jsonb
         )
         RETURNING id, employee_code
       `

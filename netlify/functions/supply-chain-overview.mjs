@@ -50,60 +50,90 @@ async function getSupplyChainOverview(event) {
       qty: Math.abs(Number(item.qty))
     }))
 
-    // 2. Not delivered - UPDATED to support partial deliveries
-    // Calculate remaining quantity: (total qty per order) - (delivered quantity)
+    // 2. Not delivered, per product line: qty − what was delivered on THAT line
+    // (per-line delivery, db/39). Subtracting the order's total delivered figure
+    // from every line under-counted partly delivered orders with several products.
+    // An order partly delivered before per-line tracking stores 0 on every line, so
+    // its order figure is spread over the lines in turn, as orders-delivery.mjs
+    // does. Same rule as the employee Pending orders page
+    // (employee-pending-orders.mjs), so the two always agree.
     const not_delivered = await sql`
-      WITH order_remaining AS (
-        SELECT 
-          o.id,
+      WITH lines AS (
+        SELECT
           oi.product_id,
-          oi.qty as item_qty,
-          COALESCE(o.delivered_quantity, 0) as delivered_qty,
-          GREATEST(oi.qty - COALESCE(o.delivered_quantity, 0), 0) as remaining_qty
+          oi.qty,
+          CASE
+            WHEN o.delivered_quantity > 0
+                 AND NOT EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = o.id AND x.delivered_qty > 0)
+              THEN LEAST(oi.qty, GREATEST(0, o.delivered_quantity - COALESCE(SUM(oi.qty) OVER (
+                     PARTITION BY o.id ORDER BY oi.id
+                     ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)))
+            ELSE LEAST(oi.delivered_qty, oi.qty)
+          END AS delivered
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
         WHERE o.tenant_id = ${TENANT_ID}
-          AND oi.qty > COALESCE(o.delivered_quantity, 0)
+          AND o.delivered = FALSE
       )
       SELECT
         p.name as product,
-        SUM(remaining_qty) as qty
-      FROM order_remaining
-      JOIN products p ON p.id = order_remaining.product_id
-      WHERE p.category NOT IN ('service', 'material')
-        AND (p.product_kind IS NULL OR p.product_kind = 'standard')
-        AND LOWER(p.name) NOT LIKE '%refund%'
-        AND LOWER(p.name) NOT LIKE '%discount%'
-        AND LOWER(p.name) NOT LIKE '%other product%'
-        AND LOWER(p.name) NOT LIKE '%other service%'
-      GROUP BY p.name
-      HAVING SUM(remaining_qty) > 0
-      ORDER BY p.name ASC
-    `
-
-    // 2b. Not delivered — order-level breakdown (same filter, no aggregation)
-    const not_delivered_orders = await sql`
-      SELECT
-        p.name as product,
-        o.id as order_id,
-        o.order_no,
-        o.customer_id,
-        c.name as customer,
-        o.order_date,
-        GREATEST(oi.qty - COALESCE(o.delivered_quantity, 0), 0) as qty
-      FROM orders o
-      JOIN order_items oi ON oi.order_id = o.id
-      JOIN products p ON p.id = oi.product_id
-      LEFT JOIN customers c ON c.id = o.customer_id
-      WHERE o.tenant_id = ${TENANT_ID}
-        AND oi.qty > COALESCE(o.delivered_quantity, 0)
+        SUM(l.qty - l.delivered) as qty
+      FROM lines l
+      JOIN products p ON p.id = l.product_id
+      WHERE l.qty > l.delivered
         AND p.category NOT IN ('service', 'material')
         AND (p.product_kind IS NULL OR p.product_kind = 'standard')
         AND LOWER(p.name) NOT LIKE '%refund%'
         AND LOWER(p.name) NOT LIKE '%discount%'
         AND LOWER(p.name) NOT LIKE '%other product%'
         AND LOWER(p.name) NOT LIKE '%other service%'
-      ORDER BY p.name ASC, o.order_date ASC
+      GROUP BY p.name
+      HAVING SUM(l.qty - l.delivered) > 0
+      ORDER BY p.name ASC
+    `
+
+    // 2b. Not delivered — order-level breakdown (same rule and filter, per line)
+    const not_delivered_orders = await sql`
+      WITH lines AS (
+        SELECT
+          o.id AS order_id,
+          o.order_no,
+          o.customer_id,
+          o.order_date,
+          oi.product_id,
+          oi.qty,
+          CASE
+            WHEN o.delivered_quantity > 0
+                 AND NOT EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = o.id AND x.delivered_qty > 0)
+              THEN LEAST(oi.qty, GREATEST(0, o.delivered_quantity - COALESCE(SUM(oi.qty) OVER (
+                     PARTITION BY o.id ORDER BY oi.id
+                     ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)))
+            ELSE LEAST(oi.delivered_qty, oi.qty)
+          END AS delivered
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.id
+        WHERE o.tenant_id = ${TENANT_ID}
+          AND o.delivered = FALSE
+      )
+      SELECT
+        p.name as product,
+        l.order_id,
+        l.order_no,
+        l.customer_id,
+        c.name as customer,
+        l.order_date,
+        l.qty - l.delivered as qty
+      FROM lines l
+      JOIN products p ON p.id = l.product_id
+      LEFT JOIN customers c ON c.id = l.customer_id
+      WHERE l.qty > l.delivered
+        AND p.category NOT IN ('service', 'material')
+        AND (p.product_kind IS NULL OR p.product_kind = 'standard')
+        AND LOWER(p.name) NOT LIKE '%refund%'
+        AND LOWER(p.name) NOT LIKE '%discount%'
+        AND LOWER(p.name) NOT LIKE '%other product%'
+        AND LOWER(p.name) NOT LIKE '%other service%'
+      ORDER BY p.name ASC, l.order_date ASC
     `
 
     // 3. In the warehouse — via product_stock view (same source of truth as Warehouse page)

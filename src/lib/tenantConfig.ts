@@ -52,6 +52,10 @@ export interface TenantConfig {
     /** Tenant Admin > Employees > Other: the language ticked for a new employee on
      *  the external employee page. 'tenant' = the tenant's own language. */
     employeeLanguage?: EmployeeLanguageSetting
+    /** Tenant Admin > Employees > Other: the external employee pages every
+     *  pages available to employees; a page off here is off for everyone. Time
+     *  reporting starts ticked per employee, pending orders unticked. */
+    employeePages?: Partial<EmployeePages>
   }
   booking: {
     serviceTypeLabel: string         // e.g. "Lesson", "Session", "Appointment"
@@ -247,6 +251,39 @@ export function isStockRemovable(p: { name?: string; category?: string | null; p
 }
 
 export type TimePagesLayout = 'separate' | 'sections' | 'combined'
+
+/** External employee pages (outside the app, opened from the employee's link).
+ *  Mirrors netlify/functions/utils/employee-pages.mjs. */
+export type EmployeePage = 'timeReporting' | 'pendingOrders'
+export type EmployeePages = Record<EmployeePage, boolean>
+export const EMPLOYEE_PAGES: EmployeePage[] = ['timeReporting', 'pendingOrders']
+const EMPLOYEE_PAGES_BUILTIN: EmployeePages = { timeReporting: true, pendingOrders: false }
+
+/** The tenant's default pages, from a ui_config object (or the cached one). */
+export function employeePageDefaultsFrom(ui: { employeePages?: Partial<EmployeePages> } | undefined): EmployeePages {
+  const s = ui?.employeePages ?? {}
+  const out = { ...EMPLOYEE_PAGES_BUILTIN }
+  for (const k of EMPLOYEE_PAGES) if (typeof s[k] === 'boolean') out[k] = s[k] as boolean
+  return out
+}
+export function getEmployeePageDefaults(tenantId: string | null | undefined): EmployeePages {
+  return employeePageDefaultsFrom(getTenantConfig(tenantId).ui)
+}
+// What an employee has when the tenant has the page on and nothing is stored for
+// them: time reporting ticked, pending orders unticked (given per employee).
+const EMPLOYEE_PAGES_START: EmployeePages = { timeReporting: true, pendingOrders: false }
+
+/** An employee's pages: only pages the tenant has on (the master switch); within
+ *  those, what is stored for the employee, else EMPLOYEE_PAGES_START. Pass {} for
+ *  a new employee. */
+export function employeePagesOf(defaults: EmployeePages, overrides: unknown): EmployeePages {
+  const o = (overrides && typeof overrides === 'object' ? overrides : {}) as Partial<EmployeePages>
+  const out = { ...defaults }
+  for (const k of EMPLOYEE_PAGES) {
+    out[k] = defaults[k] === true && (typeof o[k] === 'boolean' ? o[k] as boolean : EMPLOYEE_PAGES_START[k])
+  }
+  return out
+}
 
 /** Languages of the external employee page (time reporting). */
 export type EmployeeLanguage = 'en' | 'es'

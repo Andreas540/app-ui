@@ -1,7 +1,8 @@
 // src/pages/TimeEntrySimple.tsx
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { todayYMD, formatLongDate, clockMinutes, formatShiftEnd } from '../lib/time'
+import { RefreshIcon } from '../components/RefreshIcon'
 
 type Employee = {
   id: string
@@ -17,6 +18,8 @@ type Employee = {
   breaks: BreakOptions
   /** The language the page opens in (the employee's, set in Employees). */
   language: Language | null
+  /** The external pages this employee has (Tenant Admin → Employees → Other). */
+  pages: { timeReporting: boolean; pendingOrders: boolean }
 }
 
 type BreakOptions = {
@@ -64,6 +67,16 @@ type Language = 'es' | 'en'
 const translations = {
   en: {
     timeEntry: 'Time Entry',
+    tabTimeReporting: 'Time reporting',
+    tabPendingOrders: 'Pending orders',
+    byCustomer: 'By customer',
+    byProduct: 'By product',
+    colCustomer: 'Customer',
+    colProduct: 'Product',
+    colPendingQty: 'Pending qty',
+    noPendingOrders: 'No pending orders.',
+    pendingLoadFailed: 'Could not load pending orders.',
+    noPages: 'No pages are turned on for you. Please contact your manager.',
     reportingAs: 'Reporting as',
     today: 'Today',
     clockIn: 'Clock In',
@@ -114,6 +127,16 @@ const translations = {
   },
   es: {
     timeEntry: 'Registro de Tiempo',
+    tabTimeReporting: 'Registro de horas',
+    tabPendingOrders: 'Pedidos pendientes',
+    byCustomer: 'Por cliente',
+    byProduct: 'Por producto',
+    colCustomer: 'Cliente',
+    colProduct: 'Producto',
+    colPendingQty: 'Cant. pendiente',
+    noPendingOrders: 'No hay pedidos pendientes.',
+    pendingLoadFailed: 'No se pudieron cargar los pedidos pendientes.',
+    noPages: 'No tienes páginas activadas. Contacta a tu responsable.',
     reportingAs: 'Reportando como',
     today: 'Hoy',
     clockIn: 'Entrada',
@@ -238,6 +261,19 @@ function toLocalYMD(date: Date): string {
 export default function TimeEntrySimple() {
   const [lang, setLang] = useState<Language>('es')
   const t = translations[lang]
+  // Tab and listing survive a reload (e.g. the automatic one after a deploy).
+  // sessionStorage: this browser tab only.
+  const [tab, setTab] = useState<'time' | 'orders'>(() =>
+    sessionStorage.getItem('employeePageTab') === 'orders' ? 'orders' : 'time')
+  useEffect(() => { sessionStorage.setItem('employeePageTab', tab) }, [tab])
+  // Pending orders tab: one row per customer and product still to deliver
+  const [pendingRows, setPendingRows] = useState<{ customer: string; product: string; qty: number }[] | null>(null)
+  const [pendingFailed, setPendingFailed] = useState(false)
+  const [pendingView, setPendingView] = useState<'customer' | 'product'>(() =>
+    sessionStorage.getItem('employeePageListing') === 'product' ? 'product' : 'customer')
+  useEffect(() => { sessionStorage.setItem('employeePageListing', pendingView) }, [pendingView])
+  // Which listings the business shows (Tenant Admin → Employees → Other)
+  const [pendingViews, setPendingViews] = useState({ byCustomer: true, byProduct: true })
 
   const navigate = useNavigate()
   const params = useParams<{ token?: string }>()
@@ -292,7 +328,7 @@ export default function TimeEntrySimple() {
   }, [])
 
   useEffect(() => {
-    if (employee) loadTimeEntries()
+    if (employee?.pages.timeReporting) loadTimeEntries()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employee, viewPeriod])
 
@@ -305,6 +341,10 @@ export default function TimeEntrySimple() {
       throw new Error(t.noSession)
     }
 
+    return toEmployee(me)
+  }
+
+  function toEmployee(me: any): Employee {
     return {
       id: String(me.employee.id),
       name: String(me.employee.name || 'Employee'),
@@ -320,6 +360,11 @@ export default function TimeEntrySimple() {
           : [],
       },
       language: me.language === 'en' || me.language === 'es' ? me.language : null,
+      // A server from before external pages sends none: time reporting only, as before.
+      pages: {
+        timeReporting: me.pages ? me.pages.timeReporting === true : true,
+        pendingOrders: me.pages?.pendingOrders === true,
+      },
     }
   }
 
@@ -348,13 +393,17 @@ export default function TimeEntrySimple() {
         const emp = await fetchMe()
         setEmployee(emp)
         if (emp.language) setLang(emp.language)
+        if (!emp.pages.timeReporting) setTab('orders')
+        else if (!emp.pages.pendingOrders) setTab('time')
 
         // Clean URL (remove token) without needing a manual reload
         navigate('/time-entry-simple', { replace: true })
 
         // tz passed explicitly: setEmployee has not landed in state yet.
-        await loadTodayEntry()
-        await loadTimeEntries(emp.timezone)
+        if (emp.pages.timeReporting) {
+          await loadTodayEntry()
+          await loadTimeEntries(emp.timezone)
+        }
         return
       }
 
@@ -362,12 +411,131 @@ export default function TimeEntrySimple() {
       const emp = await fetchMe()
       setEmployee(emp)
       if (emp.language) setLang(emp.language)
+      if (!emp.pages.timeReporting) setTab('orders')
+      else if (!emp.pages.pendingOrders) setTab('time')
 
-      await loadTodayEntry()
+      if (emp.pages.timeReporting) await loadTodayEntry()
     } catch (e: any) {
       setErr(e?.message || String(e))
     } finally {
       setLoading(false)
+    }
+  }
+
+  // A page left open keeps running the code it loaded. When a new deploy has gone
+  // out (/version.json, written by the build, differs from this code's build id),
+  // reload once to pick it up. Once per build, so a stale cache can never loop.
+  async function reloadIfNewVersion(): Promise<boolean> {
+    if (import.meta.env.DEV) return false
+    try {
+      const r = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (!r.ok) return false
+      const build = (await r.json())?.build
+      if (typeof build !== 'string' || build === __BUILD_ID__) return false
+      if (sessionStorage.getItem('employeePageReloadedFor') === build) return false
+      sessionStorage.setItem('employeePageReloadedFor', build)
+      window.location.reload()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Background check, so a change reaches an open page without the employee
+  // doing anything: on return to the page (phone unlocked, app switched back) and
+  // every 60 s while it is on screen. Silent: the open tab's data is refreshed in
+  // place; a deactivated employee gets the no-session screen, a page taken away
+  // loses its tab. No connection or a server error leaves the page as it is.
+  async function checkAccess(allowReload = false) {
+    // A new deploy means a full page load, so only at a moment the employee is not
+    // reading: coming back to the page (or a tab tap), never on the 60 s timer.
+    if (allowReload && await reloadIfNewVersion()) return
+    let me: any
+    try {
+      const res = await fetchWithCreds(`${apiBase()}/api/employee-session`, { method: 'GET' })
+      if (!res.ok) return
+      me = await res.json()
+    } catch { return }
+    if (me?.active !== true || !me?.employee?.id) { setErr(t.noSession); return }
+    const emp = toEmployee(me)
+    // Same pages: keep the employee object, so nothing on screen reloads.
+    setEmployee(prev =>
+      prev && prev.pages.timeReporting === emp.pages.timeReporting && prev.pages.pendingOrders === emp.pages.pendingOrders
+        ? prev
+        : emp)
+    setTab(prev => ((prev === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders)
+      ? prev
+      : (emp.pages.timeReporting ? 'time' : 'orders')))
+    // Fresh data for the tab on screen, quietly (the loaders show no loading
+    // state), so e.g. "Pending" turns into "Approved" by itself.
+    if (tab === 'time' && emp.pages.timeReporting) {
+      await loadTodayEntry()
+      await loadTimeEntries(emp.timezone)
+    }
+    if (tab === 'orders' && emp.pages.pendingOrders) await loadPendingOrders()
+  }
+  // Opening the Pending orders tab (or a tab tap, which renews the employee)
+  // loads its list.
+  useEffect(() => {
+    if (employee?.pages.pendingOrders && (tab === 'orders' || !employee.pages.timeReporting)) loadPendingOrders()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, employee])
+
+  const checkAccessRef = useRef(checkAccess)
+  checkAccessRef.current = checkAccess
+  const hasEmployee = !!employee
+  useEffect(() => {
+    if (!hasEmployee) return
+    const onTimer = () => { if (document.visibilityState === 'visible') checkAccessRef.current(false) }
+    const onReturn = () => { if (document.visibilityState === 'visible') checkAccessRef.current(true) }
+    const timer = window.setInterval(onTimer, 60_000)
+    document.addEventListener('visibilitychange', onReturn)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onReturn)
+    }
+  }, [hasEmployee])
+
+  // A tab tap re-asks the server who this is and which pages they have, then
+  // reloads that tab. A page taken away since the page was opened disappears; a
+  // deactivated employee gets the no-session screen; the tab's data is fresh.
+  // Tapping the open tab refreshes it too.
+  async function openTab(next: 'time' | 'orders') {
+    setTab(next)
+    if (await reloadIfNewVersion()) return
+    try {
+      const emp = await fetchMe()
+      const allowed = next === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders
+      const target = allowed ? next : (emp.pages.timeReporting ? 'time' : 'orders')
+      setTab(target)
+      // New employee object: the effect on [employee] reloads the week's entries.
+      setEmployee(emp)
+      if (target === 'time' && emp.pages.timeReporting) await loadTodayEntry()
+      // Pending orders loads from the effect on [tab, employee] below.
+    } catch (e: any) {
+      setErr(e?.message || String(e))
+    }
+  }
+
+  // Quiet like the time loaders: no loading screen, the list is replaced in place.
+  // A failed reload keeps the list on screen; only a first load that fails says so.
+  async function loadPendingOrders() {
+    try {
+      const res = await fetchWithCreds(`${apiBase()}/api/employee-pending-orders`)
+      if (!res.ok) { setPendingFailed(true); return }
+      const data = await res.json()
+      setPendingRows(Array.isArray(data?.rows) ? data.rows : [])
+      const v = {
+        byCustomer: data?.views?.byCustomer !== false,
+        byProduct: data?.views?.byProduct !== false,
+      }
+      setPendingViews(v)
+      // Only one listing: show that one
+      if (!v.byCustomer) setPendingView('product')
+      else if (!v.byProduct) setPendingView('customer')
+      setPendingFailed(false)
+    } catch {
+      setPendingFailed(true)
     }
   }
 
@@ -678,31 +846,50 @@ const to = toLocalYMD(toDate)
     cursor: breakBusy ? 'wait' : 'pointer',
   }
 
+  // Pending orders, grouped. The server sends customer A–Z, product A–Z.
+  const pendingByCustomer = useMemo(() => {
+    const groups: { customer: string; items: { product: string; qty: number }[] }[] = []
+    for (const r of pendingRows ?? []) {
+      const last = groups[groups.length - 1]
+      if (last && last.customer === r.customer) last.items.push({ product: r.product, qty: r.qty })
+      else groups.push({ customer: r.customer, items: [{ product: r.product, qty: r.qty }] })
+    }
+    return groups
+  }, [pendingRows])
+  const pendingByProduct = useMemo(() => {
+    const byName = new Map<string, number>()
+    for (const r of pendingRows ?? []) byName.set(r.product, (byName.get(r.product) ?? 0) + r.qty)
+    return Array.from(byName, ([product, qty]) => ({ product, qty }))
+      .sort((a, b) => a.product.localeCompare(b.product, undefined, { sensitivity: 'base' }))
+  }, [pendingRows])
+  const fmtPendingQty = (n: number) =>
+    new Intl.NumberFormat(lang === 'es' ? 'es-ES' : 'en-US', { maximumFractionDigits: 2 }).format(n)
+
   if (loading) return <div className="card page-narrow"><p>{t.loading}</p></div>
   if (err) return <div className="card page-narrow"><p style={{ color: 'var(--color-error)' }}>{t.error} {err}</p></div>
   if (!employee) return <div className="card page-narrow"><p>{t.employeeNotFound}</p></div>
 
+  const showTime = employee.pages.timeReporting && tab === 'time'
+  const showOrders = employee.pages.pendingOrders && (tab === 'orders' || !employee.pages.timeReporting)
+  const bothPages = employee.pages.timeReporting && employee.pages.pendingOrders
+
   return (
     <div className="card page-narrow">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-  <h3 style={{ margin: 0 }}>{t.timeEntry}</h3>
+  <h3 style={{ margin: 0 }}>{showOrders ? t.tabPendingOrders : t.timeEntry}</h3>
   <div style={{ display: 'flex', gap: 6 }}>
-    {/* Refresh button */}
+    {/* Refresh button: the same icon and button as Time reporting in the app */}
     <button
-  onClick={() => {
-    window.location.reload()
-  }}
+      onClick={() => { window.location.reload() }}
       style={{
-        fontSize: 18,
-        padding: '4px 8px',
-        background: 'transparent',
-        border: '1px solid var(--border)',
-        borderRadius: 4,
-        cursor: 'pointer',
+        width: 40, height: 40, padding: 0, border: '2px solid transparent', borderRadius: 8,
+        cursor: 'pointer', background: 'transparent', color: 'var(--text)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}
       title={lang === 'es' ? 'Actualizar' : 'Refresh'}
+      aria-label={lang === 'es' ? 'Actualizar' : 'Refresh'}
     >
-      🔄
+      <RefreshIcon />
     </button>
     <button
       onClick={() => setLang('en')}
@@ -737,6 +924,78 @@ const to = toLocalYMD(toDate)
   </div>
 </div>
 
+      {bothPages && (
+        <div className="seg-bar seg-bar--fill" style={{ marginBottom: 8 }}>
+          <button type="button" className={`seg${tab === 'time' ? ' active' : ''}`} onClick={() => openTab('time')}>
+            {t.tabTimeReporting}
+          </button>
+          <button type="button" className={`seg${tab === 'orders' ? ' active' : ''}`} onClick={() => openTab('orders')}>
+            {t.tabPendingOrders}
+          </button>
+        </div>
+      )}
+
+      {!employee.pages.timeReporting && !employee.pages.pendingOrders && (
+        <p style={{ color: 'var(--text-secondary)' }}>{t.noPages}</p>
+      )}
+
+      {showOrders && (<>
+        {pendingViews.byCustomer && pendingViews.byProduct && (
+          <div className="seg-bar seg-bar--fill" style={{ marginTop: 8, marginBottom: 12 }}>
+            <button type="button" className={`seg${pendingView === 'customer' ? ' active' : ''}`} onClick={() => setPendingView('customer')}>
+              {t.byCustomer}
+            </button>
+            <button type="button" className={`seg${pendingView === 'product' ? ' active' : ''}`} onClick={() => setPendingView('product')}>
+              {t.byProduct}
+            </button>
+          </div>
+        )}
+
+        {pendingRows === null ? (
+          <p style={{ color: 'var(--text-secondary)' }}>{pendingFailed ? t.pendingLoadFailed : t.loading}</p>
+        ) : pendingRows.length === 0 ? (
+          <p style={{ color: 'var(--text-secondary)' }}>{t.noPendingOrders}</p>
+        ) : (
+          pendingView === 'customer' ? (
+            // Customer | Product | Qty in fixed columns, a line between customers.
+            <div className="pending-list pending-list--3col">
+              <div className="pending-list__head">
+                <span>{t.colCustomer}</span>
+                <span>{t.colProduct}</span>
+                <span>{t.colPendingQty}</span>
+              </div>
+              {pendingByCustomer.map(g => (
+                // One grid per customer: the name spans all its product rows, so a
+                // long name wraps alongside them instead of making a row taller.
+                <div key={g.customer} className="pending-list__group">
+                  <span className="pending-list__customer" style={{ gridRow: `span ${g.items.length}` }}>{g.customer}</span>
+                  {g.items.map(i => (
+                    <Fragment key={i.product}>
+                      <span className="pending-list__cell">{i.product}</span>
+                      <span className="pending-list__cell pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                    </Fragment>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="pending-list">
+              <div className="pending-list__head">
+                <span>{t.colProduct}</span>
+                <span>{t.colPendingQty}</span>
+              </div>
+              {pendingByProduct.map(i => (
+                <div key={i.product} className="pending-list__row">
+                  <span>{i.product}</span>
+                  <span className="pending-list__qty">{fmtPendingQty(i.qty)}</span>
+                </div>
+              ))}
+            </div>
+          )
+        )}
+      </>)}
+
+      {showTime && (<>
       <div style={{ marginTop: 12, fontSize: 14, color: 'var(--text-secondary)' }}>
         {t.reportingAs} <span style={{ color: 'var(--text)', fontWeight: 600 }}>{employee.name}</span>
       </div>
@@ -1032,6 +1291,7 @@ const to = toLocalYMD(toDate)
           </div>
         </div>
       )}
+      </>)}
     </div>
   )
 }
