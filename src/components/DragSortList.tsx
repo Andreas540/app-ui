@@ -43,7 +43,32 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
   // the browser fires after it is swallowed and opening needs a new click.
   const press = useRef({ x: 0, y: 0, at: 0, moved: false })
   const lastDragEnd = useRef(0)
+  const listRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => { initDragDebug() }, [])
+
+  // The guard is a native listener on window, capture phase: the first thing a
+  // click meets. It cannot be a React handler: during a drag @dnd-kit stops click
+  // propagation at the document (without preventDefault), so React never sees that
+  // click, and a click landing on the <a> itself was followed by the browser as a
+  // plain link (a full page load to the row). Seen on a Mac touchpad in Chrome.
+  useEffect(() => {
+    if (!enabled) return
+    const onClick = (e: MouseEvent) => {
+      const list = listRef.current
+      if (!list || !(e.target instanceof Node) || !list.contains(e.target)) return
+      if (e.detail === 0) return // keyboard activation (Enter on a focused row)
+      const p = press.current
+      const sortingGesture =
+        Date.now() - lastDragEnd.current < AFTER_DRAG_MS ||
+        p.moved ||
+        (p.at > 0 && Date.now() - p.at >= HOLD_MS)
+      dragLog(`guard: sinceDrop=${Date.now() - lastDragEnd.current}ms moved=${p.moved} held=${p.at ? Date.now() - p.at : -1}ms -> ${sortingGesture ? 'BLOCK' : 'allow'}`)
+      press.current = { x: 0, y: 0, at: 0, moved: false }
+      if (sortingGesture) { e.preventDefault(); e.stopPropagation() }
+    }
+    window.addEventListener('click', onClick, true)
+    return () => window.removeEventListener('click', onClick, true)
+  }, [enabled])
 
   if (!enabled) return <div>{items.map(i => <div key={i.id}>{renderItem(i)}</div>)}</div>
 
@@ -70,20 +95,11 @@ export default function DragSortList<T extends { id: string }>({ items, enabled,
     >
       <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
         <div
+          ref={listRef}
           onPointerDownCapture={e => { press.current = { x: e.clientX, y: e.clientY, at: Date.now(), moved: false } }}
           onPointerMoveCapture={e => {
             const p = press.current
             if (p.at && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_PX) p.moved = true
-          }}
-          onClickCapture={e => {
-            const p = press.current
-            const sortingGesture =
-              Date.now() - lastDragEnd.current < AFTER_DRAG_MS ||
-              p.moved ||
-              (p.at > 0 && Date.now() - p.at >= HOLD_MS)
-            dragLog(`guard: sinceDrop=${Date.now() - lastDragEnd.current}ms moved=${p.moved} held=${p.at ? Date.now() - p.at : -1}ms -> ${sortingGesture ? 'BLOCK' : 'allow'}`)
-            press.current = { x: 0, y: 0, at: 0, moved: false }
-            if (sortingGesture) { e.preventDefault(); e.stopPropagation() }
           }}
         >
           {items.map(i => <SortableRow key={i.id} id={i.id}>{renderItem(i)}</SortableRow>)}
