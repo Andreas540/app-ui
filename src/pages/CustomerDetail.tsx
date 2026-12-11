@@ -1253,12 +1253,14 @@ export default function CustomerDetailPage() {
           </div>
         </div>
 
-        {/* How-to and Reset only when the user picks Custom; when it is the default
-            on arrival the orders show without sorting text. Dragging works either way. */}
-        {orderSort === 'custom' && orderSortPick === 'custom' && (
+        {/* The how-to only when the user picks Custom (when it is the default on
+            arrival, no sorting text). Reset whenever Custom shows the user's own
+            order; it goes back to Date, which is then this customer's default. */}
+        {orderSort === 'custom' && (orderSortPick === 'custom' || data.hasUserOrder) && (
           <div className="drag-hint">
-            {t('sorting.dragHint')}
-            {data.hasUserOrder && (<>{' · '}<button type="button" onClick={onResetOrderSort}>{t('sorting.resetOwn')}</button></>)}
+            {orderSortPick === 'custom' && t('sorting.dragHint')}
+            {orderSortPick === 'custom' && data.hasUserOrder && ' · '}
+            {data.hasUserOrder && <button type="button" onClick={onResetOrderSort}>{t('sorting.resetOwn')}</button>}
           </div>
         )}
         {orderSortMsg && <div className="drag-hint" style={{ color: 'var(--color-error)' }}>{orderSortMsg}</div>}
