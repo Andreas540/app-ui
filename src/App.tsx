@@ -369,6 +369,39 @@ function refreshAvailable(path: string) {
 
 const SPIN_MS = 500 // one full, fast turn
 
+// How far below the middle of its button the ‹ › glyph's ink sits, measured once
+// in this browser with this font (Chrome on a Mac ≈ 2.3 px, Safari/iOS ≈ 4.1 px).
+// The refresh icon is moved down by the same amount so the centres line up. The
+// baseline comes from a real off-screen layout (browsers round it differently);
+// the glyph's ink height from the canvas.
+let arrowInkOffset: number | null = null
+function getArrowInkOffset(fontPx = 30): number {
+  if (arrowInkOffset !== null) return arrowInkOffset
+  arrowInkOffset = 0
+  try {
+    const box = document.createElement('div')
+    box.style.cssText = `position:absolute;left:-9999px;top:0;height:36px;display:flex;align-items:center;font-size:${fontPx}px;line-height:1`
+    const text = document.createElement('span')
+    text.textContent = '‹'
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display:inline-block;width:0;height:0'
+    text.appendChild(probe)
+    box.appendChild(text)
+    document.body.appendChild(box)
+    const baseline = probe.getBoundingClientRect().bottom - box.getBoundingClientRect().top
+    const family = getComputedStyle(text).fontFamily
+    box.remove()
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!ctx) return arrowInkOffset
+    ctx.font = `${fontPx}px ${family}`
+    const m = ctx.measureText('‹')
+    const inkCentre = baseline - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
+    const offset = inkCentre - 18
+    if (Number.isFinite(offset) && Math.abs(offset) < 10) arrowInkOffset = Math.round(offset * 10) / 10
+  } catch { /* keep 0 */ }
+  return arrowInkOffset
+}
+
 // The row above every page: ‹ back, ⟳ refresh, › forward (each per UI Settings).
 // Refresh reloads the page's data: quietly where the page supports it
 // (lib/appRefresh), otherwise by remounting the page.
@@ -413,8 +446,13 @@ function PageTopRow({ showArrows, showRefresh, onRemount }: {
       {arrows ? <button onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}>‹</button> : <span />}
       <div style={{ display: 'flex', alignItems: 'center' }}>
         {refresh && (
-          <button onClick={onRefresh} aria-label="Refresh" title="Refresh" style={{ ...btnStyle, justifyContent: 'center' }}>
-            <span className={`refresh-spin${spinning ? ' refresh-spin--on' : ''}`}><RefreshIcon size={22} /></span>
+          <button onClick={onRefresh} aria-label="Refresh" title="Refresh"
+            style={{ ...btnStyle, justifyContent: 'center', marginRight: -6 }}>
+            {/* Outer span: lines the icon's centre up with the arrows' (see
+                getArrowInkOffset). Inner span: the spin. */}
+            <span style={{ display: 'inline-flex', transform: `translateY(${getArrowInkOffset()}px)` }}>
+              <span className={`refresh-spin${spinning ? ' refresh-spin--on' : ''}`}><RefreshIcon size={22} /></span>
+            </span>
           </button>
         )}
         {arrows && <button onClick={() => navigate(1)} aria-label="Forward" style={{ ...btnStyle, justifyContent: 'flex-end' }}>›</button>}
