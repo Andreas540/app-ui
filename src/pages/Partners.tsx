@@ -30,9 +30,6 @@ export default function Partners() {
   const [baseSort, setBaseSort] = useState<'owed' | 'name'>('name')
   const inputRef = useRef<HTMLInputElement | null>(null)
 
-  // Admins get a shortcut to set the order up; everyone else just gets the result.
-  const effectiveRole = user?.impersonatingUser?.role ?? user?.role
-  const canEditSorting = effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin'
 
   useEffect(() => {
     (async () => {
@@ -240,11 +237,6 @@ export default function Partners() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}>
         <div style={{ fontWeight: 600, color: 'var(--text)' }}>{t('sortBy')}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {canEditSorting && customEnabled && (
-            <Link to="/admin" state={{ openTab: 'partner-settings', openSettingsSubTab: 'sorting' }} className="helper" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-              {t('sorting.editOrder')}
-            </Link>
-          )}
           <select aria-label="Sort partners by" value={sortBy}
             onChange={(e) => { setSortTouched(true); setSortBy(e.target.value as 'owed' | 'name' | 'custom') }}
             style={{ height: BTN_H, borderRadius: 8, padding: '0 10px' }}>
@@ -255,13 +247,16 @@ export default function Partners() {
         </div>
       </div>
 
-      {customOn && (
+      {/* How-to and Reset only when the user picks Custom in the dropdown: when it
+          is the default on arrival, the list is shown without sorting text.
+          Dragging works either way. */}
+      {customOn && sortTouched && (
         <div className="drag-hint">
           {canDrag ? t('sorting.dragHint') : t('sorting.dragUnavailableSearch')}
           {hasUserOrder && (<>{' · '}<button type="button" onClick={onResetOrder}>{t('sorting.resetOwn')}</button></>)}
-          {orderMsg && <span style={{ color: 'var(--color-error)' }}>{' '}{orderMsg}</span>}
         </div>
       )}
+      {orderMsg && <div className="drag-hint" style={{ color: 'var(--color-error)' }}>{orderMsg}</div>}
 
       <div style={{ height: 8 }} />
 

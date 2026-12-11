@@ -2429,7 +2429,6 @@
   },
   "sorting": {
     "custom": "Custom",
-    "editOrder": "Edit order",
     "dragHint": "Press and hold a row, then drag it to move it. Your order is saved for you on every device.",
     "dragUnavailable": "Clear the search and set the filter to All to change the order.",
     "dragUnavailableSearch": "Clear the search to change the order.",
