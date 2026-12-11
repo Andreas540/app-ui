@@ -2440,7 +2440,6 @@
   },
   "sorting": {
     "custom": "Egen",
-    "editOrder": "Redigera ordning",
     "dragHint": "Håll ned en rad och dra den för att flytta den. Din ordning sparas för dig på alla enheter.",
     "dragUnavailable": "Rensa sökningen och sätt filtret till Alla för att ändra ordningen.",
     "dragUnavailableSearch": "Rensa sökningen för att ändra ordningen.",
