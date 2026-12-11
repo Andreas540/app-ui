@@ -30,7 +30,7 @@ type UiConfig = {
     order?: string; orders?: string
     directLabel?: string
   }
-  ui?: { showCostEffectiveness?: boolean; requiresApproval?: boolean; showOrderNumberInList?: boolean; showWelcomeModal?: boolean; showInfoIconsPages?: boolean; showInfoIconsReports?: boolean; showNavArrowsMobile?: boolean; showNavArrowsDesktop?: boolean; showOwedToSuppliers?: boolean; compactCustomerOrderRows?: boolean; excludePartnerShareOrderRows?: boolean; revenueByPaymentDate?: boolean; excludeOrdersFromRevenue?: boolean; multipleOrderRows?: boolean; dashboardCards?: string[]; customerDetailShowNewOrder?: boolean; customerDetailShowNewPayment?: boolean; customerDetailShowNewInvoice?: boolean; customerDetailShowNewBooking?: boolean; customerDetailShowShareBooking?: boolean; customerDetailShowShareOrder?: boolean; customerDetailShowConversation?: boolean; customerDetailShowLog?: boolean; customerDetailOwedBreakdown?: boolean }
+  ui?: { showCostEffectiveness?: boolean; requiresApproval?: boolean; showOrderNumberInList?: boolean; showWelcomeModal?: boolean; showInfoIconsPages?: boolean; showInfoIconsReports?: boolean; showNavArrowsMobile?: boolean; showNavArrowsDesktop?: boolean; showRefreshMobile?: boolean; showRefreshDesktop?: boolean; showOwedToSuppliers?: boolean; compactCustomerOrderRows?: boolean; excludePartnerShareOrderRows?: boolean; revenueByPaymentDate?: boolean; excludeOrdersFromRevenue?: boolean; multipleOrderRows?: boolean; dashboardCards?: string[]; customerDetailShowNewOrder?: boolean; customerDetailShowNewPayment?: boolean; customerDetailShowNewInvoice?: boolean; customerDetailShowNewBooking?: boolean; customerDetailShowShareBooking?: boolean; customerDetailShowShareOrder?: boolean; customerDetailShowConversation?: boolean; customerDetailShowLog?: boolean; customerDetailOwedBreakdown?: boolean }
   booking?: {
     serviceTypeLabel?: string; bookingProviderName?: string
     smsRemindersEnabled?: boolean; showBookingParticipants?: boolean
@@ -304,7 +304,7 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
     } else if (section === 'ui-info') {
       setCfg(p => { const ui = { ...p.ui }; delete ui.showInfoIconsPages; delete ui.showInfoIconsReports; return { ...p, ui } })
     } else if (section === 'ui-nav') {
-      setCfg(p => { const ui = { ...p.ui }; delete ui.showNavArrowsMobile; delete ui.showNavArrowsDesktop; return { ...p, ui } })
+      setCfg(p => { const ui = { ...p.ui }; delete ui.showNavArrowsMobile; delete ui.showNavArrowsDesktop; delete ui.showRefreshMobile; delete ui.showRefreshDesktop; return { ...p, ui } })
     } else if (section === 'dashboard') {
       setCfg(p => { const ui = { ...p.ui }; delete ui.showOwedToSuppliers; delete ui.dashboardCards; return { ...p, ui } })
     } else if (section === 'customer-detail') {
@@ -567,6 +567,14 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
           <Row label={t('tenantCustom.showNavArrowsDesktop')} help={t('tenantCustom.showNavArrowsDesktopHelp')}
             customized={cu.showNavArrowsDesktop !== undefined && cu.showNavArrowsDesktop !== du.showNavArrowsDesktop}>
             <Toggle value={cu.showNavArrowsDesktop ?? du.showNavArrowsDesktop} onChange={v => setUi('showNavArrowsDesktop', v)} />
+          </Row>
+          <Row label={t('tenantCustom.showRefreshMobile')} help={t('tenantCustom.showRefreshMobileHelp')}
+            customized={cu.showRefreshMobile !== undefined && cu.showRefreshMobile !== du.showRefreshMobile}>
+            <Toggle value={cu.showRefreshMobile ?? du.showRefreshMobile} onChange={v => setUi('showRefreshMobile', v)} />
+          </Row>
+          <Row label={t('tenantCustom.showRefreshDesktop')} help={t('tenantCustom.showRefreshDesktopHelp')}
+            customized={cu.showRefreshDesktop !== undefined && cu.showRefreshDesktop !== du.showRefreshDesktop}>
+            <Toggle value={cu.showRefreshDesktop ?? du.showRefreshDesktop} onChange={v => setUi('showRefreshDesktop', v)} />
           </Row>
         </>
       )}

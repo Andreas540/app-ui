@@ -1940,7 +1940,11 @@
     "resetSection": "Reset section to defaults",
     "saved": "Settings saved!",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "showRefreshMobile": "Show refresh button — mobile",
+    "showRefreshMobileHelp": "Show the refresh button above each page on mobile screens. It reloads the page’s data. On by default.",
+    "showRefreshDesktop": "Show refresh button — desktop",
+    "showRefreshDesktopHelp": "Show the refresh button above each page on desktop screens. It reloads the page’s data. On by default."
   },
   "superAdmin": {
     "title": "Super Admin",

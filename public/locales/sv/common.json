@@ -1940,7 +1940,11 @@
     "resetSection": "Återställ avsnitt till standard",
     "saved": "Inställningar sparade!",
     "on": "På",
-    "off": "Av"
+    "off": "Av",
+    "showRefreshMobile": "Visa uppdateringsknapp — mobil",
+    "showRefreshMobileHelp": "Visar uppdateringsknappen ovanför varje sida på mobilskärmar. Den hämtar sidans data på nytt. På som standard.",
+    "showRefreshDesktop": "Visa uppdateringsknapp — dator",
+    "showRefreshDesktopHelp": "Visar uppdateringsknappen ovanför varje sida på datorskärmar. Den hämtar sidans data på nytt. På som standard."
   },
   "superAdmin": {
     "title": "Super Admin",

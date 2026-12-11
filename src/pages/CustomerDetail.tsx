@@ -19,6 +19,7 @@ import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
 import DocPreview from '../components/DocPreview'
 import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
+import { useAppRefresh } from '../lib/appRefresh'
 
 type Platform = 'ios' | 'android' | 'mac' | 'windows' | 'other'
 
@@ -86,6 +87,8 @@ export default function CustomerDetailPage() {
   const [orderSortPick, setOrderSortPick] = useState<'date' | 'custom' | null>(null)
   const [orderSortMsg, setOrderSortMsg] = useState('')
   useEffect(() => { setOrderSortPick(null); setOrderSortMsg('') }, [id])
+  // Refresh button / back in view: reload quietly, keeping what is open on the page
+  useAppRefresh(() => id ? fetchCustomerDetail(id).then(setData).catch(() => {}) : undefined)
   const [showAllPayments, setShowAllPayments] = useState(false)
   const [printOptions, setPrintOptions] = useState<PrintOptions | null>(null)
   const [showInfo, setShowInfo] = useState(false)

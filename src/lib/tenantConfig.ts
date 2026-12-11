@@ -26,6 +26,9 @@ export interface TenantConfig {
     showInfoIconsReports: boolean
     showNavArrowsMobile: boolean
     showNavArrowsDesktop: boolean
+    /** Refresh button in the top row (App.tsx PageTopRow); on by default */
+    showRefreshMobile: boolean
+    showRefreshDesktop: boolean
     showOwedToSuppliers: boolean
     compactCustomerOrderRows: boolean
     excludePartnerShareOrderRows: boolean
@@ -125,6 +128,8 @@ export const defaultConfig: TenantConfig = {
     showInfoIconsReports: true,
     showNavArrowsMobile: true,
     showNavArrowsDesktop: true,
+    showRefreshMobile: true,
+    showRefreshDesktop: true,
     showOwedToSuppliers: true,
     compactCustomerOrderRows: true,
     excludePartnerShareOrderRows: false,

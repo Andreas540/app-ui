@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { useAppRefresh } from '../lib/appRefresh'
 import { formatDate } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
 import PendingOrdersList, { type PendingOrderRow, type PendingOrdersView } from '../components/PendingOrdersList'
@@ -16,16 +17,18 @@ export default function NotDelivered() {
   const [view, setView] = useState<PendingOrdersView>('customer')
   const [showDue, setShowDue] = useState(false)
 
-  useEffect(() => {
+  async function load() {
     const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
-    fetch(`${base}/api/not-delivered`, { headers: getAuthHeaders() })
-      .then(async res => {
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data.error || t('notDeliveredPage.loadFailed'))
-        setRows(Array.isArray(data.rows) ? data.rows : [])
-      })
-      .catch(e => setErr(e?.message || t('notDeliveredPage.loadFailed')))
-  }, [t])
+    const res = await fetch(`${base}/api/not-delivered`, { headers: getAuthHeaders() })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || t('notDeliveredPage.loadFailed'))
+    setRows(Array.isArray(data.rows) ? data.rows : [])
+  }
+  useEffect(() => {
+    load().catch(e => setErr(e?.message || t('notDeliveredPage.loadFailed')))
+  }, [t]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => load().catch(() => {}))
 
   if (err) return <div className="card page-normal"><p style={{ color: 'var(--color-error)' }}>{t('error')} {err}</p></div>
   if (rows === null) return <div className="card page-normal"><p>{t('loading')}</p></div>

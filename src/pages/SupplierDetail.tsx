@@ -11,6 +11,7 @@ import SupplierOrderStagesModal from '../components/SupplierOrderStagesModal'
 import PaymentDetailModal from '../components/PaymentDetailModal'
 import PurchaseOrderModal from '../components/PurchaseOrderModal'
 import { useCurrency } from '../lib/useCurrency'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface Supplier {
   id: string
@@ -129,6 +130,8 @@ export default function SupplierDetailPage() {
     setLoading(true)
     loadData()
   }, [id])
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => loadData())
 
   const { fmtMoney, fmtIntMoney, fmtNumber } = useCurrency()
 

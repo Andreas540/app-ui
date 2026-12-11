@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
+import { useRefreshTick } from '../lib/appRefresh'
 
 type Supplier = {
   id: string
@@ -16,6 +17,7 @@ export default function Suppliers() {
   const { t } = useTranslation()
   const { fmtIntMoney } = useCurrency()
   const [query, setQuery] = useState('')
+  const { tick: refreshTick, takeQuiet } = useRefreshTick()
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
@@ -23,9 +25,12 @@ export default function Suppliers() {
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    (async () => {
+    // A refresh (button / back in view) swaps the data without the Loading state
+    const quiet = takeQuiet()
+    ;(async () => {
       try {
-        setLoading(true); setErr(null)
+        if (!quiet) setLoading(true)
+        setErr(null)
         const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
         const url = new URL(`${base}/api/suppliers`, window.location.origin)
         if (query.trim()) url.searchParams.set('q', query.trim())
@@ -45,7 +50,7 @@ export default function Suppliers() {
         setLoading(false)
       }
     })()
-  }, [query])
+  }, [query, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase()

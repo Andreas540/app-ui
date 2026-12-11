@@ -16,6 +16,7 @@ import DragSortList from '../components/DragSortList'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
+import { useAppRefresh } from '../lib/appRefresh'
 
 type PartnerDetail = {
   /** This user has dragged this partner's orders into an order of their own */
@@ -91,6 +92,13 @@ export default function PartnerDetailPage() {
   const [orderSortPick, setOrderSortPick] = useState<'date' | 'custom' | null>(null)
   const [orderSortMsg, setOrderSortMsg] = useState('')
   useEffect(() => { setOrderSortPick(null); setOrderSortMsg('') }, [id])
+  // Refresh button / back in view: reload quietly, keeping what is open on the page
+  useAppRefresh(async () => {
+    if (!id) return
+    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, { cache: 'no-store', headers: getAuthHeaders() })
+    if (res.ok) setData(await res.json())
+  })
   const [showAllPayments, setShowAllPayments] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState(null)
