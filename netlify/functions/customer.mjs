@@ -34,6 +34,7 @@ async function getCustomer(event) {
     if (authz.error) return cors(403, { error: authz.error })
 
     const TENANT_ID = authz.tenantId
+    const USER_ID = authz.actingUserId ?? authz.userId
 
     await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at DATE`
 
@@ -120,8 +121,13 @@ async function getCustomer(event) {
         pa.partner_amount,
         ret.return_count,
         ret.total_settled,
-        ret.total_qty_returned
+        ret.total_qty_returned,
+        us.sort_order AS user_sort_order
       FROM orders o
+      -- This user's own dragged order of this customer's orders (db/89)
+      LEFT JOIN user_list_sort us
+        ON us.item_id = o.id AND us.tenant_id = ${TENANT_ID}
+       AND us.user_id = ${USER_ID}::uuid AND us.list_name = 'customer_orders'
       LEFT JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN products p ON p.id = oi.product_id AND p.tenant_id = o.tenant_id
       LEFT JOIN LATERAL (
@@ -154,7 +160,8 @@ async function getCustomer(event) {
         pa.partner_amount,
         ret.return_count,
         ret.total_settled,
-        ret.total_qty_returned
+        ret.total_qty_returned,
+        us.sort_order
       ORDER BY o.order_date DESC, o.order_no DESC
     `
 
@@ -184,7 +191,10 @@ async function getCustomer(event) {
       ORDER BY created_at DESC
     `.catch(() => [])
 
-    return cors(200, { customer, totals: totals[0], orders, payments, hasPaymentProvider, tokens })
+    // Whether this user has dragged this customer's orders into an order of their own
+    const hasUserOrder = orders.some(o => o.user_sort_order != null)
+
+    return cors(200, { customer, totals: totals[0], orders, payments, hasPaymentProvider, tokens, hasUserOrder })
 }
 
 async function updateCustomer(event) {

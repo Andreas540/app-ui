@@ -284,11 +284,13 @@ export type CustomerWithOwed = {
 export type ListSortSettings = { defaultSort: 'name' | 'owed'; useCustom: boolean; hasUserOrder?: boolean }
 
 /** Save the calling user's own order of a list (every id, in order). db/89. */
-export async function saveUserListOrder(list: 'customers' | 'partners', ids: string[]) {
+export type UserSortList = 'customers' | 'partners' | 'customer_orders'
+
+export async function saveUserListOrder(list: UserSortList, ids: string[], customerId?: string) {
   const res = await apiFetch(`${base}/api/user-list-sort`, {
     method: 'POST',
     headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-    body: JSON.stringify({ list, ids }),
+    body: JSON.stringify({ list, ids, customerId }),
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}))
@@ -296,12 +298,13 @@ export async function saveUserListOrder(list: 'customers' | 'partners', ids: str
   }
 }
 
-/** Drop the calling user's own order: back to the company order. */
-export async function resetUserListOrder(list: 'customers' | 'partners') {
+/** Drop the calling user's own order: back to the company order (for a customer's
+ *  orders: back to date order). */
+export async function resetUserListOrder(list: UserSortList, customerId?: string) {
   const res = await apiFetch(`${base}/api/user-list-sort`, {
     method: 'DELETE',
     headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-    body: JSON.stringify({ list }),
+    body: JSON.stringify({ list, customerId }),
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}))
@@ -379,6 +382,8 @@ export async function createCustomer(input: NewCustomerInput) {
 
 export type OrderSummary = {
   id: string
+  /** This user's own position (db/89), when they have dragged this customer's orders */
+  user_sort_order?: number | null
   order_no: number
   order_date: string
   delivered: boolean
@@ -417,6 +422,8 @@ export type CustomerDetail = {
   payments: PaymentSummary[]
   hasPaymentProvider: boolean
   tokens?: CardToken[]
+  /** This user has dragged this customer's orders into an order of their own */
+  hasUserOrder?: boolean
 }
 
 export async function fetchCustomerDetail(id: string) {

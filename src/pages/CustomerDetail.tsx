@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
-import { fetchCustomerDetail, fetchBootstrap, type CustomerDetail, type CardToken, getAuthHeaders, listProducts, type ProductWithCost, tPaymentType } from '../lib/api'
+import { fetchCustomerDetail, fetchBootstrap, type CustomerDetail, type CardToken, getAuthHeaders, listProducts, type ProductWithCost, tPaymentType, saveUserListOrder, resetUserListOrder } from '../lib/api'
+import DragSortList from '../components/DragSortList'
 import { formatDate, todayYMD } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
@@ -80,6 +81,11 @@ export default function CustomerDetailPage() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
   const [showAllOrders, setShowAllOrders] = useState(false)
+  // Orders: Date (newest first, as always) or Custom = this user's own dragged
+  // order for this customer (db/89). null = not picked: Custom when they have one.
+  const [orderSortPick, setOrderSortPick] = useState<'date' | 'custom' | null>(null)
+  const [orderSortMsg, setOrderSortMsg] = useState('')
+  useEffect(() => { setOrderSortPick(null); setOrderSortMsg('') }, [id])
   const [showAllPayments, setShowAllPayments] = useState(false)
   const [printOptions, setPrintOptions] = useState<PrintOptions | null>(null)
   const [showInfo, setShowInfo] = useState(false)
@@ -429,8 +435,50 @@ export default function CustomerDetailPage() {
   const addrLine2 = [customer.city, customer.state, customer.postal_code].filter(Boolean).join(' ')
   const isPartnerCustomer = customer.customer_type === 'Partner'
 
+  // Order sorting. Date = the server's order (newest first). Custom = orders this
+  // user has not placed yet first (newest first, so new orders show on top), then
+  // their own order.
+  const orderSort: 'date' | 'custom' = orderSortPick ?? (data.hasUserOrder ? 'custom' : 'date')
+  const sortedOrders = orderSort === 'custom'
+    ? [
+        ...orders.filter(o => o.user_sort_order == null),
+        ...orders.filter(o => o.user_sort_order != null)
+          .sort((a, b) => (a.user_sort_order as number) - (b.user_sort_order as number)),
+      ]
+    : orders
+
   // Show 5 by default
-  const shownOrders   = showAllOrders   ? orders   : orders.slice(0, 5)
+  const shownOrders   = showAllOrders   ? sortedOrders : sortedOrders.slice(0, 5)
+
+  // Dragging works with 5 or all shown. With 5, the hidden orders keep their place
+  // after them; the whole list is saved, so every order is then placed.
+  async function onReorderOrders(shownIds: string[]) {
+    if (!data || !id) return
+    const shownSet = new Set(shownIds)
+    const ids = [...shownIds, ...sortedOrders.map(o => o.id).filter(oid => !shownSet.has(oid))]
+    const pos = new Map(ids.map((oid, i) => [oid, i + 1]))
+    const prev = data
+    setData({ ...data, hasUserOrder: true, orders: data.orders.map(o => ({ ...o, user_sort_order: pos.get(o.id) ?? null })) })
+    setOrderSortMsg('')
+    try {
+      await saveUserListOrder('customer_orders', ids, id)
+    } catch {
+      setData(prev)
+      setOrderSortMsg(t('sorting.saveFailed'))
+    }
+  }
+
+  async function onResetOrderSort() {
+    if (!data || !id) return
+    try {
+      await resetUserListOrder('customer_orders', id)
+      setData({ ...data, hasUserOrder: false, orders: data.orders.map(o => ({ ...o, user_sort_order: null })) })
+      setOrderSortPick('date')
+      setOrderSortMsg('')
+    } catch {
+      setOrderSortMsg(t('sorting.saveFailed'))
+    }
+  }
   const shownPayments = showAllPayments ? payments : payments.slice(0, 5)
 
   // Compute total paid per order from payments list
@@ -1184,20 +1232,39 @@ export default function CustomerDetailPage() {
               >i</button>
             )}
           </div>
-          {orders.length > 5 && (
-            <button
-              className="helper"
-              onClick={() => setShowAllOrders(v => !v)}
-              style={{ background:'transparent', border:'none', padding:0, cursor:'pointer' }}
-            >
-              {showAllOrders ? t('showLess') : t('showAllOrders')}
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {orders.length > 5 && (
+              <button
+                className="helper"
+                onClick={() => setShowAllOrders(v => !v)}
+                style={{ background:'transparent', border:'none', padding:0, cursor:'pointer' }}
+              >
+                {showAllOrders ? t('showLess') : t('showAllOrders')}
+              </button>
+            )}
+            {orders.length > 1 && (
+              <select aria-label={t('sortBy')} value={orderSort}
+                onChange={e => { setOrderSortPick(e.target.value as 'date' | 'custom'); setOrderSortMsg('') }}
+                style={{ height: 'calc(var(--control-h) * 0.67)', borderRadius: 8, padding: '0 10px' }}>
+                <option value="date">{t('sorting.date')}</option>
+                <option value="custom">{t('sorting.custom')}</option>
+              </select>
+            )}
+          </div>
         </div>
 
+        {/* How-to and Reset only when the user picks Custom; when it is the default
+            on arrival the orders show without sorting text. Dragging works either way. */}
+        {orderSort === 'custom' && orderSortPick === 'custom' && (
+          <div className="drag-hint">
+            {t('sorting.dragHint')}
+            {data.hasUserOrder && (<>{' · '}<button type="button" onClick={onResetOrderSort}>{t('sorting.resetOwn')}</button></>)}
+          </div>
+        )}
+        {orderSortMsg && <div className="drag-hint" style={{ color: 'var(--color-error)' }}>{orderSortMsg}</div>}
+
         {orders.length === 0 ? <p className="helper">{t('noOrdersYet')}</p> : (
-          <div style={{display:'grid'}}>
-            {shownOrders.map(o => {
+          <DragSortList items={shownOrders} enabled={orderSort === 'custom'} onReorder={onReorderOrders} renderItem={(o) => {
 
               const items: Array<{ product_name: string | null; qty: number; unit_price: number }> =
                 Array.isArray((o as any).items) && (o as any).items.length > 0
@@ -1409,8 +1476,7 @@ export default function CustomerDetailPage() {
                   )}
                 </div>
               )
-            })}
-          </div>
+            }} />
         )}
       </div>
 

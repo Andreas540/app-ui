@@ -2433,7 +2433,8 @@
     "dragUnavailable": "Clear the search and set the filter to All to change the order.",
     "dragUnavailableSearch": "Clear the search to change the order.",
     "resetOwn": "Reset order",
-    "saveFailed": "Could not save the order."
+    "saveFailed": "Could not save the order.",
+    "date": "Date"
   },
   "period": {
     "day": "Day",
