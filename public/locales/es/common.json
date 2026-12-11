@@ -2440,10 +2440,10 @@
   },
   "sorting": {
     "custom": "Personalizado",
-    "dragHint": "Mantén pulsada una fila y arrástrala para moverla. Tu orden se guarda para ti en todos los dispositivos.",
+    "dragHint": "Haz clic/pulsa y arrastra para cambiar el orden.",
     "dragUnavailable": "Borra la búsqueda y pon el filtro en Todos para cambiar el orden.",
     "dragUnavailableSearch": "Borra la búsqueda para cambiar el orden.",
-    "resetOwn": "Restablecer al orden predeterminado",
+    "resetOwn": "Restablecer orden",
     "saveFailed": "No se pudo guardar el orden."
   },
   "period": {

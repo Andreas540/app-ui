@@ -2440,10 +2440,10 @@
   },
   "sorting": {
     "custom": "Egen",
-    "dragHint": "Håll ned en rad och dra den för att flytta den. Din ordning sparas för dig på alla enheter.",
+    "dragHint": "Klicka/tryck och dra för att ändra ordningen.",
     "dragUnavailable": "Rensa sökningen och sätt filtret till Alla för att ändra ordningen.",
     "dragUnavailableSearch": "Rensa sökningen för att ändra ordningen.",
-    "resetOwn": "Återställ till egen standard",
+    "resetOwn": "Återställ ordning",
     "saveFailed": "Kunde inte spara ordningen."
   },
   "period": {
