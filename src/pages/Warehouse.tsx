@@ -12,6 +12,7 @@ import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 import { useCurrency } from '../lib/useCurrency'
 import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
+import { useAppRefresh } from '../lib/appRefresh'
 
 type OrderRef = { order_id: string; order_no: number; qty: number }
 
@@ -281,9 +282,12 @@ export default function Warehouse() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function loadData() {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => loadData(true))
+
+  async function loadData(quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       setErr(null)
       const { products: bootProducts } = await fetchBootstrap()
 

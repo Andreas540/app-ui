@@ -7,6 +7,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
+import { useAppRefresh } from '../lib/appRefresh'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -588,9 +589,10 @@ export default function TimelineOverviewPage() {
 
   const fetchRef = useRef(0)
 
-  async function fetchData(from: string, to: string): Promise<{ customer_orders: CustomerOrder[]; supplier_orders: SupplierOrder[] } | null> {
+  async function fetchData(from: string, to: string, quiet = false): Promise<{ customer_orders: CustomerOrder[]; supplier_orders: SupplierOrder[] } | null> {
     const token = ++fetchRef.current
-    setLoading(true); setErr(null)
+    if (!quiet) setLoading(true)
+    setErr(null)
     try {
       const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
       const res = await fetch(`${base}/api/timeline-overview?from=${from}&to=${to}`, {
@@ -611,6 +613,8 @@ export default function TimelineOverviewPage() {
   }
 
   useEffect(() => { fetchData(fetchFrom, fetchTo) }, [])
+  // Refresh button / back in view: reload the same range quietly
+  useAppRefresh(() => fetchData(fetchFrom, fetchTo, true))
 
   async function fetchSupplierOrderData(id: string) {
     const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''

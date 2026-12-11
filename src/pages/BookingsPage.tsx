@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface BookingRow {
   id: string
@@ -92,9 +93,12 @@ export default function BookingsPage() {
     fetchBookings()
   }, [page, filterStatus, filterDateFrom, filterDateTo, filterCustomerId])
 
-  async function fetchBookings() {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => fetchBookings(true))
+
+  async function fetchBookings(quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       setError(null)
       const params = new URLSearchParams({ page: String(page) })
       if (filterStatus) params.set('status', filterStatus)

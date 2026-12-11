@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface InventoryItem {
   item_name: string
@@ -42,9 +43,12 @@ export default function DashboardStore() {
     loadSalesStats()
   }, [])
 
-  async function loadSalesStats() {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => Promise.all([loadSalesStats(true), showInventory ? loadInventory(true) : null]))
+
+  async function loadSalesStats(quiet = false) {
     try {
-      setStatsLoading(true)
+      if (!quiet) setStatsLoading(true)
       const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
@@ -67,9 +71,9 @@ export default function DashboardStore() {
     }
   }
 
-  async function loadInventory() {
+  async function loadInventory(quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')

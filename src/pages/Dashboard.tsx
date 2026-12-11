@@ -10,6 +10,7 @@ import { ALL_DASHBOARD_CARDS, ALL_DASHBOARD_CARD_IDS } from '../lib/dashboardCar
 import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD, formatDate, formatMonthYear } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
+import { useRefreshTick } from '../lib/appRefresh'
 import { useCurrency } from '../lib/useCurrency'
 import {
   ResponsiveContainer,
@@ -310,11 +311,17 @@ export default function Dashboard() {
     })
   }
 
+  // Refresh button / back in view: the effects below re-run with the tick and skip
+  // their Loading state (isRefresh), so the cards just update
+  const { tick: refreshTick, isRefresh } = useRefreshTick()
+
   // Load customers data for totals
   useEffect(() => {
-    (async () => {
+    const quiet = isRefresh('customers')
+    ;(async () => {
       try {
-        setLoading(true); setErr(null)
+        if (!quiet) setLoading(true)
+        setErr(null)
         const res = await listCustomersWithOwed()
         setCustomers(res.customers)
         if ((res as any).partner_totals) {
@@ -326,7 +333,7 @@ export default function Dashboard() {
         setLoading(false)
       }
     })()
-  }, [])
+  }, [refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load products for Price Checker card
   useEffect(() => {
@@ -420,13 +427,15 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
         setJjNet(0)
       }
     })()
-  }, [])
+  }, [refreshTick])
 
   // Load recent orders data
   useEffect(() => {
-    (async () => {
+    const quiet = isRefresh('orders')
+    ;(async () => {
       try {
-        setOrdersLoading(true); setOrdersErr(null)
+        if (!quiet) setOrdersLoading(true)
+        setOrdersErr(null)
         const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
         const filterParam = orderFilter === 'Not delivered' ? '?filter=not-delivered' : ''
         const res = await fetch(`${base}/api/recent-orders${filterParam}`, { 
@@ -445,7 +454,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
         setOrdersLoading(false)
       }
     })()
-  }, [orderFilter])
+  }, [orderFilter, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Initial RPS load (slides #2, #3)
   useEffect(() => {
@@ -490,7 +499,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
         setRpsMonthly(rpsRows)
       } catch {}
     })()
-  }, [recentOrders.length])
+  }, [recentOrders.length, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load total owed to suppliers
   useEffect(() => {
@@ -505,7 +514,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
         setOwedToSuppliers(total)
       } catch { /* swallow */ }
     })()
-  }, [showOwedToSuppliers])
+  }, [showOwedToSuppliers, refreshTick])
 
   // Total owed to me: sum positives only (treat negatives as 0)
   const totalOwedToMe = useMemo(

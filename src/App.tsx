@@ -361,7 +361,11 @@ const NO_REFRESH: RegExp[] = [
   /^\/reports\/bizwiz/, /^\/reports\/simulations/, /^\/products\//, /^\/orders\//, /^\/supplier-orders\//,
   /^\/time-entry/, /^\/time-approval/, /^\/bookings\/new/, /^\/contact/, /^\/search/, /^\/price-checker/,
 ]
-function refreshAvailable(path: string) { return !NO_REFRESH.some(r => r.test(path)) }
+// Exceptions: pages that hold forms but reload only their lists, quietly
+const REFRESH_ANYWAY: RegExp[] = [/^\/products\/new$/]
+function refreshAvailable(path: string) {
+  return REFRESH_ANYWAY.some(r => r.test(path)) || !NO_REFRESH.some(r => r.test(path))
+}
 
 const SPIN_MS = 500 // one full, fast turn
 
@@ -594,14 +598,14 @@ function MainApp() {
   }, [isAuthenticated, isLocked])
 
   // Back in view (phone unlocked, tab or window switched back to): pages that can
-  // reload quietly do so, at most every 30 s, so a device picked up after another
+  // reload quietly do so (at most once per 5 s, against rapid flipping), so a device picked up after another
   // was used shows current data. Never remounts: that could lose typed input.
   useEffect(() => {
     if (!isLoggedIn) return
     let last = Date.now()
     const onBack = () => {
       if (document.visibilityState !== 'visible') return
-      if (Date.now() - last < 30_000) return
+      if (Date.now() - last < 5_000) return
       last = Date.now()
       void runRefreshHandlers()
     }

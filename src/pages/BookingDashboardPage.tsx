@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface BookingRow {
   id: string
@@ -139,9 +140,12 @@ export default function BookingDashboardPage() {
     }
   }, [activeFilter])
 
-  async function fetchDashboard() {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => fetchDashboard(true))
+
+  async function fetchDashboard(quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       setError(null)
       const res = await fetch(`${apiBase()}/api/get-booking-dashboard`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)

@@ -8,6 +8,7 @@ import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_LANGUAGES, getNewEmployeeLanguage, type EmployeeLanguage, EMPLOYEE_PAGES, getEmployeePageDefaults, employeePagesOf, type EmployeePages } from '../lib/tenantConfig'
+import { useAppRefresh } from '../lib/appRefresh'
 
 type Employee = {
   id: string
@@ -106,9 +107,12 @@ export default function EmployeeManagement() {
     loadJobTitles()
   }, [])
 
-  async function loadEmployees() {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => loadEmployees(true))
+
+  async function loadEmployees(quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       setErr(null)
       const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 

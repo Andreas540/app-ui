@@ -11,6 +11,7 @@ import { formatMonthYear } from '../lib/time'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
+import { useRefreshTick } from '../lib/appRefresh'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -618,9 +619,11 @@ export default function CustomerReportsPage() {
 
   const btnRef = useRef<HTMLButtonElement>(null)
 
+  // Refresh button / back in view: the ranking re-loads quietly
+  const { tick: refreshTick, isRefresh } = useRefreshTick()
   useEffect(() => {
     let stop = false
-    setLoading(true)
+    if (!isRefresh('ranking')) setLoading(true)
     setErr(null)
     fetchRanking(fromMonth || undefined, toMonth || undefined)
       .then(({ customers: rows, totals: t }) => {
@@ -631,7 +634,7 @@ export default function CustomerReportsPage() {
       })
       .catch((e: any) => { if (!stop) { setErr(e?.message || String(e)); setLoading(false) } })
     return () => { stop = true }
-  }, [fromMonth, toMonth])
+  }, [fromMonth, toMonth, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleFromChange(val: string) {
     setFromMonth(val)

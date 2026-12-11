@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAppRefresh } from '../lib/appRefresh'
 import { useTranslation } from 'react-i18next'
 import { listProducts, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
@@ -92,11 +93,9 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
     return sortCol === col ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
   }
 
-  useEffect(() => {
-    if (!open || fetchedRef.current) return
-    fetchedRef.current = true
-    setLoading(true)
-    Promise.all([
+  function loadList(quiet = false) {
+    if (!quiet) setLoading(true)
+    return Promise.all([
       listProducts().then(({ products: raw }) => setProducts(raw.filter(p => p.product_kind !== 'addon'))),
       fetch(`${BASE}/api/product-bom?all=1`, { headers: getAuthHeaders() })
         .then(r => r.ok ? r.json() : { items: [] })
@@ -104,7 +103,17 @@ export default function SearchProductsCard({ defaultOpen = false, hideHeader = f
     ])
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [open])
+  }
+
+  useEffect(() => {
+    if (!open || fetchedRef.current) return
+    fetchedRef.current = true
+    loadList()
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refresh button / back in view: an open list reloads quietly (a closed one
+  // loads fresh when it is opened anyway)
+  useAppRefresh(() => (open && fetchedRef.current ? loadList(true) : undefined))
 
   const inputGoods = useMemo(() =>
     products.filter(p => p.category === 'material').sort((a, b) => a.name.localeCompare(b.name)),
