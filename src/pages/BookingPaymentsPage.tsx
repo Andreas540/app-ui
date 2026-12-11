@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface PaymentSummary {
   collected: number
@@ -91,9 +92,12 @@ export default function BookingPaymentsPage() {
     fetchPayments()
   }, [page, filterStatus, filterDateFrom, filterDateTo])
 
-  async function fetchPayments() {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => fetchPayments(true))
+
+  async function fetchPayments(quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       setError(null)
       const params = new URLSearchParams({ page: String(page) })
       if (filterStatus) params.set('status', filterStatus)

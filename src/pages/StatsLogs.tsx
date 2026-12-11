@@ -6,6 +6,7 @@
 //   ≤24h  → 15-min stacked bars in a grid
 //   >24h–7d → hourly simple bars, full-width rows
 //   >7d   → daily simple bars, full-width rows
+import { useAppRefresh } from '../lib/appRefresh'
 import { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
@@ -503,6 +504,9 @@ export default function StatsLogs() {
     const id = setInterval(loadData, 30_000)
     return () => clearInterval(id)
   }, [loadData])
+
+  // Refresh button / back in view: reload now (as its 30 s polling does)
+  useAppRefresh(() => loadData())
 
   const loadWebsiteData = useCallback(async () => {
     try {

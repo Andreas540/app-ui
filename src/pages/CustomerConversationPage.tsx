@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { useRefreshTick } from '../lib/appRefresh'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
@@ -35,13 +36,18 @@ export default function CustomerConversationPage() {
 
   // ── Load thread ───────────────────────────────────────────────────────────
 
+  // Refresh button / back in view: re-load the thread quietly; what is typed in the
+  // reply box and the channel choice are left alone
+  const { tick: refreshTick, isRefresh } = useRefreshTick()
   useEffect(() => {
     if (!customerId) return
-    setLoading(true)
+    const quiet = isRefresh('thread')
+    if (!quiet) setLoading(true)
     fetch(`${BASE}/api/customer-messages?customer_id=${customerId}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => {
-        if (data.ok) {
+        if (data.ok && quiet) setMessages(data.messages ?? [])
+        if (data.ok && !quiet) {
           setCustomerName(data.customer_name ?? '')
           setCustomerEmail(data.customer_email ?? null)
           setCustomerPhone(data.customer_phone ?? null)
@@ -60,7 +66,7 @@ export default function CustomerConversationPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [customerId])
+  }, [customerId, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scroll to bottom whenever messages change
   useEffect(() => {

@@ -1,4 +1,5 @@
 // src/pages/NewProduct.tsx
+import { useAppRefresh } from '../lib/appRefresh'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -120,9 +121,9 @@ export default function NewProduct() {
     setProducts(raw.slice().sort((a, b) => a.name.localeCompare(b.name)))
   }
 
-  async function loadHistoricalCosts() {
+  async function loadHistoricalCosts(quiet = false) {
     try {
-      setLoadingHistorical(true)
+      if (!quiet) setLoadingHistorical(true)
 
       const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
@@ -154,6 +155,14 @@ export default function NewProduct() {
       loadHistoricalCosts()
     }
   }, [showHistorical])
+
+  // Refresh button / back in view: reload the product lists and Historical costs
+  // quietly. Nothing typed in Add new / Edit is touched. (All Products/Services
+  // reloads itself in SearchProductsCard.)
+  useAppRefresh(() => Promise.all([
+    loadProducts(), loadCategories(), loadSubcategories(), loadVariants(), loadVariants2(), loadCoverageProducts(),
+    showHistorical ? loadHistoricalCosts(true) : null,
+  ]))
 
   async function loadCategories() {
     try { setCategories(await listProductCategories('category')) } catch {}

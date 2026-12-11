@@ -19,6 +19,7 @@ import {
   VISIBLE_MOBILE,
   VISIBLE_DESKTOP,
 } from '../components/RpsCharts'
+import { useRefreshTick } from '../lib/appRefresh'
 
 
 const LS_ORDER  = 'reports_order'
@@ -113,10 +114,14 @@ export default function ReportsPage() {
     }
   }, [])
 
+  // Refresh button / back in view: the fetch below re-runs quietly
+  const { tick: refreshTick, isRefresh } = useRefreshTick()
+
   // Fetch data when date range or period type changes
   useEffect(() => {
     let stop = false
-    setLoading(true)
+    const quiet = isRefresh('rps')
+    if (!quiet) setLoading(true)
     setErr(null)
     const from = showBy === 'month' ? (fromMonth || undefined) : (fromYear || undefined)
     const to   = showBy === 'month' ? (toMonth   || undefined) : (toYear   || undefined)
@@ -125,6 +130,7 @@ export default function ReportsPage() {
         if (stop) return
         setRpsData(rows)
         setLoading(false)
+        if (quiet) return // keep the chart where the user scrolled it
         const start = Math.max(0, rows.length - visibleCount)
         setVisibleStart(start)
         if (rows.length > visibleCount && isMobile) {
@@ -135,7 +141,7 @@ export default function ReportsPage() {
       })
       .catch((e: any) => { if (!stop) { setErr(e?.message || String(e)); setLoading(false) } })
     return () => { stop = true }
-  }, [showBy, fromMonth, toMonth, fromYear, toYear]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showBy, fromMonth, toMonth, fromYear, toYear, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Selecting From auto-fills To if To is empty
   function handleFromChange(val: string) {

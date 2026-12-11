@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthHeaders } from '../lib/api'
 import { formatDateTime } from '../lib/time'
+import { useAppRefresh } from '../lib/appRefresh'
 
 const TOPIC_LABEL: Record<string, string> = {
   questions:    'I have questions about the app',
@@ -42,8 +43,11 @@ export default function Messages() {
     return <p style={{ padding: 16 }}>{t('messages.accessDenied')}</p>
   }
 
-  async function fetchMessages() {
-    setLoading(true)
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => fetchMessages(true))
+
+  async function fetchMessages(quiet = false) {
+    if (!quiet) setLoading(true)
     try {
       const res = await fetch(`${base}/api/contact`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(`status ${res.status}`)

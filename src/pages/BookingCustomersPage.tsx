@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface BookingCustomer {
   id: string
@@ -55,9 +56,12 @@ export default function BookingCustomersPage() {
     }, 300)
   }
 
-  async function fetchCustomers(q = search, p = page, s = sortBy) {
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => fetchCustomers(undefined, undefined, undefined, true))
+
+  async function fetchCustomers(q = search, p = page, s = sortBy, quiet = false) {
     try {
-      setLoading(true)
+      if (!quiet) setLoading(true)
       setError(null)
       const params = new URLSearchParams({ page: String(p), sort: s })
       if (q) params.set('q', q)

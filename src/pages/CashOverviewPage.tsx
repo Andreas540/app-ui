@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface CashUser { id: string; name: string }
 interface CashTx {
@@ -145,9 +146,9 @@ export default function CashOverviewPage() {
   const from = fromStart <= toStart ? fromStart : toStart
   const to   = fromEnd   >= toEnd   ? fromEnd   : toEnd
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     if (!from || !to) return
-    setLoading(true)
+    if (!quiet) setLoading(true)
     try {
       const userParam = selectedUser === 'all' ? '' : `&user_id=${encodeURIComponent(selectedUser)}`
       const res = await fetch(
@@ -167,6 +168,8 @@ export default function CashOverviewPage() {
   }, [from, to, selectedUser])
 
   useEffect(() => { load() }, [load])
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => load(true))
 
   function handlePeriod(p: 'thisWeek' | 'lastWeek') {
     setActivePeriod(p)

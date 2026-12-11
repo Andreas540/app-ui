@@ -14,6 +14,7 @@ import { DateInput } from '../components/DateInput'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, LabelList, Cell } from 'recharts'
 import { CHART_COLORS } from '../lib/chartColors'
 import ProductionShortages from '../components/ProductionShortages'
+import { useAppRefresh } from '../lib/appRefresh'
 
 type Granularity = 'day' | 'week' | 'month'
 
@@ -219,10 +220,13 @@ export default function LaborProduction() {
   useEffect(() => {
     loadHistory(rangeFrom, rangeTo)
   }, [rangeFrom, rangeTo])
+  // Refresh button / back in view: reload the history quietly. The entry form for
+  // the selected date is left alone so nothing typed is lost.
+  useAppRefresh(() => loadHistory(rangeFrom, rangeTo, true))
 
-  async function loadHistory(from: string, to: string) {
+  async function loadHistory(from: string, to: string, quiet = false) {
     try {
-      setHistoryLoading(true)
+      if (!quiet) setHistoryLoading(true)
       const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
       // An empty bound is omitted entirely; the API reads a missing param as "no
       // limit on that side".

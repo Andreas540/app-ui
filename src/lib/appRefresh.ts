@@ -30,7 +30,16 @@ export function useRefreshTick() {
   const quiet = useRef(false)
   useAppRefresh(() => { quiet.current = true; setTick(n => n + 1) })
   const takeQuiet = () => { const q = quiet.current; quiet.current = false; return q }
-  return { tick, takeQuiet }
+  // For pages with several loading effects: isRefresh('name') at the start of each
+  // effect is true when that effect runs because of a refresh (the tick moved since
+  // its last run), so each one can skip its own Loading state.
+  const seen = useRef(new Map<string, number>())
+  const isRefresh = (key: string) => {
+    const prev = seen.current.get(key)
+    seen.current.set(key, tick)
+    return prev !== undefined && prev !== tick
+  }
+  return { tick, takeQuiet, isRefresh }
 }
 
 export function hasRefreshHandlers() {

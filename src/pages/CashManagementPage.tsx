@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface CashUser { id: string; name: string }
 type TxType = 'cash_pickup' | 'salary' | 'expense' | 'remittance'
@@ -138,11 +139,11 @@ export default function CashManagementPage() {
   // must not land on top of the current one.
   const loadSeq = useRef(0)
 
-  const load = useCallback(async (userId: string) => {
+  const load = useCallback(async (userId: string, quiet = false) => {
     if (!userId) return
     const { start, end } = weekBounds(period, timezone)
     const seq = ++loadSeq.current
-    setLoading(true)
+    if (!quiet) setLoading(true)
     try {
       const res = await fetch(
         `${apiBase()}/.netlify/functions/cash-transactions` +
@@ -170,6 +171,8 @@ export default function CashManagementPage() {
   }, [period, timezone]) // selUser intentionally excluded — passed as explicit parameter
 
   useEffect(() => { load(selUser) }, [selUser, period, timezone]) // eslint-disable-line
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => load(selUser, true))
 
   const bounds   = weekBounds(period, timezone)
   const allDates = datesInRange(bounds.start, bounds.end)

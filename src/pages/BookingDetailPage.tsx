@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface BookingDetail {
   id: string
@@ -113,9 +114,9 @@ export default function BookingDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!id) return
-    fetch(`${apiBase()}/api/get-booking-detail?id=${id}`, { headers: getAuthHeaders() })
+  function loadBooking() {
+    if (!id) return Promise.resolve()
+    return fetch(`${apiBase()}/api/get-booking-detail?id=${id}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => {
         if (data.error) throw new Error(data.error)
@@ -124,7 +125,10 @@ export default function BookingDetailPage() {
       })
       .catch(e => setError(e.message || 'Failed to load booking'))
       .finally(() => setLoading(false))
-  }, [id])
+  }
+  useEffect(() => { loadBooking() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Refresh button / back in view: reload quietly (no Loading state is set here)
+  useAppRefresh(() => loadBooking())
 
   async function handleDelete() {
     if (!confirm(t('bookingDetail.confirmDelete', 'Delete this booking?'))) return
