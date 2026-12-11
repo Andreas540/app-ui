@@ -247,13 +247,14 @@ export default function Partners() {
         </div>
       </div>
 
-      {/* How-to and Reset only when the user picks Custom in the dropdown: when it
-          is the default on arrival, the list is shown without sorting text.
-          Dragging works either way. */}
-      {customOn && sortTouched && (
+      {/* The how-to only when the user picks Custom in the dropdown (when it is the
+          default on arrival, no sorting text). Reset whenever Custom shows the
+          user's own order. Dragging works either way. */}
+      {customOn && (sortTouched || hasUserOrder) && (
         <div className="drag-hint">
-          {canDrag ? t('sorting.dragHint') : t('sorting.dragUnavailableSearch')}
-          {hasUserOrder && (<>{' · '}<button type="button" onClick={onResetOrder}>{t('sorting.resetOwn')}</button></>)}
+          {sortTouched && (canDrag ? t('sorting.dragHint') : t('sorting.dragUnavailableSearch'))}
+          {sortTouched && hasUserOrder && ' · '}
+          {hasUserOrder && <button type="button" onClick={onResetOrder}>{t('sorting.resetOwn')}</button>}
         </div>
       )}
       {orderMsg && <div className="drag-hint" style={{ color: 'var(--color-error)' }}>{orderMsg}</div>}

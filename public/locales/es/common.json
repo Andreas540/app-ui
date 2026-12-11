@@ -2444,7 +2444,8 @@
     "dragUnavailable": "Borra la búsqueda y pon el filtro en Todos para cambiar el orden.",
     "dragUnavailableSearch": "Borra la búsqueda para cambiar el orden.",
     "resetOwn": "Restablecer orden",
-    "saveFailed": "No se pudo guardar el orden."
+    "saveFailed": "No se pudo guardar el orden.",
+    "date": "Fecha"
   },
   "period": {
     "day": "Día",

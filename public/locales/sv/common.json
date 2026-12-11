@@ -2444,7 +2444,8 @@
     "dragUnavailable": "Rensa sökningen och sätt filtret till Alla för att ändra ordningen.",
     "dragUnavailableSearch": "Rensa sökningen för att ändra ordningen.",
     "resetOwn": "Återställ ordning",
-    "saveFailed": "Kunde inte spara ordningen."
+    "saveFailed": "Kunde inte spara ordningen.",
+    "date": "Datum"
   },
   "period": {
     "day": "Dag",
