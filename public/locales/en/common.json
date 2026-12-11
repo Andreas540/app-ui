@@ -2429,10 +2429,10 @@
   },
   "sorting": {
     "custom": "Custom",
-    "dragHint": "Press and hold a row, then drag it to move it. Your order is saved for you on every device.",
+    "dragHint": "Click/Press and drag to change order.",
     "dragUnavailable": "Clear the search and set the filter to All to change the order.",
     "dragUnavailableSearch": "Clear the search to change the order.",
-    "resetOwn": "Reset to custom default",
+    "resetOwn": "Reset order",
     "saveFailed": "Could not save the order."
   },
   "period": {
