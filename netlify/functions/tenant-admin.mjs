@@ -1020,6 +1020,7 @@ if (action === 'toggleUserStatus') {
       // No FK on the sort tables, so stale rows would otherwise linger.
       await sql`DELETE FROM tenant_partner_sort WHERE partner_id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`.catch(() => {})
       await sql`DELETE FROM user_list_sort WHERE list_name = 'partners' AND item_id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`.catch(() => {})
+      await sql`DELETE FROM user_list_sort WHERE list_name = ${'partner_orders:' + partnerId} AND tenant_id = ${tenantId}::uuid`.catch(() => {})
       await sql`DELETE FROM partners WHERE id = ${partnerId}::uuid AND tenant_id = ${tenantId}::uuid`
       return cors(200, { success: true })
     }

@@ -284,13 +284,15 @@ export type CustomerWithOwed = {
 export type ListSortSettings = { defaultSort: 'name' | 'owed'; useCustom: boolean; hasUserOrder?: boolean }
 
 /** Save the calling user's own order of a list (every id, in order). db/89. */
-export type UserSortList = 'customers' | 'partners' | 'customer_orders'
+export type UserSortList = 'customers' | 'partners' | 'customer_orders' | 'partner_orders'
+/** Which customer's / partner's orders, for the per-page order lists */
+export type UserSortScope = { customerId?: string; partnerId?: string }
 
-export async function saveUserListOrder(list: UserSortList, ids: string[], customerId?: string) {
+export async function saveUserListOrder(list: UserSortList, ids: string[], scope: UserSortScope = {}) {
   const res = await apiFetch(`${base}/api/user-list-sort`, {
     method: 'POST',
     headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-    body: JSON.stringify({ list, ids, customerId }),
+    body: JSON.stringify({ list, ids, ...scope }),
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}))
@@ -300,11 +302,11 @@ export async function saveUserListOrder(list: UserSortList, ids: string[], custo
 
 /** Drop the calling user's own order: back to the company order (for a customer's
  *  orders: back to date order). */
-export async function resetUserListOrder(list: UserSortList, customerId?: string) {
+export async function resetUserListOrder(list: UserSortList, scope: UserSortScope = {}) {
   const res = await apiFetch(`${base}/api/user-list-sort`, {
     method: 'DELETE',
     headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-    body: JSON.stringify({ list, customerId }),
+    body: JSON.stringify({ list, ...scope }),
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}))
