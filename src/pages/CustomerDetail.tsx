@@ -461,7 +461,7 @@ export default function CustomerDetailPage() {
     setData({ ...data, hasUserOrder: true, orders: data.orders.map(o => ({ ...o, user_sort_order: pos.get(o.id) ?? null })) })
     setOrderSortMsg('')
     try {
-      await saveUserListOrder('customer_orders', ids, id)
+      await saveUserListOrder('customer_orders', ids, { customerId: id })
     } catch {
       setData(prev)
       setOrderSortMsg(t('sorting.saveFailed'))
@@ -471,7 +471,7 @@ export default function CustomerDetailPage() {
   async function onResetOrderSort() {
     if (!data || !id) return
     try {
-      await resetUserListOrder('customer_orders', id)
+      await resetUserListOrder('customer_orders', { customerId: id })
       setData({ ...data, hasUserOrder: false, orders: data.orders.map(o => ({ ...o, user_sort_order: null })) })
       setOrderSortPick('date')
       setOrderSortMsg('')

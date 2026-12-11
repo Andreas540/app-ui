@@ -11,12 +11,15 @@ import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
 import DocPreview from '../components/DocPreview'
 import { PrintManager } from '../lib/printManager'
 import type { PrintOptions, PrintSettings } from '../lib/printManager'
-import { getAuthHeaders, tPaymentType } from '../lib/api'
+import { getAuthHeaders, tPaymentType, saveUserListOrder, resetUserListOrder } from '../lib/api'
+import DragSortList from '../components/DragSortList'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
 
 type PartnerDetail = {
+  /** This user has dragged this partner's orders into an order of their own */
+  hasUserOrder?: boolean
   partner: {
     id: string
     name: string
@@ -52,6 +55,8 @@ type PartnerDetail = {
     unit_price?: number | null
     total: number
     partner_amount: number
+    /** This user's own position (db/89), when they have dragged this partner's orders */
+    user_sort_order?: number | null
   }>
   payments: Array<{
     id: string
@@ -81,6 +86,11 @@ export default function PartnerDetailPage() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
   const [showAllOrders, setShowAllOrders] = useState(false)
+  // Orders: Date (newest first, as always) or Custom = this user's own dragged
+  // order for this partner (db/89). null = not picked: Custom when they have one.
+  const [orderSortPick, setOrderSortPick] = useState<'date' | 'custom' | null>(null)
+  const [orderSortMsg, setOrderSortMsg] = useState('')
+  useEffect(() => { setOrderSortPick(null); setOrderSortMsg('') }, [id])
   const [showAllPayments, setShowAllPayments] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState(null)
@@ -603,8 +613,49 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
     if (oid) paidByOrderId[oid] = (paidByOrderId[oid] || 0) + Number(p.amount)
   }
 
+  // Order sorting, as on Customer detail. Date = the server's order (newest first).
+  // Custom = orders this user has not placed yet first (newest first, so new orders
+  // show on top), then their own order.
+  const orderSort: 'date' | 'custom' = orderSortPick ?? (data.hasUserOrder ? 'custom' : 'date')
+  const sortedOrders = orderSort === 'custom'
+    ? [
+        ...orders.filter(o => o.user_sort_order == null),
+        ...orders.filter(o => o.user_sort_order != null)
+          .sort((a, b) => (a.user_sort_order as number) - (b.user_sort_order as number)),
+      ]
+    : orders
+
   // Show 5 by default
-  const shownOrders   = showAllOrders   ? orders   : orders.slice(0, 5)
+  const shownOrders   = showAllOrders   ? sortedOrders : sortedOrders.slice(0, 5)
+
+  // Dragging works with 5 or all shown; the hidden orders keep their place after them.
+  async function onReorderOrders(shownIds: string[]) {
+    if (!data || !id) return
+    const shownSet = new Set(shownIds)
+    const ids = [...shownIds, ...sortedOrders.map(o => o.id).filter(oid => !shownSet.has(oid))]
+    const pos = new Map(ids.map((oid, i) => [oid, i + 1]))
+    const prev = data
+    setData({ ...data, hasUserOrder: true, orders: data.orders.map(o => ({ ...o, user_sort_order: pos.get(o.id) ?? null })) })
+    setOrderSortMsg('')
+    try {
+      await saveUserListOrder('partner_orders', ids, { partnerId: id })
+    } catch {
+      setData(prev)
+      setOrderSortMsg(t('sorting.saveFailed'))
+    }
+  }
+
+  async function onResetOrderSort() {
+    if (!data || !id) return
+    try {
+      await resetUserListOrder('partner_orders', { partnerId: id })
+      setData({ ...data, hasUserOrder: false, orders: data.orders.map(o => ({ ...o, user_sort_order: null })) })
+      setOrderSortPick('date')
+      setOrderSortMsg('')
+    } catch {
+      setOrderSortMsg(t('sorting.saveFailed'))
+    }
+  }
   const shownPayments = showAllPayments ? payments : payments.slice(0, 5)
 
   // Get creditors for this partner (who they owe money to)
@@ -883,20 +934,42 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       >
         <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
           <h4 style={{margin:0}}>{t('partners.ordersWithPartner')}</h4>
-          {orders.length > 5 && (
-            <button
-              className="helper"
-              onClick={() => setShowAllOrders(v => !v)}
-              style={{ background:'transparent', border:'none', padding:0, cursor:'pointer' }}
-            >
-              {showAllOrders ? t('showLess') : t('showAllOrders')}
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {orders.length > 5 && (
+              <button
+                className="helper"
+                onClick={() => setShowAllOrders(v => !v)}
+                style={{ background:'transparent', border:'none', padding:0, cursor:'pointer' }}
+              >
+                {showAllOrders ? t('showLess') : t('showAllOrders')}
+              </button>
+            )}
+            {orders.length > 1 && (
+              <select aria-label={t('sortBy')} value={orderSort}
+                onChange={e => { setOrderSortPick(e.target.value as 'date' | 'custom'); setOrderSortMsg('') }}
+                style={{ height: 'calc(var(--control-h) * 0.67)', borderRadius: 8, padding: '0 10px' }}>
+                <option value="date">{t('sorting.date')}</option>
+                <option value="custom">{t('sorting.custom')}</option>
+              </select>
+            )}
+          </div>
         </div>
 
+        {/* The how-to only when the user picks Custom (when it is the default on
+            arrival, no sorting text). Reset whenever Custom shows the user's own
+            order; it goes back to Date, which is then this partner's default. */}
+        {orderSort === 'custom' && (orderSortPick === 'custom' || data.hasUserOrder) && (
+          <div className="drag-hint">
+            {orderSortPick === 'custom' && t('sorting.dragHint')}
+            {orderSortPick === 'custom' && data.hasUserOrder && ' · '}
+            {data.hasUserOrder && <button type="button" onClick={onResetOrderSort}>{t('sorting.resetOwn')}</button>}
+          </div>
+        )}
+        {orderSortMsg && <div className="drag-hint" style={{ color: 'var(--color-error)' }}>{orderSortMsg}</div>}
+
         {orders.length === 0 ? <p className="helper">{t('noOrdersYet')}</p> : (
-          <div style={{display:'grid', marginTop:12}} data-print-rows>
-            {shownOrders.map(o => {
+          <div style={{ marginTop: 12 }} data-print-rows>
+          <DragSortList items={shownOrders} enabled={orderSort === 'custom'} onReorder={onReorderOrders} renderItem={(o) => {
               const middleLine2 = [
                 o.product_name || '—',
                 (o.qty ?? '—'),
@@ -957,7 +1030,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
                   </div>
                 </div>
               )
-            })}
+            }} />
           </div>
         )}
       </section>

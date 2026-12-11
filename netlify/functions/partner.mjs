@@ -23,6 +23,7 @@ async function getPartner(event) {
     const authz = await resolveAuthz({ sql, event });
     if (authz.error) return cors(403, { error: authz.error });
     const TENANT_ID = authz.tenantId;
+    const USER_ID = authz.actingUserId ?? authz.userId;
 
     // Partner info
     const partnerRow = await sql`
@@ -131,9 +132,15 @@ async function getPartner(event) {
         fl.product_name,
         fl.qty,
         fl.unit_price,
-        pa.partner_amount
+        pa.partner_amount,
+        us.sort_order AS user_sort_order
       FROM order_partners op
       JOIN orders o ON o.id = op.order_id
+      -- This user's own dragged order of this partner's orders (db/89). Keyed per
+      -- partner: one order can have stakes from several partners.
+      LEFT JOIN user_list_sort us
+        ON us.item_id = o.id AND us.tenant_id = ${TENANT_ID}
+       AND us.user_id = ${USER_ID}::uuid AND us.list_name = ${'partner_orders:' + id}
       LEFT JOIN customers c ON c.id = o.customer_id
       LEFT JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN LATERAL (
@@ -155,7 +162,7 @@ async function getPartner(event) {
       GROUP BY
         o.id, o.order_no, o.order_date, c.name,
         fl.product_name, fl.qty, fl.unit_price,
-        pa.partner_amount
+        pa.partner_amount, us.sort_order
       ORDER BY o.order_date DESC, o.order_no DESC
     `;
 
@@ -172,7 +179,11 @@ async function getPartner(event) {
       ORDER BY pp.payment_date DESC
     `;
 
+    // Whether this user has dragged this partner's orders into an order of their own
+    const hasUserOrder = orders.some(o => o.user_sort_order != null);
+
     return cors(200, {
+      hasUserOrder,
       partner,
       totals: {
         total_owed: totalOwed,
