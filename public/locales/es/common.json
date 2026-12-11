@@ -1940,7 +1940,11 @@
     "resetSection": "Restablecer sección a valores predeterminados",
     "saved": "¡Configuración guardada!",
     "on": "Sí",
-    "off": "No"
+    "off": "No",
+    "showRefreshMobile": "Mostrar botón de actualizar — móvil",
+    "showRefreshMobileHelp": "Muestra el botón de actualizar encima de cada página en pantallas móviles. Vuelve a cargar los datos de la página. Activado por defecto.",
+    "showRefreshDesktop": "Mostrar botón de actualizar — escritorio",
+    "showRefreshDesktopHelp": "Muestra el botón de actualizar encima de cada página en pantallas de escritorio. Vuelve a cargar los datos de la página. Activado por defecto."
   },
   "superAdmin": {
     "title": "Super Admin",

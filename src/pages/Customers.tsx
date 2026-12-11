@@ -6,6 +6,7 @@ import DragSortList from '../components/DragSortList'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
+import { useRefreshTick } from '../lib/appRefresh'
 
 // Any non-Partner type is "direct" — tenants can customize the stored label
 function isDirectType(customerType: string | null | undefined) {
@@ -23,6 +24,7 @@ export default function Customers() {
 
   const [showInfo, setShowInfo] = useState(false)
   const [query, setQuery] = useState('')
+  const { tick: refreshTick, takeQuiet } = useRefreshTick()
   const [customers, setCustomers] = useState<CustomerWithOwed[]>([])
   const [partnerTotals, setPartnerTotals] = useState({ owed: 0, paid: 0, net: 0 })
   const [loading, setLoading] = useState(true)
@@ -45,9 +47,12 @@ export default function Customers() {
   const [jjNet, setJjNet] = useState<number>(0)
 
   useEffect(() => {
-    (async () => {
+    // A refresh (button / back in view) swaps the data without the Loading state
+    const quiet = takeQuiet()
+    ;(async () => {
       try {
-        setLoading(true); setErr(null)
+        if (!quiet) setLoading(true)
+        setErr(null)
         const res = await listCustomersWithOwed(query.trim() || undefined)
         setCustomers(res.customers)
         if ((res as any).partner_totals) {
@@ -70,7 +75,7 @@ export default function Customers() {
         setLoading(false)
       }
     })()
-  }, [query])
+  }, [query, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load JJ Boston's partner net so we can exclude it
   useEffect(() => {

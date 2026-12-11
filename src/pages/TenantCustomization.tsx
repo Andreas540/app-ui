@@ -27,7 +27,7 @@ type UiConfig = {
     order?: string; orders?: string
     directLabel?: string
   }
-  ui?: { showCostEffectiveness?: boolean; requiresApproval?: boolean; showOrderNumberInList?: boolean; showWelcomeModal?: boolean; showInfoIconsPages?: boolean; showInfoIconsReports?: boolean; showNavArrowsMobile?: boolean; showNavArrowsDesktop?: boolean; showOwedToSuppliers?: boolean; compactCustomerOrderRows?: boolean; excludePartnerShareOrderRows?: boolean; multipleOrderRows?: boolean; dashboardCards?: string[] }
+  ui?: { showCostEffectiveness?: boolean; requiresApproval?: boolean; showOrderNumberInList?: boolean; showWelcomeModal?: boolean; showInfoIconsPages?: boolean; showInfoIconsReports?: boolean; showNavArrowsMobile?: boolean; showNavArrowsDesktop?: boolean; showRefreshMobile?: boolean; showRefreshDesktop?: boolean; showOwedToSuppliers?: boolean; compactCustomerOrderRows?: boolean; excludePartnerShareOrderRows?: boolean; multipleOrderRows?: boolean; dashboardCards?: string[] }
   booking?: {
     serviceTypeLabel?: string; bookingProviderName?: string
     smsRemindersEnabled?: boolean; showBookingParticipants?: boolean
@@ -250,6 +250,8 @@ export default function TenantCustomization() {
         const ui = { ...p.ui }
         delete ui.showNavArrowsMobile
         delete ui.showNavArrowsDesktop
+        delete ui.showRefreshMobile
+        delete ui.showRefreshDesktop
         return { ...p, ui }
       })
     } else if (section === 'dashboard') {
@@ -515,6 +517,14 @@ export default function TenantCustomization() {
               <Row label={t('tenantCustom.showNavArrowsDesktop')} help={t('tenantCustom.showNavArrowsDesktopHelp')}
                 customized={cu.showNavArrowsDesktop !== undefined && cu.showNavArrowsDesktop !== du.showNavArrowsDesktop}>
                 <Toggle value={cu.showNavArrowsDesktop ?? du.showNavArrowsDesktop} onChange={v => setUi('showNavArrowsDesktop', v)} />
+              </Row>
+              <Row label={t('tenantCustom.showRefreshMobile')} help={t('tenantCustom.showRefreshMobileHelp')}
+                customized={cu.showRefreshMobile !== undefined && cu.showRefreshMobile !== du.showRefreshMobile}>
+                <Toggle value={cu.showRefreshMobile ?? du.showRefreshMobile} onChange={v => setUi('showRefreshMobile', v)} />
+              </Row>
+              <Row label={t('tenantCustom.showRefreshDesktop')} help={t('tenantCustom.showRefreshDesktopHelp')}
+                customized={cu.showRefreshDesktop !== undefined && cu.showRefreshDesktop !== du.showRefreshDesktop}>
+                <Toggle value={cu.showRefreshDesktop ?? du.showRefreshDesktop} onChange={v => setUi('showRefreshDesktop', v)} />
               </Row>
             </>
           )}

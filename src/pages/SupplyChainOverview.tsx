@@ -24,6 +24,7 @@ import {
 import { CHART_COLORS } from '../lib/chartColors'
 import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
 import DocPreview from '../components/DocPreview'
+import { useAppRefresh } from '../lib/appRefresh'
 
 interface RecentDelivery {
   date: string
@@ -244,6 +245,9 @@ export default function SupplyChainOverview() {
     inTransit: false,
     orderedFromSuppliers: false,
   })
+
+  // Refresh button / back in view: reload quietly
+  useAppRefresh(() => fetchSupplyChainData().then(setData).catch(() => {}))
 
   useEffect(() => {
     (async () => {

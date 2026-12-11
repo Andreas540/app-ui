@@ -2,6 +2,8 @@
 import MaintenanceGate from './components/MaintenanceGate'
 import { Fragment, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Link, Route, Routes, useLocation, useNavigate, Navigate } from 'react-router-dom'
+import { RefreshIcon } from './components/RefreshIcon'
+import { hasRefreshHandlers, runRefreshHandlers } from './lib/appRefresh'
 import { useAuth } from './contexts/AuthContext'
 import { useTranslation, Trans } from 'react-i18next'
 import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, FEATURE_NAV_KEY, buildLetterMap } from './lib/shortcuts'
@@ -351,16 +353,51 @@ function pathnameToAction(pathname: string): string | null {
   return PAGE_ACTIONS[normalised] ?? null
 }
 
-function PageNavArrows({ showMobile, showDesktop }: { showMobile: boolean; showDesktop: boolean }) {
+// Pages where you type: no refresh button there (a remount would throw away what
+// you have entered). Everything else is a view page.
+const NO_REFRESH: RegExp[] = [
+  /\/new$/, /\/edit(\/|$)/, /\/edit-addon$/, /^\/customers\/merge/, /^\/admin/, /^\/super-admin/,
+  /^\/tenant-customization/, /^\/settings/, /^\/pos\//, /^\/payments$/, /^\/costs\//, /^\/invoices\//,
+  /^\/reports\/bizwiz/, /^\/reports\/simulations/, /^\/products\//, /^\/orders\//, /^\/supplier-orders\//,
+  /^\/time-entry/, /^\/time-approval/, /^\/bookings\/new/, /^\/contact/, /^\/search/, /^\/price-checker/,
+]
+function refreshAvailable(path: string) { return !NO_REFRESH.some(r => r.test(path)) }
+
+const SPIN_MS = 500 // one full, fast turn
+
+// The row above every page: ‹ back, ⟳ refresh, › forward (each per UI Settings).
+// Refresh reloads the page's data: quietly where the page supports it
+// (lib/appRefresh), otherwise by remounting the page.
+function PageTopRow({ showArrows, showRefresh, onRemount }: {
+  showArrows: { mobile: boolean; desktop: boolean }
+  showRefresh: { mobile: boolean; desktop: boolean }
+  onRemount: () => void
+}) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  const [spinning, setSpinning] = useState(false)
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 768)
     window.addEventListener('resize', handler)
     return () => window.removeEventListener('resize', handler)
   }, [])
-  const show = isMobile ? showMobile : showDesktop
-  if (!show) return null
+  const arrows = isMobile ? showArrows.mobile : showArrows.desktop
+  const refresh = (isMobile ? showRefresh.mobile : showRefresh.desktop) && refreshAvailable(location.pathname)
+  if (!arrows && !refresh) return null
+
+  async function onRefresh() {
+    if (spinning) return
+    const started = Date.now()
+    setSpinning(true)
+    if (hasRefreshHandlers()) await runRefreshHandlers()
+    else onRemount()
+    // Stop on a whole turn so the icon ends where it started
+    const elapsed = Date.now() - started
+    const turns = Math.max(1, Math.ceil(elapsed / SPIN_MS))
+    setTimeout(() => setSpinning(false), turns * SPIN_MS - elapsed)
+  }
+
   const btnStyle: React.CSSProperties = {
     background: 'none', border: 'none', cursor: 'pointer',
     padding: '3px 6px', minWidth: 40, minHeight: 33,
@@ -369,8 +406,15 @@ function PageNavArrows({ showMobile, showDesktop }: { showMobile: boolean; showD
   }
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-      <button onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}>‹</button>
-      <button onClick={() => navigate(1)} aria-label="Forward" style={{ ...btnStyle, justifyContent: 'flex-end' }}>›</button>
+      {arrows ? <button onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}>‹</button> : <span />}
+      <div style={{ display: 'flex', alignItems: 'center' }}>
+        {refresh && (
+          <button onClick={onRefresh} aria-label="Refresh" title="Refresh" style={{ ...btnStyle, justifyContent: 'center' }}>
+            <span className={`refresh-spin${spinning ? ' refresh-spin--on' : ''}`}><RefreshIcon size={22} /></span>
+          </button>
+        )}
+        {arrows && <button onClick={() => navigate(1)} aria-label="Forward" style={{ ...btnStyle, justifyContent: 'flex-end' }}>›</button>}
+      </div>
     </div>
   )
 }
@@ -382,6 +426,8 @@ function MainApp() {
   const location = useLocation()
   const navigate = useNavigate()
   const [navOpen, setNavOpen] = useState(false)
+  // Bumped by the refresh button on pages without a quiet reload: remounts the page
+  const [routesKey, setRoutesKey] = useState(0)
   const [showWelcome, setShowWelcome] = useState(true)
   const [showWelcomeModal, setShowWelcomeModal] = useState(() => !localStorage.getItem('welcomeDismissed') && !sessionStorage.getItem('welcomeClosed'))
   const [userName, setUserName] = useState('')
@@ -546,6 +592,26 @@ function MainApp() {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [isAuthenticated, isLocked])
+
+  // Back in view (phone unlocked, tab or window switched back to): pages that can
+  // reload quietly do so, at most every 30 s, so a device picked up after another
+  // was used shows current data. Never remounts: that could lose typed input.
+  useEffect(() => {
+    if (!isLoggedIn) return
+    let last = Date.now()
+    const onBack = () => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - last < 30_000) return
+      last = Date.now()
+      void runRefreshHandlers()
+    }
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('focus', onBack)
+    return () => {
+      document.removeEventListener('visibilitychange', onBack)
+      window.removeEventListener('focus', onBack)
+    }
+  }, [isLoggedIn])
 
   // Keep pathname ref in sync for the barcode scanner (avoids re-registering listener on nav)
   useEffect(() => { pathnameRef.current = location.pathname }, [location.pathname])
@@ -1115,9 +1181,13 @@ function MainApp() {
           <TenantSwitcher />
           {(() => {
             const cfg = getTenantConfig(activeTenantId)
-            return <PageNavArrows showMobile={cfg.ui.showNavArrowsMobile} showDesktop={cfg.ui.showNavArrowsDesktop} />
+            return <PageTopRow
+              showArrows={{ mobile: cfg.ui.showNavArrowsMobile, desktop: cfg.ui.showNavArrowsDesktop }}
+              showRefresh={{ mobile: cfg.ui.showRefreshMobile, desktop: cfg.ui.showRefreshDesktop }}
+              onRemount={() => setRoutesKey(k => k + 1)}
+            />
           })()}
-          <Routes>
+          <Routes key={routesKey}>
             {user?.businessType === 'physical_store' ? (
               <>
                 {hasFeature('dashboard') && <Route path="/" element={<DashboardStore />} />}

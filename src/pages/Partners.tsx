@@ -6,6 +6,7 @@ import DragSortList from '../components/DragSortList'
 import { useAuth } from '../contexts/AuthContext'
 import { useCurrency } from '../lib/useCurrency'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { useRefreshTick } from '../lib/appRefresh'
 
 export default function Partners() {
   const { t } = useTranslation()
@@ -15,6 +16,7 @@ export default function Partners() {
   const showInfoIcons = getTenantConfig(user?.tenantId).ui.showInfoIconsPages
   const [showInfo, setShowInfo] = useState(false)
   const [query, setQuery] = useState('')
+  const { tick: refreshTick, takeQuiet } = useRefreshTick()
   const [partners, setPartners] = useState<PartnerWithOwed[]>([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
@@ -32,9 +34,12 @@ export default function Partners() {
 
 
   useEffect(() => {
-    (async () => {
+    // A refresh (button / back in view) swaps the data without the Loading state
+    const quiet = takeQuiet()
+    ;(async () => {
       try {
-        setLoading(true); setErr(null)
+        if (!quiet) setLoading(true)
+        setErr(null)
         const res = await listPartnersWithOwed(query.trim() || undefined)
         setPartners(res.partners)
         // Settings arrive with every fetch, so admin changes land without a re-login.
@@ -54,7 +59,7 @@ export default function Partners() {
         setLoading(false)
       }
     })()
-  }, [query])
+  }, [query, refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase()
