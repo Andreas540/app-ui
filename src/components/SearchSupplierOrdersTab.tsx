@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
@@ -26,21 +27,17 @@ type Row = {
   total: number | string
   paid_amount: number | string
   product_list: string
+  /** From the lines' stage quantities, as on Supplier detail (server: utils/supplier-order-status.mjs). */
+  derived_status: DerivedStatus
 }
 
-type Status = 'all' | 'pending' | 'shipped' | 'in_customs' | 'received'
+type DerivedStatus = SupplierOrderStatus
+type Status = 'all' | DerivedStatus
 type SortCol = 'date' | 'no' | 'supplier' | 'products' | 'total' | 'balance'
 
-/** Same status, symbol and colour as the supply order modal. */
-function statusOf(r: Row) {
-  return r.received ? 'received' : r.in_customs ? 'in_customs' : r.delivered ? 'shipped' : 'pending'
-}
-const STATUS_LOOK: Record<string, { icon: string; color: string; key: string }> = {
-  received:   { icon: '✓', color: '#10b981', key: 'received' },
-  in_customs: { icon: '◑', color: '#f97316', key: 'inCustoms' },
-  shipped:    { icon: '►', color: '#3b82f6', key: 'shipped' },
-  pending:    { icon: '○', color: '#d1d5db', key: 'pending' },
-}
+// Same symbols, colours and names as the order list on Supplier detail
+const STATUS_LOOK = SUPPLIER_STATUS_LOOK
+const STATUS_ORDER = SUPPLIER_STATUS_ORDER
 
 interface Props {
   suppliers: Supplier[]
@@ -180,10 +177,21 @@ export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadin
             style={{ width: '100%' }}
           />
         </div>
-        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+        <div style={{ minWidth: 0 }}>
           <select value={supplierId} onChange={e => changeSupplier(e.target.value)} style={{ width: '100%' }}>
             <option value="">{t('supplierOrderSearch.allSuppliers')}</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <select
+            aria-label={t('supplierOrderSearch.status')}
+            value={status}
+            onChange={e => changeStatus(e.target.value as Status)}
+            style={{ width: '100%' }}
+          >
+            <option value="all">{t('supplierOrderSearch.allStatuses')}</option>
+            {STATUS_ORDER.map(s => <option key={s} value={s}>{t(STATUS_LOOK[s].key)}</option>)}
           </select>
         </div>
         <div style={{ minWidth: 0 }}>
@@ -204,20 +212,8 @@ export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadin
         </div>
       </div>
 
-      {/* Status + paid filters, then actions */}
+      {/* Paid filter, then actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <div className="seg-bar">
-          {(['all', 'pending', 'shipped', 'in_customs', 'received'] as const).map(s => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => changeStatus(s)}
-              className={status === s ? 'seg active' : 'seg'}
-            >
-              {s === 'all' ? t('orderSearch.paid_all') : t(STATUS_LOOK[s].key)}
-            </button>
-          ))}
-        </div>
         <div className="seg-bar">
           {(['all', 'paid', 'unpaid'] as const).map(f => (
             <button
@@ -258,7 +254,7 @@ export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadin
             </thead>
             <tbody>
               {displayed.map(r => {
-                const look = STATUS_LOOK[statusOf(r)]
+                const look = STATUS_LOOK[r.derived_status] ?? STATUS_LOOK.pending
                 return (
                   <tr
                     key={r.id}

@@ -2,6 +2,7 @@
 
 import { resolveAuthz } from './utils/auth.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 
 export const handler = withErrorLogging('purchase-orders', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -136,7 +137,14 @@ async function list(event) {
                 JOIN products p2 ON p2.id = ois3.product_id
                 WHERE ois3.order_id = os.id
               ) pl
-            ) AS products
+            ) AS products,
+            -- Stage quantities over the whole order, for derived_status below
+            (SELECT json_build_object(
+                      'qty',        COALESCE(SUM(q.qty), 0),
+                      'shipped',    COALESCE(SUM(q.qty_shipped), 0),
+                      'in_customs', COALESCE(SUM(q.qty_in_customs), 0),
+                      'received',   COALESCE(SUM(q.qty_received), 0))
+               FROM order_items_suppliers q WHERE q.order_id = os.id) AS stage_qty
           FROM order_items_suppliers ois
           JOIN orders_suppliers os ON os.id = ois.order_id
           LEFT JOIN order_items_suppliers ois2 ON ois2.order_id = os.id
@@ -153,6 +161,12 @@ async function list(event) {
     GROUP BY po.id, s.name
     ORDER BY po.created_at DESC
   `
+  // Each linked supply order's status from its line quantities, as on Supplier detail
+  for (const po of pos) {
+    po.linked_orders = (po.linked_orders ?? []).map(({ stage_qty, ...so }) => ({
+      ...so, derived_status: deriveSupplierOrderStatus(stage_qty ?? {}),
+    }))
+  }
   return cors(200, { purchase_orders: pos })
 }
 

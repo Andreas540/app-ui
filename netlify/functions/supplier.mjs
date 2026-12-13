@@ -1,6 +1,7 @@
 // netlify/functions/supplier.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 export const handler = withErrorLogging('supplier', async (event) => {
@@ -120,22 +121,10 @@ async function getSupplier(event) {
       itemsByOrder[item.order_id].push(item)
     }
 
-    // Derive order status from aggregated per-item quantities.
-    // Only pure single-stage states (all qty in exactly one stage) get their own label.
-    function deriveOrderStatus(o) {
-      const tq = Number(o.agg_qty)
-      const tr = Number(o.agg_received)
-      const tc = Number(o.agg_in_customs)
-      const ts = Number(o.agg_shipped)
-      if (tq === 0)                      return 'pending'
-      if (tr >= tq)                      return 'received'
-      if (tr > 0 && (ts > 0 || tc > 0)) return 'mixed'
-      if (ts > 0 && tc > 0)             return 'mixed'
-      if (tr > 0)                        return 'partial'
-      if (tc > 0)                        return 'in_customs'
-      if (ts > 0)                        return 'shipped'
-      return 'pending'
-    }
+    // Order status from the lines' stage quantities (utils/supplier-order-status.mjs)
+    const deriveOrderStatus = o => deriveSupplierOrderStatus({
+      qty: o.agg_qty, shipped: o.agg_shipped, in_customs: o.agg_in_customs, received: o.agg_received,
+    })
 
     // Attach items + derived_status to orders
     const ordersWithItems = orders.map(o => ({

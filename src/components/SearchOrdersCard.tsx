@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { supplierStatusLook } from '../lib/supplierOrderStatus'
 import SupplierOrderDetailModal from './SupplierOrderDetailModal'
 import SearchSupplierOrdersTab from './SearchSupplierOrdersTab'
 
@@ -30,6 +31,7 @@ type LinkedOrder = {
   in_customs: boolean
   received: boolean
   total: number
+  derived_status?: string
   paid_amount: number
   products: string | null
 }
@@ -57,11 +59,11 @@ interface SearchOrdersCardProps {
   suppliers?: Supplier[]
   defaultOpen?: boolean
   hideHeader?: boolean
-  /** The tab shown first. The Search page's "Supply Orders" opens on supply orders. */
+  /** The tab shown first: Supply Orders unless asked otherwise. */
   initialTab?: Tab
 }
 
-export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen = false, hideHeader = false, initialTab = 'po' }: SearchOrdersCardProps) {
+export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen = false, hideHeader = false, initialTab = 'supplier' }: SearchOrdersCardProps) {
   const { t } = useTranslation()
   const { fmtMoney, fmtNumber } = useCurrency()
 
@@ -242,8 +244,8 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
         <div style={{ marginTop: 14 }}>
           {/* Sub-tab toggle */}
           <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden', width: 'fit-content', marginBottom: 14 }}>
-            {segBtn('Purchase Orders', tab === 'po', () => setTab('po'))}
             {segBtn('Supply Orders', tab === 'supplier', () => setTab('supplier'))}
+            {segBtn('Purchase Orders', tab === 'po', () => setTab('po'))}
           </div>
 
           {tab === 'po' && (
@@ -397,8 +399,8 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
                                           Supply Orders
                                         </div>
                                         {po.linked_orders.map(so => {
-                                          const status = so.received ? 'Received' : so.in_customs ? 'In customs' : so.delivered ? 'Shipped' : 'Pending'
-                                          const statusColor = so.received ? 'var(--color-success)' : so.in_customs ? 'var(--color-warning, #f59e0b)' : so.delivered ? 'var(--primary)' : 'var(--text-secondary)'
+                                          // From the lines' stage quantities, as on Supplier detail
+                                          const look = supplierStatusLook(so.derived_status)
                                           const isLoading = modalLoadingId === so.id
                                           return (
                                             <div key={so.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 12 }}>
@@ -412,7 +414,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
                                                   {isLoading ? '…' : `#${so.order_no}`}
                                                 </button>
                                                 {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
-                                                <span style={{ color: statusColor }}>{status}</span>
+                                                <span style={{ color: look.color }}>{look.icon ? `${look.icon} ` : ''}{t(look.key)}</span>
                                                 {so.total > 0 && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(so.total)}</span>}
                                                 {so.paid_amount > 0 && (
                                                   <span style={{ color: so.paid_amount >= so.total ? 'var(--color-success)' : 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>

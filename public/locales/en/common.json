@@ -2545,6 +2545,7 @@
     "placeholder": "Order #, supplier, product, notes, or scan barcode…",
     "allSuppliers": "All suppliers",
     "colSupplier": "Supplier",
-    "status": "Status"
+    "status": "Status",
+    "allStatuses": "All statuses"
   }
 }

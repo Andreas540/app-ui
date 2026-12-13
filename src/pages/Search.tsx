@@ -56,7 +56,7 @@ export default function Search() {
         />
       )}
       {type === 'products'        && <SearchProductsCard hideHeader defaultOpen />}
-      {type === 'supply_orders'   && <SearchOrdersCard hideHeader defaultOpen initialTab="supplier" />}
+      {type === 'supply_orders'   && <SearchOrdersCard hideHeader defaultOpen />}
       {type === 'costs'           && <SearchCostsCard hideHeader defaultOpen />}
     </div>
   )

@@ -2556,6 +2556,7 @@
     "placeholder": "N.º de pedido, proveedor, producto, notas o escanear código…",
     "allSuppliers": "Todos los proveedores",
     "colSupplier": "Proveedor",
-    "status": "Estado"
+    "status": "Estado",
+    "allStatuses": "Todos los estados"
   }
 }

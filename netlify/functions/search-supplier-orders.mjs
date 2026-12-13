@@ -5,18 +5,19 @@
 //
 //   GET ?q=&from_date=&to_date=&min_amount=&max_amount=&supplier_id=&product_id=&status=
 //   q matches order #, supplier, product names and notes. status is one of
-//   pending | shipped | in_customs | received (the order's flags, as the order modal
-//   shows them). No filter at all → the latest 50 orders.
+//   pending | shipped | in_customs | partial | mixed | received, derived from the
+//   lines' stage quantities exactly as on Supplier detail (utils/supplier-order-status).
+//   No filter at all → the latest 50 orders.
 //
 // Total = qty × (product cost + shipping cost), as on Supplier detail; paid comes
 // from supplier_payments.
 
 import { resolveAuthz } from './utils/auth.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { deriveSupplierOrderStatus, SUPPLIER_ORDER_STATUSES } from './utils/supplier-order-status.mjs'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const STATUSES = ['pending', 'shipped', 'in_customs', 'received']
 
 export const handler = withErrorLogging('search_supplier_orders', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -40,7 +41,7 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
   const maxAmount  = num(p.max_amount)
   const supplierId = UUID_RE.test(p.supplier_id ?? '') ? p.supplier_id : null
   const productId  = UUID_RE.test(p.product_id ?? '')  ? p.product_id  : null
-  const status     = STATUSES.includes(p.status) ? p.status : null
+  const status     = SUPPLIER_ORDER_STATUSES.includes(p.status) ? p.status : null
 
   const hasSearch = q || fromDate || toDate || minAmount != null || maxAmount != null || supplierId || productId || status
 
@@ -48,7 +49,11 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
     WITH totals AS (
       SELECT ois.order_id,
              COALESCE(SUM(ois.qty * ois.product_cost + ois.qty * COALESCE(ois.shipping_cost, 0)), 0)::numeric(12,2) AS total,
-             string_agg(DISTINCT p.name, ', ' ORDER BY p.name) AS product_list
+             string_agg(DISTINCT p.name, ', ' ORDER BY p.name) AS product_list,
+             COALESCE(SUM(ois.qty), 0)            AS agg_qty,
+             COALESCE(SUM(ois.qty_shipped), 0)    AS agg_shipped,
+             COALESCE(SUM(ois.qty_in_customs), 0) AS agg_in_customs,
+             COALESCE(SUM(ois.qty_received), 0)   AS agg_received
         FROM order_items_suppliers ois
         LEFT JOIN products p ON p.id = ois.product_id
        WHERE ois.tenant_id = ${TENANT_ID}
@@ -72,7 +77,9 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
       s.name AS supplier_name,
       COALESCE(t.total, 0)          AS total,
       COALESCE(pd.paid_amount, 0)   AS paid_amount,
-      COALESCE(t.product_list, '')  AS product_list
+      COALESCE(t.product_list, '')  AS product_list,
+      COALESCE(t.agg_qty, 0) AS agg_qty, COALESCE(t.agg_shipped, 0) AS agg_shipped,
+      COALESCE(t.agg_in_customs, 0) AS agg_in_customs, COALESCE(t.agg_received, 0) AS agg_received
     FROM orders_suppliers os
     LEFT JOIN suppliers s ON s.id = os.supplier_id
     LEFT JOIN totals t    ON t.order_id = os.id
@@ -93,15 +100,22 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
         SELECT 1 FROM order_items_suppliers x
          WHERE x.order_id = os.id AND x.tenant_id = ${TENANT_ID} AND x.product_id = ${productId}::uuid
       )` : sql``}
-      ${status === 'received'   ? sql`AND os.received` : sql``}
-      ${status === 'in_customs' ? sql`AND NOT os.received AND os.in_customs` : sql``}
-      ${status === 'shipped'    ? sql`AND NOT os.received AND NOT os.in_customs AND os.delivered` : sql``}
-      ${status === 'pending'    ? sql`AND NOT os.received AND NOT os.in_customs AND NOT os.delivered` : sql``}
     ORDER BY os.order_date DESC NULLS LAST, os.order_no DESC
     ${hasSearch ? sql`LIMIT 1000` : sql`LIMIT 50`}
   `
 
-  return cors(200, { orders })
+  // Status is derived per order in JS (shared with Supplier detail), then filtered.
+  // A status filter counts as a search, so the 1000 above are all candidates.
+  const out = orders
+    .map(({ agg_qty, agg_shipped, agg_in_customs, agg_received, ...o }) => ({
+      ...o,
+      derived_status: deriveSupplierOrderStatus({
+        qty: agg_qty, shipped: agg_shipped, in_customs: agg_in_customs, received: agg_received,
+      }),
+    }))
+    .filter(o => !status || o.derived_status === status)
+
+  return cors(200, { orders: out })
 })
 
 function cors(status, body) {

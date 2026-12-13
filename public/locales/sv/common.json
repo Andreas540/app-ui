@@ -2556,6 +2556,7 @@
     "placeholder": "Ordernr, leverantör, produkt, anteckning eller skanna streckkod…",
     "allSuppliers": "Alla leverantörer",
     "colSupplier": "Leverantör",
-    "status": "Status"
+    "status": "Status",
+    "allStatuses": "Alla statusar"
   }
 }
