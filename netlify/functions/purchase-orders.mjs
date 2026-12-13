@@ -113,14 +113,18 @@ async function list(event) {
       (
         SELECT COALESCE(json_agg(ord_row ORDER BY ord_row.order_date DESC), '[]'::json)
         FROM (
-          SELECT DISTINCT
+          SELECT
             os.id,
             os.order_no,
             os.order_date::text,
             os.delivered,
             os.in_customs,
             os.received,
-            COALESCE(SUM(ois2.qty * ois2.product_cost) FILTER (WHERE ois2.order_id = os.id), 0)::numeric(12,2) AS total,
+            -- Each line of the order once (product cost + shipping, as on Supplier detail)
+            COALESCE((
+              SELECT SUM(t.qty * t.product_cost + t.qty * COALESCE(t.shipping_cost, 0))
+              FROM order_items_suppliers t WHERE t.order_id = os.id
+            ), 0)::numeric(12,2) AS total,
             COALESCE((
               SELECT SUM(sp.amount) FROM supplier_payments sp
               WHERE sp.order_id = os.id AND sp.tenant_id = po.tenant_id
@@ -145,11 +149,10 @@ async function list(event) {
                       'in_customs', COALESCE(SUM(q.qty_in_customs), 0),
                       'received',   COALESCE(SUM(q.qty_received), 0))
                FROM order_items_suppliers q WHERE q.order_id = os.id) AS stage_qty
-          FROM order_items_suppliers ois
-          JOIN orders_suppliers os ON os.id = ois.order_id
-          LEFT JOIN order_items_suppliers ois2 ON ois2.order_id = os.id
-          WHERE ois.purchase_order_id = po.id
-          GROUP BY os.id, os.order_no, os.order_date, os.delivered, os.in_customs, os.received
+          FROM orders_suppliers os
+          -- Supply orders with at least one line from this PO, each listed once
+          WHERE os.tenant_id = po.tenant_id
+            AND os.id IN (SELECT ois.order_id FROM order_items_suppliers ois WHERE ois.purchase_order_id = po.id)
         ) ord_row
       ) AS linked_orders
     FROM purchase_orders po
