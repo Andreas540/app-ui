@@ -1458,9 +1458,12 @@ input.time-field--invalid { border-color: var(--color-error); }
 .shortage-item__delete { margin-top: 10px; color: var(--color-error); }
 
 /* Tenant Admin → Cash: per-user rights, a checkbox column per right. */
-.cash-rights { display: grid; gap: 10px; margin-bottom: 20px; max-width: 480px; font-size: 14px; }
+/* Money In / Out: the "New entry" and "Entries" headings */
+.cash-section { margin: 0 0 10px; font-size: 16px; }
+
+.cash-rights { display: grid; gap: 10px; margin-bottom: 20px; max-width: 560px; font-size: 14px; }
 .cash-rights__head, .cash-rights__row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px; align-items: center; gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px 80px; align-items: center; gap: 8px;
 }
 .cash-rights__head { font-size: 12px; color: var(--text-secondary); }
 .cash-rights__head span, .cash-rights__row input { justify-self: center; text-align: center; }
