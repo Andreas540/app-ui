@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/90_cash_earlier_weeks.sql` — adds `tenant_memberships.can_view_earlier_cash`; run before the code goes live.
 
 **Applied to production:**
 - Believed current through `db/89_user_list_sort.sql`.

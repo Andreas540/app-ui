@@ -1544,12 +1544,14 @@
     },
     "cash": {
       "title": "Kassahantering",
-      "desc": "Välj vilka användare som kan registrera kassatransaktioner, och vilka som kan ändra och ta bort sina egna poster. Administratörer kan alltid ändra och ta bort alla poster.",
+      "desc": "Välj vilka användare som kan registrera kassatransaktioner, vilka som kan ändra och ta bort sina egna poster, och vilka som kan se tidigare veckor av sina egna poster i In / Ut. Administratörer kan alltid göra alla tre.",
       "colRegister": "Registrera",
       "colEdit": "Ändra & ta bort",
       "adminAlwaysEdits": "Administratörer kan alltid ändra och ta bort",
       "noUsers": "Inga användare hittades.",
-      "saved": "Sparad"
+      "saved": "Sparad",
+      "colEarlier": "Tidigare veckor",
+      "adminAlwaysEarlier": "Administratörer kan alltid se tidigare veckor"
     },
     "createUserButton": "+ Skapa användare",
     "noUsers": "Inga användare ännu",
@@ -2361,7 +2363,9 @@
     "action_create": "Tillagd",
     "action_update": "Ändrad",
     "action_delete": "Raderad",
-    "actingAs": "{{name}} (som {{as}})"
+    "actingAs": "{{name}} (som {{as}})",
+    "earlier": "Tidigare",
+    "week": "Vecka"
   },
   "cashOverview": {
     "title": "Översikt",

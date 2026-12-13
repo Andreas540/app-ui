@@ -298,7 +298,7 @@ async function handleGet(event) {
     if (action === 'getCashReporters') {
       await sql`ALTER TABLE tenant_memberships ADD COLUMN IF NOT EXISTS can_report_cash BOOLEAN NOT NULL DEFAULT TRUE`.catch(() => {})
       const users = await sql`
-        SELECT u.id, u.name, tm.can_report_cash, tm.can_edit_cash,
+        SELECT u.id, u.name, tm.can_report_cash, tm.can_edit_cash, tm.can_view_earlier_cash,
                (tm.role IN ('tenant_admin', 'super_admin')) AS is_admin
         FROM users u
         JOIN tenant_memberships tm ON tm.user_id = u.id
@@ -1073,9 +1073,10 @@ if (action === 'toggleUserStatus') {
     }
 
     if (action === 'setCashReporters') {
-      const { userIds, editorIds } = body
+      const { userIds, editorIds, earlierIds } = body
       if (!Array.isArray(userIds)) return cors(400, { error: 'userIds must be an array' })
       if (editorIds !== undefined && !Array.isArray(editorIds)) return cors(400, { error: 'editorIds must be an array' })
+      if (earlierIds !== undefined && !Array.isArray(earlierIds)) return cors(400, { error: 'earlierIds must be an array' })
       await sql`ALTER TABLE tenant_memberships ADD COLUMN IF NOT EXISTS can_report_cash BOOLEAN NOT NULL DEFAULT TRUE`.catch(() => {})
       // Set true for listed users, false for all others in this tenant
       await sql`
@@ -1088,6 +1089,14 @@ if (action === 'toggleUserStatus') {
         await sql`
           UPDATE tenant_memberships
           SET can_edit_cash = (user_id = ANY(${editorIds}::uuid[]))
+          WHERE tenant_id = ${tenantId}::uuid
+        `
+      }
+      // Who may look back at earlier weeks of their own entries (db/90). Admins always may.
+      if (earlierIds) {
+        await sql`
+          UPDATE tenant_memberships
+          SET can_view_earlier_cash = (user_id = ANY(${earlierIds}::uuid[]))
           WHERE tenant_id = ${tenantId}::uuid
         `
       }

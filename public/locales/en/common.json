@@ -1544,12 +1544,14 @@
     },
     "cash": {
       "title": "Cash Management",
-      "desc": "Select which users can register cash transactions, and which can edit and delete their own entries. Admins can always edit and delete every entry.",
+      "desc": "Select which users can register cash transactions, which can edit and delete their own entries, and which can look back at earlier weeks of their own entries in Money In / Out. Admins can always do all three.",
       "colRegister": "Register",
       "colEdit": "Edit & delete",
       "adminAlwaysEdits": "Admins can always edit and delete",
       "noUsers": "No users found.",
-      "saved": "Saved"
+      "saved": "Saved",
+      "colEarlier": "Earlier weeks",
+      "adminAlwaysEarlier": "Admins can always see earlier weeks"
     },
     "createUserButton": "+ Create User",
     "noUsers": "No users yet",
@@ -2350,7 +2352,9 @@
     "action_create": "Added",
     "action_update": "Edited",
     "action_delete": "Deleted",
-    "actingAs": "{{name}} (as {{as}})"
+    "actingAs": "{{name}} (as {{as}})",
+    "earlier": "Earlier",
+    "week": "Week"
   },
   "cashOverview": {
     "title": "Overview",

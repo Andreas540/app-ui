@@ -47,13 +47,18 @@ const H = 36
 
 function isOutflow(type: string) { return type === 'salary' || type === 'expense' }
 
-function weekBounds(period: 'thisWeek' | 'lastWeek', tz: string) {
+type Period = 'thisWeek' | 'lastWeek' | 'earlier'
+/** Earlier weeks offered: 2 to 12 weeks back, the same reach as Cash Overview. */
+const EARLIER_WEEKS = Array.from({ length: 11 }, (_, i) => i + 2)
+
+/** Monday–Sunday of the week `weeksBack` weeks before this one (0 = this week). */
+function weekBounds(weeksBack: number, tz: string) {
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: tz })
   const [y, m, d] = todayStr.split('-').map(Number)
   const dt = new Date(y, m - 1, d)
   const dow = dt.getDay() // 0=Sun
   const delta = dow === 0 ? -6 : 1 - dow
-  const mon = new Date(y, m - 1, d + delta + (period === 'lastWeek' ? -7 : 0))
+  const mon = new Date(y, m - 1, d + delta - 7 * weeksBack)
   const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6)
   const fmt = (x: Date) =>
     `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
@@ -92,7 +97,12 @@ export default function CashManagementPage() {
   const { locale, timezone } = useLocale()
   const { fmtMoney } = useCurrency()
 
-  const [period, setPeriod]   = useState<'thisWeek' | 'lastWeek'>('thisWeek')
+  const [period, setPeriod]   = useState<Period>('thisWeek')
+  // The week picked under "Earlier", in weeks back from this week.
+  const [weeksBack, setWeeksBack] = useState(2)
+  const offset = period === 'thisWeek' ? 0 : period === 'lastWeek' ? 1 : weeksBack
+  // Tenant Admin → Cash "Earlier weeks": from the server, for the user behind the page.
+  const [canViewEarlier, setCanViewEarlier] = useState(false)
   const [users, setUsers]     = useState<CashUser[]>([])
   const [selUser, setSelUser] = useState('')
   const [txs, setTxs]                       = useState<CashTx[]>([])
@@ -124,15 +134,16 @@ export default function CashManagementPage() {
   }, [effectiveUserId]) // eslint-disable-line
 
   // Default date: today for this week, Monday for last week
+  // (Earlier weeks show no add form.)
   useEffect(() => {
-    const { start, end } = weekBounds(period, timezone)
+    const { start, end } = weekBounds(offset, timezone)
     if (period === 'thisWeek') {
       const today = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
       setFormDate(today >= start && today <= end ? today : end)
     } else {
       setFormDate(start) // Monday of last week
     }
-  }, [period, timezone]) // eslint-disable-line
+  }, [period, offset, timezone]) // eslint-disable-line
 
   // Only the latest request may fill the page: a slower response for the user
   // shown before (e.g. while the impersonated user is still being confirmed)
@@ -141,7 +152,7 @@ export default function CashManagementPage() {
 
   const load = useCallback(async (userId: string, quiet = false) => {
     if (!userId) return
-    const { start, end } = weekBounds(period, timezone)
+    const { start, end } = weekBounds(offset, timezone)
     const seq = ++loadSeq.current
     if (!quiet) setLoading(true)
     try {
@@ -156,6 +167,7 @@ export default function CashManagementPage() {
         const userList: CashUser[] = data.users ?? []
         setUsers(userList)
         setCanEditOwn(data.can_edit_own !== false)
+        setCanViewEarlier(data.can_view_earlier === true)
         setTxs(data.transactions ?? [])
         setIngoing(Number(data.ingoing_balance) || 0)
         setRemittancesBefore(Number(data.remittances_before) || 0)
@@ -168,13 +180,17 @@ export default function CashManagementPage() {
     } finally {
       if (seq === loadSeq.current) setLoading(false)
     }
-  }, [period, timezone]) // selUser intentionally excluded — passed as explicit parameter
+  }, [offset, timezone]) // selUser intentionally excluded — passed as explicit parameter
 
-  useEffect(() => { load(selUser) }, [selUser, period, timezone]) // eslint-disable-line
+  useEffect(() => { load(selUser) }, [selUser, offset, timezone]) // eslint-disable-line
+  // The right was taken away (or the impersonated user lacks it): back to this week.
+  useEffect(() => {
+    if (!loading && !canViewEarlier && period === 'earlier') setPeriod('thisWeek')
+  }, [loading, canViewEarlier, period])
   // Refresh button / back in view: reload quietly
   useAppRefresh(() => load(selUser, true))
 
-  const bounds   = weekBounds(period, timezone)
+  const bounds   = weekBounds(offset, timezone)
   const allDates = datesInRange(bounds.start, bounds.end)
 
   const moneyIn          = txs.reduce((s, tx) => s + (tx.amount > 0 && tx.transaction_type !== 'remittance' ? tx.amount : 0), 0)
@@ -371,9 +387,9 @@ export default function CashManagementPage() {
 
       {canRegister && <>
 
-      {/* Week filter */}
-      <div className="seg-row seg-row--fill" style={{ marginBottom: 16 }}>
-        {(['thisWeek', 'lastWeek'] as const).map(p => (
+      {/* Week filter. "Earlier" only for those ticked under Tenant Admin → Cash. */}
+      <div className="seg-row seg-row--fill" style={{ marginBottom: period === 'earlier' ? 8 : 16 }}>
+        {(canViewEarlier ? ['thisWeek', 'lastWeek', 'earlier'] as const : ['thisWeek', 'lastWeek'] as const).map(p => (
           <button
             key={p}
             onClick={() => setPeriod(p)}
@@ -384,6 +400,19 @@ export default function CashManagementPage() {
           </button>
         ))}
       </div>
+      {period === 'earlier' && (
+        <select
+          aria-label={t('cashManagement.week')}
+          value={weeksBack}
+          onChange={e => setWeeksBack(Number(e.target.value))}
+          style={{ width: '100%', height: H, padding: '0 10px', marginBottom: 16 }}
+        >
+          {EARLIER_WEEKS.map(n => {
+            const w = weekBounds(n, timezone)
+            return <option key={n} value={n}>{shortDate(w.start)} – {shortDate(w.end)}</option>
+          })}
+        </select>
+      )}
 
       {/* Summary */}
       <div style={{
@@ -436,7 +465,8 @@ export default function CashManagementPage() {
         </div>
       </div>
 
-      {/* Add transaction form */}
+      {/* Add transaction form: this week and last week only */}
+      {period !== 'earlier' && (
       <form onSubmit={handleAdd} style={{ marginBottom: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
           <select
@@ -504,6 +534,7 @@ export default function CashManagementPage() {
           {saving ? t('saving') : t('cashManagement.add')}
         </button>
       </form>
+      )}
 
       {/* Transactions by date */}
       {loading ? (

@@ -1544,12 +1544,14 @@
     },
     "cash": {
       "title": "Gestión de Caja",
-      "desc": "Selecciona qué usuarios pueden registrar transacciones de caja y cuáles pueden editar y eliminar sus propias entradas. Los administradores siempre pueden editar y eliminar todas las entradas.",
+      "desc": "Selecciona qué usuarios pueden registrar transacciones de caja, cuáles pueden editar y eliminar sus propias entradas y cuáles pueden ver semanas anteriores de sus propias entradas en Ingresos/Egresos. Los administradores siempre pueden hacer las tres cosas.",
       "colRegister": "Registrar",
       "colEdit": "Editar y eliminar",
       "adminAlwaysEdits": "Los administradores siempre pueden editar y eliminar",
       "noUsers": "No se encontraron usuarios.",
-      "saved": "Guardado"
+      "saved": "Guardado",
+      "colEarlier": "Semanas anteriores",
+      "adminAlwaysEarlier": "Los administradores siempre pueden ver semanas anteriores"
     },
     "createUserButton": "+ Crear Usuario",
     "noUsers": "Sin usuarios aún",
@@ -2361,7 +2363,9 @@
     "action_create": "Añadido",
     "action_update": "Editado",
     "action_delete": "Eliminado",
-    "actingAs": "{{name}} (como {{as}})"
+    "actingAs": "{{name}} (como {{as}})",
+    "earlier": "Anteriores",
+    "week": "Semana"
   },
   "cashOverview": {
     "title": "Resumen",

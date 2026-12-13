@@ -124,6 +124,23 @@ async function getTransactions(event) {
       return cors(403, { error: 'You can only view your own transactions' })
     }
 
+    // Rights of the person behind the page (the impersonated user too), from Tenant
+    // Admin → Cash: edit & delete their own entries (db/84), and look back at
+    // earlier weeks (db/90).
+    const rightsRow = self ? await sql`
+      SELECT can_edit_cash, can_view_earlier_cash FROM tenant_memberships
+      WHERE user_id = ${self}::uuid AND tenant_id = ${TENANT_ID}::uuid LIMIT 1
+    ` : []
+    const can_edit_own = rightsRow[0]?.can_edit_cash !== false
+    const can_view_earlier = readAll || rightsRow[0]?.can_view_earlier_cash === true
+
+    // Without "Earlier weeks" only this week and last week are readable. Last
+    // week's Monday is at most 13 days back; 15 leaves room for any timezone.
+    if (!can_view_earlier) {
+      const limit = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10)
+      if (from < limit) return cors(403, { error: 'Earlier weeks are not enabled for you' })
+    }
+
     // Users eligible to report cash transactions for this tenant. Only themselves
     // for someone limited to their own entries: the page reads this list to decide
     // whether they may register, so it still finds them in it.
@@ -149,7 +166,7 @@ async function getTransactions(event) {
         // user list and nothing else, so the page can switch to the first user in
         // it instead of showing empty dropdowns.
         if (readAll) {
-          return cors(200, { users, transactions: [], ingoing_balance: 0, remittances_before: 0, history: [] })
+          return cors(200, { users, transactions: [], ingoing_balance: 0, remittances_before: 0, history: [], can_view_earlier })
         }
         return cors(403, { error: 'User not in tenant' })
       }
@@ -214,14 +231,6 @@ async function getTransactions(event) {
             AND transaction_type = 'remittance'
         `
 
-    // Whether the person behind this page (the impersonated user too) may change
-    // their own entries — Tenant Admin → Cash. The page combines it with their role.
-    const editRow = self ? await sql`
-      SELECT can_edit_cash FROM tenant_memberships
-      WHERE user_id = ${self}::uuid AND tenant_id = ${TENANT_ID}::uuid LIMIT 1
-    ` : []
-    const can_edit_own = editRow[0]?.can_edit_cash !== false
-
     // Changes to entries dated in the period, newest first: additions, edits and
     // deletions, including entries that no longer exist. An edit that moved an
     // entry into or out of the period matches on either side.
@@ -260,6 +269,7 @@ async function getTransactions(event) {
     return cors(200, {
       users,
       can_edit_own,
+      can_view_earlier,
       transactions: txOut,
       ingoing_balance:    balRows[0].ingoing_balance,
       remittances_before: remitRows[0].remittances_before,
