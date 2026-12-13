@@ -2363,9 +2363,7 @@
     "action_create": "Añadido",
     "action_update": "Editado",
     "action_delete": "Eliminado",
-    "actingAs": "{{name}} (como {{as}})",
-    "earlier": "Anteriores",
-    "week": "Semana"
+    "actingAs": "{{name}} (como {{as}})"
   },
   "cashOverview": {
     "title": "Resumen",

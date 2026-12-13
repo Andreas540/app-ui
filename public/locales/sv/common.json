@@ -2363,9 +2363,7 @@
     "action_create": "Tillagd",
     "action_update": "Ändrad",
     "action_delete": "Raderad",
-    "actingAs": "{{name}} (som {{as}})",
-    "earlier": "Tidigare",
-    "week": "Vecka"
+    "actingAs": "{{name}} (som {{as}})"
   },
   "cashOverview": {
     "title": "Översikt",

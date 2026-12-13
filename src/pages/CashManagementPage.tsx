@@ -47,9 +47,8 @@ const H = 36
 
 function isOutflow(type: string) { return type === 'salary' || type === 'expense' }
 
-type Period = 'thisWeek' | 'lastWeek' | 'earlier'
-/** Earlier weeks offered: 2 to 12 weeks back, the same reach as Cash Overview. */
-const EARLIER_WEEKS = Array.from({ length: 11 }, (_, i) => i + 2)
+/** Weeks offered in From / To: this week and 12 back, the same reach as Cash Overview. */
+const WEEKS_BACK = Array.from({ length: 13 }, (_, i) => i)
 
 /** Monday–Sunday of the week `weeksBack` weeks before this one (0 = this week). */
 function weekBounds(weeksBack: number, tz: string) {
@@ -97,12 +96,21 @@ export default function CashManagementPage() {
   const { locale, timezone } = useLocale()
   const { fmtMoney } = useCurrency()
 
-  const [period, setPeriod]   = useState<Period>('thisWeek')
-  // The week picked under "Earlier", in weeks back from this week.
-  const [weeksBack, setWeeksBack] = useState(2)
-  const offset = period === 'thisWeek' ? 0 : period === 'lastWeek' ? 1 : weeksBack
+  // The weeks shown, in weeks back from this week (0 = this week). Either order;
+  // the range runs from the older to the newer.
+  const [fromBack, setFromBack] = useState(0)
+  const [toBack,   setToBack]   = useState(0)
+  const olderBack = Math.max(fromBack, toBack)
+  const newerBack = Math.min(fromBack, toBack)
+  const period = olderBack === 0 ? 'thisWeek' : olderBack === 1 && newerBack === 1 ? 'lastWeek' : null
+  function setPeriod(p: 'thisWeek' | 'lastWeek') {
+    const n = p === 'thisWeek' ? 0 : 1
+    setFromBack(n); setToBack(n)
+  }
   // Tenant Admin → Cash "Earlier weeks": from the server, for the user behind the page.
+  // Without it only the This week / Last week buttons show.
   const [canViewEarlier, setCanViewEarlier] = useState(false)
+  const [expandedWeeks, setExpandedWeeks] = useState(new Set<string>())
   const [users, setUsers]     = useState<CashUser[]>([])
   const [selUser, setSelUser] = useState('')
   const [txs, setTxs]                       = useState<CashTx[]>([])
@@ -133,17 +141,21 @@ export default function CashManagementPage() {
     if (effectiveUserId) setSelUser(effectiveUserId)
   }, [effectiveUserId]) // eslint-disable-line
 
-  // Default date: today for this week, Monday for last week
-  // (Earlier weeks show no add form.)
+  const rangeStart = weekBounds(olderBack, timezone).start
+  const rangeEnd   = weekBounds(newerBack, timezone).end
+  // Entries can only be made for this week and last week.
+  const entryStart = weekBounds(1, timezone).start
+  const entryEnd   = weekBounds(0, timezone).end
+  const entryAll   = datesInRange(entryStart, entryEnd)
+  // The add form offers the days of the shown range that are open for entries.
+  const entryDates = entryAll.filter(ds => ds >= rangeStart && ds <= rangeEnd)
+
+  // Default date: today when it is offered, otherwise the first day offered
+  // (Monday of last week)
   useEffect(() => {
-    const { start, end } = weekBounds(offset, timezone)
-    if (period === 'thisWeek') {
-      const today = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
-      setFormDate(today >= start && today <= end ? today : end)
-    } else {
-      setFormDate(start) // Monday of last week
-    }
-  }, [period, offset, timezone]) // eslint-disable-line
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
+    setFormDate(entryDates.includes(today) ? today : entryDates[0] ?? '')
+  }, [rangeStart, rangeEnd, timezone]) // eslint-disable-line
 
   // Only the latest request may fill the page: a slower response for the user
   // shown before (e.g. while the impersonated user is still being confirmed)
@@ -152,7 +164,7 @@ export default function CashManagementPage() {
 
   const load = useCallback(async (userId: string, quiet = false) => {
     if (!userId) return
-    const { start, end } = weekBounds(offset, timezone)
+    const start = rangeStart, end = rangeEnd
     const seq = ++loadSeq.current
     if (!quiet) setLoading(true)
     try {
@@ -180,18 +192,29 @@ export default function CashManagementPage() {
     } finally {
       if (seq === loadSeq.current) setLoading(false)
     }
-  }, [offset, timezone]) // selUser intentionally excluded — passed as explicit parameter
+  }, [rangeStart, rangeEnd]) // selUser intentionally excluded — passed as explicit parameter
 
-  useEffect(() => { load(selUser) }, [selUser, offset, timezone]) // eslint-disable-line
+  useEffect(() => { load(selUser) }, [selUser, rangeStart, rangeEnd]) // eslint-disable-line
   // The right was taken away (or the impersonated user lacks it): back to this week.
   useEffect(() => {
-    if (!loading && !canViewEarlier && period === 'earlier') setPeriod('thisWeek')
-  }, [loading, canViewEarlier, period])
+    if (!loading && !canViewEarlier && olderBack > 1) setPeriod('thisWeek')
+  }, [loading, canViewEarlier, olderBack]) // eslint-disable-line
   // Refresh button / back in view: reload quietly
   useAppRefresh(() => load(selUser, true))
 
-  const bounds   = weekBounds(offset, timezone)
-  const allDates = datesInRange(bounds.start, bounds.end)
+  // The weeks in the range, newest first. More than one week shows as
+  // collapsible weeks, as on Cash Overview.
+  const weeks = WEEKS_BACK.filter(n => n >= newerBack && n <= olderBack).map(n => weekBounds(n, timezone))
+  const multiWeek = weeks.length > 1
+  function toggleWeek(start: string) {
+    setExpandedWeeks(prev => { const n = new Set(prev); n.has(start) ? n.delete(start) : n.add(start); return n })
+  }
+  function weekLabel(n: number) {
+    if (n === 0) return t('cashManagement.thisWeek')
+    if (n === 1) return t('cashManagement.lastWeek')
+    const w = weekBounds(n, timezone)
+    return `${shortDate(w.start)} – ${shortDate(w.end)}`
+  }
 
   const moneyIn          = txs.reduce((s, tx) => s + (tx.amount > 0 && tx.transaction_type !== 'remittance' ? tx.amount : 0), 0)
   const moneyOut         = txs.reduce((s, tx) => s + (tx.amount < 0 ? Math.abs(tx.amount) : 0), 0)
@@ -335,6 +358,122 @@ export default function CashManagementPage() {
     return new Date(y, m - 1, d).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })
   }
 
+  /** One day of the list: its total, then its entries with edit / delete. */
+  function renderDay(ds: string, idx: number) {
+    const dayTxs = txs.filter(tx => tx.transaction_date.slice(0, 10) === ds)
+    const net    = dayTxs.reduce((s, tx) => tx.transaction_type === 'remittance' ? s : s + tx.amount, 0)
+    return (
+      <div key={ds}>
+        {idx > 0 && (
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '6px 0' }} />
+        )}
+        {/* Date summary row */}
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          padding: '6px 0',
+        }}>
+          <div>
+            <span style={{ fontWeight: 600 }}>{dayName(ds)}</span>
+            <span style={{ color: 'var(--muted)', marginLeft: 8, fontSize: 13 }}>{shortDate(ds)}</span>
+          </div>
+          <span style={{ fontWeight: 700, color: net >= 0 ? '#10b981' : '#ef4444' }}>
+            {net >= 0 ? `+${fmtMoney(net)}` : `−${fmtMoney(Math.abs(net))}`}
+          </span>
+        </div>
+        {/* Individual lines */}
+        {dayTxs.map(tx => (
+          <div key={tx.id}>
+          <div
+            style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+              padding: '4px 0 4px 12px', fontSize: 14,
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ color: 'var(--muted)' }}>
+                {t(`cashManagement.${tx.transaction_type}`)}
+              </div>
+              {tx.comment && (
+                <div style={{ color: 'var(--muted)', fontSize: 12, wordBreak: 'break-word' }}>
+                  {tx.comment}
+                </div>
+              )}
+              {(isAdmin || canEditOwn) && (tx.created_by || tx.updated_by) && (
+                <div className="cash-line__trail">
+                  {tx.created_by && t('cashManagement.addedBy', { name: person(tx.created_by, tx.created_as), when: when(tx.created_logged_at!) })}
+                  {tx.created_by && tx.updated_by && ' · '}
+                  {tx.updated_by && t('cashManagement.editedBy', { name: person(tx.updated_by, tx.updated_as), when: when(tx.updated_at!) })}
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+              {tx.transaction_type === 'remittance' ? (
+                <span style={{ color: '#3b82f6' }}>{fmtMoney(tx.amount)}</span>
+              ) : (
+                <span style={{ color: tx.amount >= 0 ? '#10b981' : '#ef4444' }}>
+                  {tx.amount >= 0 ? `+${fmtMoney(tx.amount)}` : `−${fmtMoney(Math.abs(tx.amount))}`}
+                </span>
+              )}
+              {canChange(tx) && <>
+                <button
+                  type="button"
+                  className="helper link-btn"
+                  onClick={() => startEdit(tx)}
+                >
+                  {t('edit')}
+                </button>
+                <button
+                  onClick={() => handleDelete(tx.id)}
+                  title={t('delete')}
+                  style={{
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '0 2px',
+                  }}
+                >×</button>
+              </>}
+            </div>
+          </div>
+          {editId === tx.id && (
+            <form onSubmit={handleEditSave} className="cash-edit">
+              <div className="cash-edit__row">
+                <select value={editDate} onChange={e => setEditDate(e.target.value)} required>
+                  {(entryAll.includes(editDate) ? entryAll : [editDate, ...entryAll]).map(d2 => (
+                    <option key={d2} value={d2}>{dayName(d2)} {shortDate(d2)}</option>
+                  ))}
+                </select>
+                <select value={editType} onChange={e => setEditType(e.target.value as TxType)}>
+                  <option value="cash_pickup">{t('cashManagement.cash_pickup')}</option>
+                  <option value="salary">{t('cashManagement.salary')}</option>
+                  <option value="expense">{t('cashManagement.expense')}</option>
+                  <option value="remittance">{t('cashManagement.remittance')}</option>
+                </select>
+              </div>
+              <div className="cash-edit__row">
+                <input
+                  type="number" step="0.01" min="0.01" required
+                  placeholder={t('cashManagement.amount')}
+                  value={editAmount}
+                  onChange={e => setEditAmount(e.target.value)}
+                />
+                <input
+                  type="text"
+                  placeholder={t('cashManagement.commentOptional')}
+                  value={editComment}
+                  onChange={e => setEditComment(e.target.value)}
+                />
+              </div>
+              <div className="cash-edit__row">
+                <button type="submit" className="primary" disabled={saving}>{saving ? t('saving') : t('save')}</button>
+                <button type="button" onClick={() => setEditId(null)}>{t('cancel')}</button>
+              </div>
+            </form>
+          )}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
   const canRegister = isAdmin || (!loading && !!users.find(u => u.id === selUser))
 
   const summaryRows: [string, number, string | undefined][] = [
@@ -387,9 +526,10 @@ export default function CashManagementPage() {
 
       {canRegister && <>
 
-      {/* Week filter. "Earlier" only for those ticked under Tenant Admin → Cash. */}
-      <div className="seg-row seg-row--fill" style={{ marginBottom: period === 'earlier' ? 8 : 16 }}>
-        {(canViewEarlier ? ['thisWeek', 'lastWeek', 'earlier'] as const : ['thisWeek', 'lastWeek'] as const).map(p => (
+      {/* Week filter. From / To only for those ticked under Tenant Admin → Cash
+          "Earlier weeks"; the buttons set both. */}
+      <div className="seg-row seg-row--fill" style={{ marginBottom: canViewEarlier ? 8 : 16 }}>
+        {(['thisWeek', 'lastWeek'] as const).map(p => (
           <button
             key={p}
             onClick={() => setPeriod(p)}
@@ -400,18 +540,23 @@ export default function CashManagementPage() {
           </button>
         ))}
       </div>
-      {period === 'earlier' && (
-        <select
-          aria-label={t('cashManagement.week')}
-          value={weeksBack}
-          onChange={e => setWeeksBack(Number(e.target.value))}
-          style={{ width: '100%', height: H, padding: '0 10px', marginBottom: 16 }}
-        >
-          {EARLIER_WEEKS.map(n => {
-            const w = weekBounds(n, timezone)
-            return <option key={n} value={n}>{shortDate(w.start)} – {shortDate(w.end)}</option>
-          })}
-        </select>
+      {canViewEarlier && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
+          {(['from', 'to'] as const).map(key => (
+            <div key={key} style={{ minWidth: 0 }}>
+              <label style={{ display: 'block', fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}>
+                {t(`cashOverview.${key}`)}
+              </label>
+              <select
+                value={key === 'from' ? fromBack : toBack}
+                onChange={e => (key === 'from' ? setFromBack : setToBack)(Number(e.target.value))}
+                style={{ width: '100%', height: H, padding: '0 8px' }}
+              >
+                {WEEKS_BACK.map(n => <option key={n} value={n}>{weekLabel(n)}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* Summary */}
@@ -465,8 +610,9 @@ export default function CashManagementPage() {
         </div>
       </div>
 
-      {/* Add transaction form: this week and last week only */}
-      {period !== 'earlier' && (
+      {/* Add transaction form: days of this week and last week only, so none
+          when the range shows only earlier weeks */}
+      {entryDates.length > 0 && (
       <form onSubmit={handleAdd} style={{ marginBottom: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
           <select
@@ -475,7 +621,7 @@ export default function CashManagementPage() {
             style={{ padding: '0 10px', height: H }}
             required
           >
-            {allDates.map(ds => {
+            {entryDates.map(ds => {
               const [y, m, d] = ds.split('-').map(Number)
               const dt = new Date(y, m - 1, d)
               const dayLabel  = dt.toLocaleDateString(locale, { weekday: 'long' })
@@ -541,120 +687,33 @@ export default function CashManagementPage() {
         <div style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{t('loading')}</div>
       ) : (
         <div>
-          {[...allDates].reverse().map((ds, idx) => {
-            const dayTxs = txs.filter(tx => tx.transaction_date.slice(0, 10) === ds)
-            const net    = dayTxs.reduce((s, tx) => tx.transaction_type === 'remittance' ? s : s + tx.amount, 0)
+          {multiWeek ? weeks.map((week, wi) => {
+            const weekTxs = txs.filter(tx => tx.transaction_date.slice(0, 10) >= week.start && tx.transaction_date.slice(0, 10) <= week.end)
+            const weekNet = weekTxs.reduce((s, tx) => tx.transaction_type === 'remittance' ? s : s + tx.amount, 0)
+            const open    = expandedWeeks.has(week.start)
             return (
-              <div key={ds}>
-                {idx > 0 && (
-                  <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '6px 0' }} />
-                )}
-                {/* Date summary row */}
-                <div style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '6px 0',
-                }}>
-                  <div>
-                    <span style={{ fontWeight: 600 }}>{dayName(ds)}</span>
-                    <span style={{ color: 'var(--muted)', marginLeft: 8, fontSize: 13 }}>{shortDate(ds)}</span>
+              <div key={week.start}>
+                {wi > 0 && <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '6px 0' }} />}
+                <div
+                  onClick={() => toggleWeek(week.start)}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', cursor: 'pointer' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 'var(--expand-icon-size)', color: 'var(--muted)', userSelect: 'none' }}>{open ? '▼' : '▶'}</span>
+                    <span style={{ fontWeight: 700, fontSize: 15 }}>{weekLabel(newerBack + wi)}</span>
                   </div>
-                  <span style={{ fontWeight: 700, color: net >= 0 ? '#10b981' : '#ef4444' }}>
-                    {net >= 0 ? `+${fmtMoney(net)}` : `−${fmtMoney(Math.abs(net))}`}
+                  <span style={{ fontWeight: 700, color: weekNet >= 0 ? '#10b981' : '#ef4444' }}>
+                    {weekNet >= 0 ? `+${fmtMoney(weekNet)}` : `−${fmtMoney(Math.abs(weekNet))}`}
                   </span>
                 </div>
-                {/* Individual lines */}
-                {dayTxs.map(tx => (
-                  <div key={tx.id}>
-                  <div
-                    style={{
-                      display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-                      padding: '4px 0 4px 12px', fontSize: 14,
-                    }}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ color: 'var(--muted)' }}>
-                        {t(`cashManagement.${tx.transaction_type}`)}
-                      </div>
-                      {tx.comment && (
-                        <div style={{ color: 'var(--muted)', fontSize: 12, wordBreak: 'break-word' }}>
-                          {tx.comment}
-                        </div>
-                      )}
-                      {(isAdmin || canEditOwn) && (tx.created_by || tx.updated_by) && (
-                        <div className="cash-line__trail">
-                          {tx.created_by && t('cashManagement.addedBy', { name: person(tx.created_by, tx.created_as), when: when(tx.created_logged_at!) })}
-                          {tx.created_by && tx.updated_by && ' · '}
-                          {tx.updated_by && t('cashManagement.editedBy', { name: person(tx.updated_by, tx.updated_as), when: when(tx.updated_at!) })}
-                        </div>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
-                      {tx.transaction_type === 'remittance' ? (
-                        <span style={{ color: '#3b82f6' }}>{fmtMoney(tx.amount)}</span>
-                      ) : (
-                        <span style={{ color: tx.amount >= 0 ? '#10b981' : '#ef4444' }}>
-                          {tx.amount >= 0 ? `+${fmtMoney(tx.amount)}` : `−${fmtMoney(Math.abs(tx.amount))}`}
-                        </span>
-                      )}
-                      {canChange(tx) && <>
-                        <button
-                          type="button"
-                          className="helper link-btn"
-                          onClick={() => startEdit(tx)}
-                        >
-                          {t('edit')}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(tx.id)}
-                          title={t('delete')}
-                          style={{
-                            background: 'none', border: 'none', cursor: 'pointer',
-                            color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '0 2px',
-                          }}
-                        >×</button>
-                      </>}
-                    </div>
+                {open && (
+                  <div style={{ paddingLeft: 20 }}>
+                    {datesInRange(week.start, week.end).reverse().map((ds, idx) => renderDay(ds, idx))}
                   </div>
-                  {editId === tx.id && (
-                    <form onSubmit={handleEditSave} className="cash-edit">
-                      <div className="cash-edit__row">
-                        <select value={editDate} onChange={e => setEditDate(e.target.value)} required>
-                          {allDates.map(d2 => (
-                            <option key={d2} value={d2}>{dayName(d2)} {shortDate(d2)}</option>
-                          ))}
-                        </select>
-                        <select value={editType} onChange={e => setEditType(e.target.value as TxType)}>
-                          <option value="cash_pickup">{t('cashManagement.cash_pickup')}</option>
-                          <option value="salary">{t('cashManagement.salary')}</option>
-                          <option value="expense">{t('cashManagement.expense')}</option>
-                          <option value="remittance">{t('cashManagement.remittance')}</option>
-                        </select>
-                      </div>
-                      <div className="cash-edit__row">
-                        <input
-                          type="number" step="0.01" min="0.01" required
-                          placeholder={t('cashManagement.amount')}
-                          value={editAmount}
-                          onChange={e => setEditAmount(e.target.value)}
-                        />
-                        <input
-                          type="text"
-                          placeholder={t('cashManagement.commentOptional')}
-                          value={editComment}
-                          onChange={e => setEditComment(e.target.value)}
-                        />
-                      </div>
-                      <div className="cash-edit__row">
-                        <button type="submit" className="primary" disabled={saving}>{saving ? t('saving') : t('save')}</button>
-                        <button type="button" onClick={() => setEditId(null)}>{t('cancel')}</button>
-                      </div>
-                    </form>
-                  )}
-                  </div>
-                ))}
+                )}
               </div>
             )
-          })}
+          }) : datesInRange(rangeStart, rangeEnd).reverse().map((ds, idx) => renderDay(ds, idx))}
         </div>
       )}
 

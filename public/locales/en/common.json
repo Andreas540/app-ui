@@ -2352,9 +2352,7 @@
     "action_create": "Added",
     "action_update": "Edited",
     "action_delete": "Deleted",
-    "actingAs": "{{name}} (as {{as}})",
-    "earlier": "Earlier",
-    "week": "Week"
+    "actingAs": "{{name}} (as {{as}})"
   },
   "cashOverview": {
     "title": "Overview",
