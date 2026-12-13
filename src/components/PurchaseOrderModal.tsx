@@ -9,6 +9,7 @@ import { fetchBootstrap, getAuthHeaders } from '../lib/api'
 import { buildGroupOptions } from '../lib/productOptions'
 import { formatDate, todayYMD } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { supplierStatusLook } from '../lib/supplierOrderStatus'
 
 interface PurchaseOrderModalProps {
   isOpen: boolean
@@ -52,6 +53,7 @@ type LinkedOrder = {
   in_customs: boolean
   received: boolean
   total: number
+  derived_status?: string
   paid_amount: number
   products: string | null
 }
@@ -739,8 +741,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                                           <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
                                             <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Supply Orders</div>
                                             {po.linked_orders.map(so => {
-                                              const status = so.received ? 'Received' : so.in_customs ? 'In customs' : so.delivered ? 'Shipped' : 'Pending'
-                                              const statusColor = so.received ? 'var(--color-success)' : so.in_customs ? 'var(--color-warning, #f59e0b)' : so.delivered ? 'var(--primary)' : 'var(--text-secondary)'
+                                              // From the lines' stage quantities, as on Supplier detail
+                                              const look = supplierStatusLook(so.derived_status)
                                               const isLoading = modalLoadingId === so.id
                                               return (
                                                 <div key={so.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 12 }}>
@@ -749,7 +751,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                                                       {isLoading ? '…' : `#${so.order_no}`}
                                                     </button>
                                                     {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
-                                                    <span style={{ color: statusColor }}>{status}</span>
+                                                    <span style={{ color: look.color }}>{look.icon ? `${look.icon} ` : ''}{t(look.key)}</span>
                                                     {so.total > 0 && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(so.total)}</span>}
                                                     {so.paid_amount > 0 && (
                                                       <span style={{ color: so.paid_amount >= so.total ? 'var(--color-success)' : 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>

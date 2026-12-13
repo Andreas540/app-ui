@@ -3,6 +3,7 @@
 // Returns customer orders and supplier orders for Gantt/timeline display.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -118,20 +119,12 @@ export async function handler(event) {
       eventsByOrder[ev.order_id].push({ stage: ev.stage, event_date: ev.event_date })
     }
 
-    // Derive supplier order status from item qty aggregates
+    // Supplier order status from the lines' stage quantities, as on Supplier detail
+    // (utils/supplier-order-status.mjs)
     const suppWithStatus = supplierOrders.map(o => {
-      const tQty  = Number(o.total_qty ?? 0)
-      const recv  = Number(o.qty_received ?? 0)
-      const ship  = Number(o.qty_shipped ?? 0)
-      const cust  = Number(o.qty_in_customs ?? 0)
-      let derived_status
-      if (o.received || (tQty > 0 && recv >= tQty)) derived_status = 'received'
-      else if (recv > 0 && (ship > 0 || cust > 0))  derived_status = 'mixed'
-      else if (ship > 0 && cust > 0)                derived_status = 'mixed'
-      else if (recv > 0)                             derived_status = 'partial'
-      else if (cust > 0)                             derived_status = 'in_customs'
-      else if (ship > 0 || o.delivered)              derived_status = 'shipped'
-      else                                           derived_status = 'pending'
+      const derived_status = deriveSupplierOrderStatus({
+        qty: o.total_qty, shipped: o.qty_shipped, in_customs: o.qty_in_customs, received: o.qty_received,
+      })
       return { ...o, derived_status, stage_events: eventsByOrder[o.id] || [] }
     })
 

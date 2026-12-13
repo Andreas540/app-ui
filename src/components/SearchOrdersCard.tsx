@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { supplierStatusLook } from '../lib/supplierOrderStatus'
 import SupplierOrderDetailModal from './SupplierOrderDetailModal'
+import SearchSupplierOrdersTab from './SearchSupplierOrdersTab'
 
 type Supplier = { id: string; name: string }
 
@@ -29,6 +31,7 @@ type LinkedOrder = {
   in_customs: boolean
   received: boolean
   total: number
+  derived_status?: string
   paid_amount: number
   products: string | null
 }
@@ -56,15 +59,17 @@ interface SearchOrdersCardProps {
   suppliers?: Supplier[]
   defaultOpen?: boolean
   hideHeader?: boolean
+  /** The tab shown first: Supply Orders unless asked otherwise. */
+  initialTab?: Tab
 }
 
-export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen = false, hideHeader = false }: SearchOrdersCardProps) {
+export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen = false, hideHeader = false, initialTab = 'supplier' }: SearchOrdersCardProps) {
   const { t } = useTranslation()
   const { fmtMoney, fmtNumber } = useCurrency()
 
   const [open, setOpen] = useState(defaultOpen || hideHeader)
   const [suppliers, setSuppliers] = useState<Supplier[]>(suppliersProp ?? [])
-  const [tab, setTab] = useState<Tab>('po')
+  const [tab, setTab] = useState<Tab>(initialTab)
 
   // PO state
   const [pos, setPos] = useState<PurchaseOrder[]>([])
@@ -116,7 +121,8 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
         ...i,
         shipping_total: Number(i.qty ?? 0) * Number(i.shipping_cost ?? 0),
       }))
-      const total = itemsWithTotals.reduce((s: number, i: any) => s + Number(i.qty ?? 0) * Number(i.product_cost ?? 0), 0)
+      // Product cost + shipping, as Supplier detail and the search list show it
+      const total = itemsWithTotals.reduce((s: number, i: any) => s + Number(i.qty ?? 0) * Number(i.product_cost ?? 0) + i.shipping_total, 0)
       setModalOrder({ ...data.order, items: itemsWithTotals, total, paid_amount: data.order?.paid_amount ?? 0 })
       setModalSupplierName(supplierName)
     } catch {
@@ -137,7 +143,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
   }, [suppliersProp])
 
   useEffect(() => {
-    if (!open || fetchedRef.current) return
+    if (!open || tab !== 'po' || fetchedRef.current) return
     fetchedRef.current = true
     setPosLoading(true)
     setPosErr(null)
@@ -150,7 +156,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
       .then(d => setPos(d?.purchase_orders ?? []))
       .catch(() => setPosErr('Failed to load purchase orders'))
       .finally(() => setPosLoading(false))
-  }, [open])
+  }, [open, tab])
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -238,8 +244,8 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
         <div style={{ marginTop: 14 }}>
           {/* Sub-tab toggle */}
           <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden', width: 'fit-content', marginBottom: 14 }}>
-            {segBtn('Purchase Orders', tab === 'po', () => setTab('po'))}
             {segBtn('Supply Orders', tab === 'supplier', () => setTab('supplier'))}
+            {segBtn('Purchase Orders', tab === 'po', () => setTab('po'))}
           </div>
 
           {tab === 'po' && (
@@ -393,8 +399,8 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
                                           Supply Orders
                                         </div>
                                         {po.linked_orders.map(so => {
-                                          const status = so.received ? 'Received' : so.in_customs ? 'In customs' : so.delivered ? 'Shipped' : 'Pending'
-                                          const statusColor = so.received ? 'var(--color-success)' : so.in_customs ? 'var(--color-warning, #f59e0b)' : so.delivered ? 'var(--primary)' : 'var(--text-secondary)'
+                                          // From the lines' stage quantities, as on Supplier detail
+                                          const look = supplierStatusLook(so.derived_status)
                                           const isLoading = modalLoadingId === so.id
                                           return (
                                             <div key={so.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 12 }}>
@@ -408,7 +414,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
                                                   {isLoading ? '…' : `#${so.order_no}`}
                                                 </button>
                                                 {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
-                                                <span style={{ color: statusColor }}>{status}</span>
+                                                <span style={{ color: look.color }}>{look.icon ? `${look.icon} ` : ''}{t(look.key)}</span>
                                                 {so.total > 0 && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(so.total)}</span>}
                                                 {so.paid_amount > 0 && (
                                                   <span style={{ color: so.paid_amount >= so.total ? 'var(--color-success)' : 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
@@ -442,7 +448,11 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
           )}
 
           {tab === 'supplier' && (
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Supply order search — coming soon.</p>
+            <SearchSupplierOrdersTab
+              suppliers={suppliers}
+              onOpenOrder={openOrderModal}
+              loadingOrderId={modalLoadingId}
+            />
           )}
         </div>
       )}

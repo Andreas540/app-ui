@@ -2,6 +2,7 @@
 import { neon }             from '@neondatabase/serverless'
 import { resolveAuthz }     from './utils/auth.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 import { calcSupplierAvgCost, writeAvgCostHistory } from './utils/calc-supplier-avg-cost.mjs'
 
 const json = (code, obj) => ({
@@ -160,7 +161,13 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         `
         const paid_amount = Number(paymentRows[0]?.paid_amount ?? 0)
 
-        return json(200, { order: { ...order, paid_amount }, items, events })
+        // Same status as Supplier detail and the search list, from the line quantities
+        const sum = k => items.reduce((n, i) => n + Number(i[k] || 0), 0)
+        const derived_status = deriveSupplierOrderStatus({
+          qty: sum('qty'), shipped: sum('qty_shipped'), in_customs: sum('qty_in_customs'), received: sum('qty_received'),
+        })
+
+        return json(200, { order: { ...order, paid_amount, derived_status }, items, events })
       }
 
       // Last-cost lookup

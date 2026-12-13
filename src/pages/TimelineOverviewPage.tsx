@@ -632,19 +632,9 @@ export default function TimelineOverviewPage() {
       shipping_total: Number(item.shipping_cost) * Number(item.qty),
     }))
     const total    = items.reduce((sum: number, i: any) => sum + i.product_total + i.shipping_total, 0)
-    const totalQty = items.reduce((s: number, i: any) => s + Number(i.qty           || 0), 0)
-    const recvQty  = items.reduce((s: number, i: any) => s + Number(i.qty_received  || 0), 0)
-    const shipQty  = items.reduce((s: number, i: any) => s + Number(i.qty_shipped   || 0), 0)
-    const custQty  = items.reduce((s: number, i: any) => s + Number(i.qty_in_customs|| 0), 0)
     const ord = data.order
-    let derived_status: string
-    if (ord.received || (totalQty > 0 && recvQty >= totalQty)) derived_status = 'received'
-    else if (recvQty > 0 && (shipQty > 0 || custQty > 0))      derived_status = 'mixed'
-    else if (shipQty > 0 && custQty > 0)                        derived_status = 'mixed'
-    else if (recvQty > 0)                                       derived_status = 'partial'
-    else if (custQty > 0)                                       derived_status = 'in_customs'
-    else if (shipQty > 0 || ord.delivered)                      derived_status = 'shipped'
-    else                                                        derived_status = 'pending'
+    // Status from the server, derived from the line quantities as on Supplier detail
+    const derived_status: string = ord.derived_status ?? 'pending'
     // Cache events so expand doesn't need a second fetch
     setOrderEvents(prev => new Map(prev).set(id, data.events || []))
     setSuppModalName(supplierName)
