@@ -227,13 +227,13 @@ export default function CashOverviewPage() {
       )}
 
       {/* This week / Last week preset buttons */}
-      <div className="seg-row seg-row--fill" style={{ marginBottom: 8 }}>
+      <div className="seg-bar seg-bar--fill" style={{ marginBottom: 8 }}>
         {(['thisWeek', 'lastWeek'] as const).map(p => (
           <button
             key={p}
             onClick={() => handlePeriod(p)}
-            className={activePeriod === p ? 'seg-pill active' : 'seg-pill'}
-            style={{ height: H, fontSize: 14 }}
+            type="button"
+            className={`seg${activePeriod === p ? ' active' : ''}`}
           >
             {t(`cashManagement.${p}`)}
           </button>

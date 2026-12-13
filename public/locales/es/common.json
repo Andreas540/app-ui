@@ -2365,7 +2365,7 @@
     "action_delete": "Eliminado",
     "actingAs": "{{name}} (como {{as}})",
     "newEntrySection": "Nueva entrada",
-    "historySection": "Historial"
+    "historySection": "Entradas"
   },
   "cashOverview": {
     "title": "Resumen",

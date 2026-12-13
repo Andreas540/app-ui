@@ -2354,7 +2354,7 @@
     "action_delete": "Deleted",
     "actingAs": "{{name}} (as {{as}})",
     "newEntrySection": "New entry",
-    "historySection": "History"
+    "historySection": "Entries"
   },
   "cashOverview": {
     "title": "Overview",

@@ -147,7 +147,7 @@ export default function CashManagementPage() {
   const entryStart = weekBounds(1, timezone).start
   const entryEnd   = weekBounds(0, timezone).end
   const entryAll   = datesInRange(entryStart, entryEnd)
-  // The add form offers every one of those days, whatever History shows.
+  // The add form offers every one of those days, whatever Entries shows.
 
   // Default date: today
   useEffect(() => {
@@ -524,7 +524,7 @@ export default function CashManagementPage() {
 
       {canRegister && <>
 
-      {/* New entry: any day of this week or last week, whatever History shows below */}
+      {/* New entry: any day of this week or last week, whatever Entries shows below */}
       <h3 className="cash-section">{t('cashManagement.newEntrySection')}</h3>
       <form onSubmit={handleAdd} style={{ marginBottom: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -598,13 +598,13 @@ export default function CashManagementPage() {
 
       {/* Week filter. From / To only for those ticked under Tenant Admin → Cash
           "Earlier weeks"; the buttons set both. */}
-      <div className="seg-row seg-row--fill" style={{ marginBottom: canViewEarlier ? 8 : 16 }}>
+      <div className="seg-bar seg-bar--fill" style={{ marginBottom: canViewEarlier ? 8 : 16 }}>
         {(['thisWeek', 'lastWeek'] as const).map(p => (
           <button
             key={p}
             onClick={() => setPeriod(p)}
-            className={period === p ? 'seg-pill active' : 'seg-pill'}
-            style={{ height: H, fontSize: 14 }}
+            type="button"
+            className={`seg${period === p ? ' active' : ''}`}
           >
             {t(`cashManagement.${p}`)}
           </button>

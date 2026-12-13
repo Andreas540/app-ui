@@ -2365,7 +2365,7 @@
     "action_delete": "Raderad",
     "actingAs": "{{name}} (som {{as}})",
     "newEntrySection": "Ny post",
-    "historySection": "Historik"
+    "historySection": "Poster"
   },
   "cashOverview": {
     "title": "Översikt",
