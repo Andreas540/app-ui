@@ -172,10 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/90_cash_earlier_weeks.sql` — adds `tenant_memberships.can_view_earlier_cash`; run before the code goes live.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/89_user_list_sort.sql`.
+- Believed current through `db/90_cash_earlier_weeks.sql`.
+- `db/90_cash_earlier_weeks.sql` — applied 2026-12-13 before merge (PR #42), reported run by Andreas; column not independently verified.
 - `db/89_user_list_sort.sql` — applied 2026-12-10 before merge (PR #34), reported run by Andreas; table not independently verified.
 - `db/88_order_due_date.sql` — applied 2026-12-10 before merge (PR #31), reported run by Andreas on staging and production; column not independently verified.
 - `db/87_employee_external_pages.sql` — applied 2026-12-10 before merge (PR #27); verified all 91 employees have `external_pages = '{}'`.
