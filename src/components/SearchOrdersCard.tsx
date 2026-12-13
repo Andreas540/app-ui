@@ -5,6 +5,7 @@ import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import SupplierOrderDetailModal from './SupplierOrderDetailModal'
+import SearchSupplierOrdersTab from './SearchSupplierOrdersTab'
 
 type Supplier = { id: string; name: string }
 
@@ -56,15 +57,17 @@ interface SearchOrdersCardProps {
   suppliers?: Supplier[]
   defaultOpen?: boolean
   hideHeader?: boolean
+  /** The tab shown first. The Search page's "Supply Orders" opens on supply orders. */
+  initialTab?: Tab
 }
 
-export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen = false, hideHeader = false }: SearchOrdersCardProps) {
+export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen = false, hideHeader = false, initialTab = 'po' }: SearchOrdersCardProps) {
   const { t } = useTranslation()
   const { fmtMoney, fmtNumber } = useCurrency()
 
   const [open, setOpen] = useState(defaultOpen || hideHeader)
   const [suppliers, setSuppliers] = useState<Supplier[]>(suppliersProp ?? [])
-  const [tab, setTab] = useState<Tab>('po')
+  const [tab, setTab] = useState<Tab>(initialTab)
 
   // PO state
   const [pos, setPos] = useState<PurchaseOrder[]>([])
@@ -116,7 +119,8 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
         ...i,
         shipping_total: Number(i.qty ?? 0) * Number(i.shipping_cost ?? 0),
       }))
-      const total = itemsWithTotals.reduce((s: number, i: any) => s + Number(i.qty ?? 0) * Number(i.product_cost ?? 0), 0)
+      // Product cost + shipping, as Supplier detail and the search list show it
+      const total = itemsWithTotals.reduce((s: number, i: any) => s + Number(i.qty ?? 0) * Number(i.product_cost ?? 0) + i.shipping_total, 0)
       setModalOrder({ ...data.order, items: itemsWithTotals, total, paid_amount: data.order?.paid_amount ?? 0 })
       setModalSupplierName(supplierName)
     } catch {
@@ -137,7 +141,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
   }, [suppliersProp])
 
   useEffect(() => {
-    if (!open || fetchedRef.current) return
+    if (!open || tab !== 'po' || fetchedRef.current) return
     fetchedRef.current = true
     setPosLoading(true)
     setPosErr(null)
@@ -150,7 +154,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
       .then(d => setPos(d?.purchase_orders ?? []))
       .catch(() => setPosErr('Failed to load purchase orders'))
       .finally(() => setPosLoading(false))
-  }, [open])
+  }, [open, tab])
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -442,7 +446,11 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
           )}
 
           {tab === 'supplier' && (
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Supply order search — coming soon.</p>
+            <SearchSupplierOrdersTab
+              suppliers={suppliers}
+              onOpenOrder={openOrderModal}
+              loadingOrderId={modalLoadingId}
+            />
           )}
         </div>
       )}

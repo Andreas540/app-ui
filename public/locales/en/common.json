@@ -2540,5 +2540,11 @@
     "loadFailed": "Could not load pending orders.",
     "showDueDate": "Show due date",
     "colDue": "Due date"
+  },
+  "supplierOrderSearch": {
+    "placeholder": "Order #, supplier, product, notes, or scan barcode…",
+    "allSuppliers": "All suppliers",
+    "colSupplier": "Supplier",
+    "status": "Status"
   }
 }

@@ -2551,5 +2551,11 @@
     "loadFailed": "Kunde inte hämta väntande ordrar.",
     "showDueDate": "Visa leverans senast",
     "colDue": "Senast"
+  },
+  "supplierOrderSearch": {
+    "placeholder": "Ordernr, leverantör, produkt, anteckning eller skanna streckkod…",
+    "allSuppliers": "Alla leverantörer",
+    "colSupplier": "Leverantör",
+    "status": "Status"
   }
 }

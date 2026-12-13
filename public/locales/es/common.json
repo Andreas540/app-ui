@@ -2551,5 +2551,11 @@
     "loadFailed": "No se pudieron cargar las órdenes pendientes.",
     "showDueDate": "Mostrar fecha límite",
     "colDue": "Fecha límite"
+  },
+  "supplierOrderSearch": {
+    "placeholder": "N.º de pedido, proveedor, producto, notas o escanear código…",
+    "allSuppliers": "Todos los proveedores",
+    "colSupplier": "Proveedor",
+    "status": "Estado"
   }
 }
