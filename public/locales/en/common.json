@@ -2348,11 +2348,13 @@
     "editedBy": "edited by {{name}} {{when}}",
     "changedBy": "by {{name}} · {{when}}",
     "history": "Change history",
-    "historyEmpty": "No changes this week.",
+    "historyEmpty": "No changes in this period.",
     "action_create": "Added",
     "action_update": "Edited",
     "action_delete": "Deleted",
-    "actingAs": "{{name}} (as {{as}})"
+    "actingAs": "{{name}} (as {{as}})",
+    "newEntrySection": "New entry",
+    "historySection": "History"
   },
   "cashOverview": {
     "title": "Overview",

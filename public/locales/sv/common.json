@@ -2359,11 +2359,13 @@
     "editedBy": "ändrad av {{name}} {{when}}",
     "changedBy": "av {{name}} · {{when}}",
     "history": "Ändringshistorik",
-    "historyEmpty": "Inga ändringar denna vecka.",
+    "historyEmpty": "Inga ändringar under perioden.",
     "action_create": "Tillagd",
     "action_update": "Ändrad",
     "action_delete": "Raderad",
-    "actingAs": "{{name}} (som {{as}})"
+    "actingAs": "{{name}} (som {{as}})",
+    "newEntrySection": "Ny post",
+    "historySection": "Historik"
   },
   "cashOverview": {
     "title": "Översikt",

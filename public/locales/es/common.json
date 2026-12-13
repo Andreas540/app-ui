@@ -2359,11 +2359,13 @@
     "editedBy": "editado por {{name}} {{when}}",
     "changedBy": "por {{name}} · {{when}}",
     "history": "Historial de cambios",
-    "historyEmpty": "Sin cambios esta semana.",
+    "historyEmpty": "Sin cambios en este período.",
     "action_create": "Añadido",
     "action_update": "Editado",
     "action_delete": "Eliminado",
-    "actingAs": "{{name}} (como {{as}})"
+    "actingAs": "{{name}} (como {{as}})",
+    "newEntrySection": "Nueva entrada",
+    "historySection": "Historial"
   },
   "cashOverview": {
     "title": "Resumen",

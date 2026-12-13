@@ -147,15 +147,13 @@ export default function CashManagementPage() {
   const entryStart = weekBounds(1, timezone).start
   const entryEnd   = weekBounds(0, timezone).end
   const entryAll   = datesInRange(entryStart, entryEnd)
-  // The add form offers the days of the shown range that are open for entries.
-  const entryDates = entryAll.filter(ds => ds >= rangeStart && ds <= rangeEnd)
+  // The add form offers every one of those days, whatever History shows.
 
-  // Default date: today when it is offered, otherwise the first day offered
-  // (Monday of last week)
+  // Default date: today
   useEffect(() => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
-    setFormDate(entryDates.includes(today) ? today : entryDates[0] ?? '')
-  }, [rangeStart, rangeEnd, timezone]) // eslint-disable-line
+    setFormDate(entryAll.includes(today) ? today : entryAll[entryAll.length - 1])
+  }, [timezone]) // eslint-disable-line
 
   // Only the latest request may fill the page: a slower response for the user
   // shown before (e.g. while the impersonated user is still being confirmed)
@@ -526,6 +524,78 @@ export default function CashManagementPage() {
 
       {canRegister && <>
 
+      {/* New entry: any day of this week or last week, whatever History shows below */}
+      <h3 className="cash-section">{t('cashManagement.newEntrySection')}</h3>
+      <form onSubmit={handleAdd} style={{ marginBottom: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+          <select
+            value={formDate}
+            onChange={e => setFormDate(e.target.value)}
+            style={{ padding: '0 10px', height: H }}
+            required
+          >
+            {entryAll.map(ds => {
+              const [y, m, d] = ds.split('-').map(Number)
+              const dt = new Date(y, m - 1, d)
+              const dayLabel  = dt.toLocaleDateString(locale, { weekday: 'long' })
+              const shortDate = dt.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })
+              return <option key={ds} value={ds}>{dayLabel} {shortDate}</option>
+            })}
+          </select>
+          <select
+            value={formType}
+            onChange={e => setFormType(e.target.value)}
+            style={{ padding: '0 10px', height: H }}
+          >
+            <option value="cash_pickup">{t('cashManagement.cash_pickup')}</option>
+            <option value="salary">{t('cashManagement.salary')}</option>
+            <option value="expense">{t('cashManagement.expense')}</option>
+            <option value="remittance">{t('cashManagement.remittance')}</option>
+          </select>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            {isOutflow(formType) && (
+              <span style={{
+                position: 'absolute', left: 10, pointerEvents: 'none',
+                color: 'var(--muted)', fontSize: 15, zIndex: 1,
+              }}>−</span>
+            )}
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              placeholder={t('cashManagement.amount')}
+              value={formAmount}
+              onChange={e => setFormAmount(e.target.value)}
+              required
+              style={{
+                width: '100%', height: H,
+                paddingLeft: isOutflow(formType) ? 26 : undefined,
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+          <input
+            type="text"
+            placeholder={t('cashManagement.commentOptional')}
+            value={formComment}
+            onChange={e => setFormComment(e.target.value)}
+            style={{ height: H }}
+          />
+        </div>
+        <button
+          type="submit"
+          className="primary"
+          disabled={saving}
+          style={{ width: '100%', height: H }}
+        >
+          {saving ? t('saving') : t('cashManagement.add')}
+        </button>
+      </form>
+
+      <h3 className="cash-section">{t('cashManagement.historySection')}</h3>
+
       {/* Week filter. From / To only for those ticked under Tenant Admin → Cash
           "Earlier weeks"; the buttons set both. */}
       <div className="seg-row seg-row--fill" style={{ marginBottom: canViewEarlier ? 8 : 16 }}>
@@ -610,77 +680,6 @@ export default function CashManagementPage() {
         </div>
       </div>
 
-      {/* Add transaction form: days of this week and last week only, so none
-          when the range shows only earlier weeks */}
-      {entryDates.length > 0 && (
-      <form onSubmit={handleAdd} style={{ marginBottom: 24 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-          <select
-            value={formDate}
-            onChange={e => setFormDate(e.target.value)}
-            style={{ padding: '0 10px', height: H }}
-            required
-          >
-            {entryDates.map(ds => {
-              const [y, m, d] = ds.split('-').map(Number)
-              const dt = new Date(y, m - 1, d)
-              const dayLabel  = dt.toLocaleDateString(locale, { weekday: 'long' })
-              const shortDate = dt.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })
-              return <option key={ds} value={ds}>{dayLabel} {shortDate}</option>
-            })}
-          </select>
-          <select
-            value={formType}
-            onChange={e => setFormType(e.target.value)}
-            style={{ padding: '0 10px', height: H }}
-          >
-            <option value="cash_pickup">{t('cashManagement.cash_pickup')}</option>
-            <option value="salary">{t('cashManagement.salary')}</option>
-            <option value="expense">{t('cashManagement.expense')}</option>
-            <option value="remittance">{t('cashManagement.remittance')}</option>
-          </select>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            {isOutflow(formType) && (
-              <span style={{
-                position: 'absolute', left: 10, pointerEvents: 'none',
-                color: 'var(--muted)', fontSize: 15, zIndex: 1,
-              }}>−</span>
-            )}
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder={t('cashManagement.amount')}
-              value={formAmount}
-              onChange={e => setFormAmount(e.target.value)}
-              required
-              style={{
-                width: '100%', height: H,
-                paddingLeft: isOutflow(formType) ? 26 : undefined,
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-          <input
-            type="text"
-            placeholder={t('cashManagement.commentOptional')}
-            value={formComment}
-            onChange={e => setFormComment(e.target.value)}
-            style={{ height: H }}
-          />
-        </div>
-        <button
-          type="submit"
-          className="primary"
-          disabled={saving}
-          style={{ width: '100%', height: H }}
-        >
-          {saving ? t('saving') : t('cashManagement.add')}
-        </button>
-      </form>
-      )}
 
       {/* Transactions by date */}
       {loading ? (
