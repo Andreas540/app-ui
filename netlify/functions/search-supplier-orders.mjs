@@ -8,6 +8,8 @@
 //   pending | shipped | in_customs | partial | mixed | received, derived from the
 //   lines' stage quantities exactly as on Supplier detail (utils/supplier-order-status).
 //   No filter at all → the latest 50 orders.
+//   items=1 adds each order's product lines (name, variants, qty, qty_received), for
+//   the Supply tracking page.
 //
 // Total = qty × (product cost + shipping cost), as on Supplier detail; paid comes
 // from supplier_payments.
@@ -73,6 +75,10 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
       os.in_customs,
       os.received,
       os.notes,
+      os.delivery_date::text,
+      os.in_customs_date::text,
+      os.received_date::text,
+      os.est_delivery_date::text,
       s.id   AS supplier_id,
       s.name AS supplier_name,
       COALESCE(t.total, 0)          AS total,
@@ -114,6 +120,23 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
       }),
     }))
     .filter(o => !status || o.derived_status === status)
+
+  if (p.items === '1' && out.length) {
+    const ids = out.map(o => o.id)
+    const lines = await sql`
+      SELECT ois.id, ois.order_id::text AS order_id, ois.product_id,
+             p.name AS product_name, p.variant, p.variant_2,
+             COALESCE(ois.qty, 0)::float8          AS qty,
+             COALESCE(ois.qty_received, 0)::float8 AS qty_received
+        FROM order_items_suppliers ois
+        LEFT JOIN products p ON p.id = ois.product_id
+       WHERE ois.tenant_id = ${TENANT_ID} AND ois.order_id = ANY(${ids}::uuid[])
+       ORDER BY ois.created_at
+    `
+    const byOrder = {}
+    for (const l of lines) (byOrder[l.order_id] ??= []).push(l)
+    for (const o of out) o.items = byOrder[o.id] ?? []
+  }
 
   return cors(200, { orders: out })
 })

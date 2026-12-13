@@ -1590,3 +1590,24 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .refresh-spin--on { animation: refresh-spin 500ms linear infinite; }
 @keyframes refresh-spin { to { transform: rotate(-360deg); } }
 
+
+/* Supply tracking (Supply chain → Supply tracking): supply orders with every
+   product line, ordered vs delivered quantity. */
+.supply-track { width: 100%; border-collapse: collapse; font-size: 13px; }
+.supply-track__th {
+  font-size: 12px; font-weight: 600; color: var(--text-secondary); text-align: left;
+  padding: 4px 8px 4px 0; border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.supply-track__th--sort { cursor: pointer; user-select: none; }
+.supply-track__th--sort[data-active] { color: var(--primary); }
+.supply-track__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.supply-track__head td { padding: 8px 8px 4px 0; font-weight: 600; vertical-align: middle; }
+.supply-track__line td { padding: 2px 8px 2px 0; color: var(--text-secondary); }
+.supply-track__line:last-child td { padding-bottom: 8px; }
+.supply-track__line td[data-done] { color: var(--color-success); }
+.supply-track__order { border-bottom: 1px solid var(--border); }
+.supply-track__label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 3px; }
+
+/* Supply order status badge (as on Supplier detail); background colour per status */
+.supply-badge { color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 400; white-space: nowrap; }
+.supply-badge--plain { font-size: 12px; font-weight: 400; white-space: nowrap; }

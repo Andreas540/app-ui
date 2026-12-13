@@ -2547,5 +2547,11 @@
     "colSupplier": "Supplier",
     "status": "Status",
     "allStatuses": "All statuses"
+  },
+  "supplyTracking": {
+    "title": "Supply orders",
+    "excludeReceived": "Exclude received products",
+    "orderedQty": "Ordered qty",
+    "deliveredQty": "Delivered qty"
   }
 }

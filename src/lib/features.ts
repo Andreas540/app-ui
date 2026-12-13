@@ -21,6 +21,7 @@ export const AVAILABLE_FEATURES = {
   production:        { id: 'production',      name: 'Production',      route: '/labor-production',    category: 'Supply', module: 'supply-chain' },
   warehouse:         { id: 'warehouse',       name: 'Warehouse',        route: '/warehouse',           category: 'Supply', module: 'supply-chain' },
   'supplier-orders': { id: 'supplier-orders', name: 'New Order (S)',    route: '/supplier-orders/new', category: 'Supply', module: 'supply-chain' },
+  'supply-tracking': { id: 'supply-tracking', name: 'Supply tracking',  route: '/supply-tracking',     category: 'Supply', module: 'supply-chain' },
   suppliers:         { id: 'suppliers',       name: 'Suppliers',        route: '/suppliers',           category: 'Supply', module: 'supply-chain' },
 
   // Employee Management

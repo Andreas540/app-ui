@@ -49,6 +49,7 @@ import CashOverviewPage from './pages/CashOverviewPage'
 import Warehouse from './pages/Warehouse'
 import SupplyChainOverview from './pages/SupplyChainOverview'
 import NotDelivered from './pages/NotDelivered'
+import SupplyTracking from './pages/SupplyTracking'
 import TenantAdmin from './pages/TenantAdmin'
 import CustomerImportPage from './pages/CustomerImportPage'
 import CustomerConversationPage from './pages/CustomerConversationPage'
@@ -322,6 +323,7 @@ const PAGE_ACTIONS: Record<string, string> = {
   '/warehouse':                  'page_view_warehouse',
   '/supply-chain':               'page_view_supply_chain',
   '/not-delivered':              'page_view_not_delivered',
+  '/supply-tracking':            'page_view_supply_tracking',
   '/labor-production':           'page_view_labor_production',
   '/time-entry':                 'page_view_time_entry',
   '/employees':                  'page_view_employees',
@@ -1310,6 +1312,7 @@ function MainApp() {
                 {hasFeature('warehouse') && <Route path="/warehouse" element={<Warehouse />} />}
                 {hasFeature('supply-chain') && <Route path="/supply-chain" element={<SupplyChainOverview />} />}
                 {hasFeature('not-delivered') && <Route path="/not-delivered" element={<NotDelivered />} />}
+                {hasFeature('supply-tracking') && <Route path="/supply-tracking" element={<SupplyTracking />} />}
                 {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (
                   <Route path="/admin" element={<TenantAdmin />} />
                 )}

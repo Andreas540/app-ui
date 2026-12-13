@@ -2558,5 +2558,11 @@
     "colSupplier": "Leverantör",
     "status": "Status",
     "allStatuses": "Alla statusar"
+  },
+  "supplyTracking": {
+    "title": "Inköpsordrar",
+    "excludeReceived": "Dölj mottagna produkter",
+    "orderedQty": "Beställt antal",
+    "deliveredQty": "Levererat antal"
   }
 }

@@ -19,6 +19,7 @@
   "production": "Production",
   "warehouse": "Inventory",
   "newOrderSupplier": "Supply Orders",
+  "supplyTracking": "Supply tracking",
   "suppliers": "Suppliers",
   "employees": "Employees",
   "timeApproval": "Time Approval",

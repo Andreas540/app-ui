@@ -2558,5 +2558,11 @@
     "colSupplier": "Proveedor",
     "status": "Estado",
     "allStatuses": "Todos los estados"
+  },
+  "supplyTracking": {
+    "title": "Pedidos de suministro",
+    "excludeReceived": "Excluir productos recibidos",
+    "orderedQty": "Cant. pedida",
+    "deliveredQty": "Cant. entregada"
   }
 }
