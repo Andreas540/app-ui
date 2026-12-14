@@ -18,3 +18,20 @@ export const SUPPLIER_STATUS_LOOK: Record<SupplierOrderStatus, { icon: string; c
 export function supplierStatusLook(s: string | null | undefined) {
   return SUPPLIER_STATUS_LOOK[(s ?? 'pending') as SupplierOrderStatus] ?? SUPPLIER_STATUS_LOOK.pending
 }
+
+/**
+ * One line's status, as on Supplier detail: fully received, partly received, or the
+ * furthest stage any of its quantity has reached. A line is never 'mixed'.
+ */
+export function supplierLineStatus(l: { qty: unknown; qty_shipped?: unknown; qty_in_customs?: unknown; qty_received?: unknown }): SupplierOrderStatus {
+  const qty      = Number(l.qty)            || 0
+  const received = Number(l.qty_received)   || 0
+  const customs  = Number(l.qty_in_customs) || 0
+  const shipped  = Number(l.qty_shipped)    || 0
+  if (qty === 0)       return 'pending'
+  if (received >= qty) return 'received'
+  if (received > 0)    return 'partial'
+  if (customs  > 0)    return 'in_customs'
+  if (shipped  > 0)    return 'shipped'
+  return 'pending'
+}

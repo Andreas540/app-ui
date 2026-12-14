@@ -24,6 +24,7 @@ export const FEATURE_NAV_KEY: Record<string, string> = {
   'production':           'production',
   'warehouse':            'warehouse',
   'supplier-orders':      'newOrderSupplier',
+  'supply-tracking':      'supplyTracking',
   'suppliers':            'suppliers',
   'employees':            'employees',
   'time-approval':        'timeApproval',

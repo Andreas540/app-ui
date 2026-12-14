@@ -38,6 +38,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'production',       section: 'supply',         labelKey: 'production' },
   { id: 'warehouse',        section: 'supply',         labelKey: 'warehouse' },
   { id: 'supplier-orders',  section: 'supply',         labelKey: 'newOrderSupplier' },
+  { id: 'supply-tracking',  section: 'supply',         labelKey: 'supplyTracking' },
   { id: 'suppliers',        section: 'supply',         labelKey: 'suppliers',          end: true },
   // Employees
   { id: 'employees',        section: 'labor',          labelKey: 'employees' },

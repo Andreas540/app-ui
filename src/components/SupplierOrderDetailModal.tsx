@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Modal from './Modal'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { supplierLineStatus, supplierStatusLook } from '../lib/supplierOrderStatus'
 
 interface SupplierOrderDetailModalProps {
   isOpen: boolean
@@ -130,15 +131,26 @@ export default function SupplierOrderDetailModal({ isOpen, onClose, order, suppl
               <div className="helper" style={{ textAlign: 'right' }}>{t('quantity')}</div>
               <div className="helper" style={{ textAlign: 'right' }}>{t('orderModal.unitPrice')}</div>
             </div>
-            {order.items.map((item: any, idx: number) => (
+            {order.items.map((item: any, idx: number) => {
+              // The line's delivery status, as on Supplier detail and Supply tracking
+              const ls = supplierLineStatus(item)
+              const look = supplierStatusLook(ls)
+              const received = Number(item.qty_received) || 0
+              return (
               <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px 16px', paddingTop: 8 }}>
                 <div style={{ fontWeight: 600 }}>
                   {[item.product_name, item.variant, item.variant_2].filter(Boolean).join(' · ')}
+                  <div className="line-status" style={{ color: look.color }}>
+                    <span className="line-status__icon">{ls === 'pending' ? <span className="supply-line-dot" /> : look.icon}</span>
+                    {t(look.key)}
+                    {ls === 'partial' && <span className="helper"> · {fmtNumber(received)} / {fmtNumber(item.qty)}</span>}
+                  </div>
                 </div>
                 <div style={{ textAlign: 'right', paddingTop: 2 }}>{fmtNumber(item.qty)}</div>
                 <div style={{ textAlign: 'right', paddingTop: 2 }}>{fmtMoney(item.product_cost)}</div>
               </div>
-            ))}
+              )
+            })}
 
             {totalShippingCost > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px 16px', paddingTop: 8, marginTop: 8, borderTop: '1px solid var(--line)' }}>

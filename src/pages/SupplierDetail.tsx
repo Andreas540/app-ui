@@ -11,6 +11,7 @@ import SupplierOrderStagesModal from '../components/SupplierOrderStagesModal'
 import PaymentDetailModal from '../components/PaymentDetailModal'
 import PurchaseOrderModal from '../components/PurchaseOrderModal'
 import { useCurrency } from '../lib/useCurrency'
+import { supplierLineStatus } from '../lib/supplierOrderStatus'
 import { useAppRefresh } from '../lib/appRefresh'
 
 interface Supplier {
@@ -135,17 +136,9 @@ export default function SupplierDetailPage() {
 
   const { fmtMoney, fmtIntMoney, fmtNumber } = useCurrency()
 
-  function deriveItemStatus(item: OrderItem): 'pending' | 'shipped' | 'in_customs' | 'received' | 'partial' {
-    const qty      = Number(item.qty)            || 0
-    const received = Number(item.qty_received)   || 0
-    const customs  = Number(item.qty_in_customs) || 0
-    const shipped  = Number(item.qty_shipped)    || 0
-    if (qty === 0) return 'pending'
-    if (received >= qty) return 'received'   // ✓ green — fully received
-    if (received > 0)    return 'partial'    // ◐ amber — partially received
-    if (customs  > 0)    return 'in_customs' // ◑ orange — most advanced stage present
-    if (shipped  > 0)    return 'shipped'    // ► blue
-    return 'pending'                          // ○ grey
+  // Shared with Supply tracking (lib/supplierOrderStatus.ts)
+  function deriveItemStatus(item: OrderItem) {
+    return supplierLineStatus(item)
   }
 
   function itemStageIcon(item: OrderItem, onClick?: (e: React.MouseEvent) => void) {
