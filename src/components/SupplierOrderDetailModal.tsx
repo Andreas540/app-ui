@@ -121,6 +121,14 @@ export default function SupplierOrderDetailModal({ isOpen, onClose, order, suppl
           </div>
         )}
 
+        {/* Tracking number (db/91), when the order has one */}
+        {order.tracking_number && (
+          <div>
+            <div className="helper" style={fieldStyle}>{t('supplierOrders.trackingNumber')}</div>
+            <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{order.tracking_number}</div>
+          </div>
+        )}
+
         <div style={{ borderTop: '1px solid var(--line)' }} />
 
         {/* Products */}
