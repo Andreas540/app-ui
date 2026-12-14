@@ -473,11 +473,15 @@ const pRes = await fetch(`${base}/api/product`, {
         </div>
       ))}
 
-      {/* Order value */}
+      {/* Order value, and the tracking number beside it */}
       <div className="row" style={{ marginTop: 12 }}>
-        <div style={{ width: '100%' }}>
+        <div>
           <label>{t('supplierOrders.orderValue')}</label>
           <input type="text" value={orderValue != null ? fmtMoney(orderValue) : ''} readOnly disabled />
+        </div>
+        <div>
+          <label>{t('supplierOrders.trackingNumber')}</label>
+          <input type="text" value={trackingNumber} maxLength={100} onChange={(e) => setTrackingNumber(e.target.value)} />
         </div>
       </div>
 
@@ -576,14 +580,6 @@ const pRes = await fetch(`${base}/api/product`, {
         <div>
           <label>{t('supplierOrders.estDeliveryDate')}</label>
           <DateInput value={estDeliveryDate} onChange={v => setEstDeliveryDate(v)} />
-        </div>
-      </div>
-
-      {/* Tracking number */}
-      <div className="row" style={{ marginTop: 12 }}>
-        <div style={{ width: '100%' }}>
-          <label>{t('supplierOrders.trackingNumber')}</label>
-          <input type="text" value={trackingNumber} maxLength={100} onChange={(e) => setTrackingNumber(e.target.value)} />
         </div>
       </div>
 
