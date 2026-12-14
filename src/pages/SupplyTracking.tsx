@@ -218,16 +218,16 @@ export default function SupplyTracking() {
         </div>
       </div>
 
-      {/* Search and Clear a quarter of the width each: together as wide as Date from */}
+      {/* Search and Clear a quarter of the width each (together as wide as Date from), then the checkbox */}
       <div className="supply-track__actions">
         <button type="button" className="primary" onClick={() => load(buildUrl())}>{t('orderSearch.search')}</button>
         <button type="button" onClick={clear}>{t('orderSearch.clear')}</button>
+        {/* Beside the buttons: one word per line, three lines exactly as tall as them */}
+        <label className="supply-track__exclude">
+          <input type="checkbox" checked={excludeReceived} onChange={e => setExcludeReceived(e.target.checked)} />
+          <span>{t('supplyTracking.excludeReceived')}</span>
+        </label>
       </div>
-
-      <label className="check-row" style={{ marginBottom: 14 }}>
-        <input type="checkbox" checked={excludeReceived} onChange={e => setExcludeReceived(e.target.checked)} />
-        <span>{t('supplyTracking.excludeReceived')}</span>
-      </label>
 
       <SupplierStatusLegend />
 
