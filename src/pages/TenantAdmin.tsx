@@ -13,6 +13,7 @@ import TenantAdminBookingTab from './TenantAdminBookingTab'
 import TenantAdminPaymentProvidersTab from './TenantAdminPaymentProvidersTab'
 import TenantAdminUISettingsTab from './TenantAdminUISettingsTab'
 import TenantAdminCashTab from './TenantAdminCashTab'
+import TenantAdminBranchesTab from './TenantAdminBranchesTab'
 import TenantAdminInventoryTab from './TenantAdminInventoryTab'
 import TenantAdminCustomerSettingsTab from './TenantAdminCustomerSettingsTab'
 import TenantAdminPartnerSettingsTab from './TenantAdminPartnerSettingsTab'
@@ -44,7 +45,7 @@ interface TenantGeo {
 }
 
 export default function TenantAdmin() {
-  const { user, verifyAuth, pinLock } = useAuth()
+  const { user, verifyAuth, pinLock, isSuperAdmin } = useAuth()
   const { t } = useTranslation()
   const { fmtMoney } = useCurrency()
   const { currency } = useLocale()
@@ -76,7 +77,7 @@ export default function TenantAdmin() {
   const [loadingPortal, setLoadingPortal] = useState(false)
 
   // Tab
-  const [activeTab, setActiveTab] = useState<'team' | 'invoicing' | 'accounting' | 'booking' | 'payment-providers' | 'ui-settings' | 'cash' | 'inventory' | 'customer-settings' | 'partner-settings' | 'product-settings' | 'data-import' | 'order-page' | 'employees' | 'security'>('team')
+  const [activeTab, setActiveTab] = useState<'team' | 'invoicing' | 'accounting' | 'booking' | 'payment-providers' | 'ui-settings' | 'cash' | 'inventory' | 'customer-settings' | 'partner-settings' | 'product-settings' | 'data-import' | 'order-page' | 'employees' | 'security' | 'branches'>('team')
 
   // Invoice config
   const [invoiceCfg, setInvoiceCfg] = useState({
@@ -907,6 +908,8 @@ export default function TenantAdmin() {
           const paymentProvidersDisabled = getTenantConfig(tenantId).special?.paymentProvidersDisabled ?? false
           const tabs: { id: typeof activeTab; label: string }[] = [
             { id: 'booking',           label: t('tenantAdmin.tabBooking') },
+            // SuperAdmin only until a second branch can be added (branch model step 5)
+            ...(isSuperAdmin ? [{ id: 'branches' as const, label: t('tenantAdmin.tabBranches') }] : []),
             { id: 'cash',              label: t('tenantAdmin.tabCash') },
             { id: 'customer-settings', label: t('tenantAdmin.tabCustomerSettings') },
             { id: 'accounting',        label: t('tenantAdmin.tabData') },
@@ -1480,6 +1483,13 @@ export default function TenantAdmin() {
         {activeTab === 'security' && <TenantAdminSecurityTab />}
 
         {activeTab === 'ui-settings' && <TenantAdminUISettingsTab initialSection={(location.state as any)?.uiSection} />}
+
+        {activeTab === 'branches' && isSuperAdmin && (
+          <>
+            <h4 style={{ margin: '0 0 12px' }}>{t('tenantAdmin.branches.title')}</h4>
+            <TenantAdminBranchesTab />
+          </>
+        )}
 
         {/* ── Cash Management tab ── */}
         {activeTab === 'cash' && (

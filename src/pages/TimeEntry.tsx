@@ -196,10 +196,11 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
   // Entering breaks is an admin correction, so the builder exists in app mode only —
   // an employee records real times from their own page, and the server refuses an
   // entered break from an employee session anyway.
+  // Re-read per employee: each gets their own branch's options.
   useEffect(() => {
     if (!employeeMode) loadBreakOptions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [selectedEmployeeId])
 
   useEffect(() => {
     if (!employeeMode && selectedEmployeeId && workDate) {
@@ -218,7 +219,8 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
 
   async function loadBreakOptions() {
     try {
-      const res = await fetch(`${apiBase()}/api/time-entry-breaks?config=1`, {
+      const emp = selectedEmployeeId ? `&employee_id=${encodeURIComponent(selectedEmployeeId)}` : ''
+      const res = await fetch(`${apiBase()}/api/time-entry-breaks?config=1${emp}`, {
         headers: headersFor('app'),
       })
       if (!res.ok) throw new Error(String(res.status))

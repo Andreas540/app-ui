@@ -4,6 +4,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_PAGES, employeePageDefaultsFrom, type TimePagesLayout, type EmployeeLanguageSetting, type EmployeePages } from '../lib/tenantConfig'
 import { API_BASE } from '../lib/apiBase'
+import { fetchBranches, type Branch } from './TenantAdminBranchesTab'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -68,6 +69,13 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const [breaksLoaded, setBreaksLoaded] = useState<{ flexible: boolean; fixed: number[] } | null>(null)
   const [breaksSaving, setBreaksSaving] = useState(false)
   const [breaksDone, setBreaksDone] = useState('')
+  // Per-branch breaks (branch model step 3). '' = the whole business. A branch
+  // either follows the whole business (inherit) or keeps its own options.
+  const [branches, setBranches] = useState<Branch[]>([])
+  const [breakScope, setBreakScope] = useState('')
+  const [breakInherit, setBreakInherit] = useState(false)
+  const [breakInheritLoaded, setBreakInheritLoaded] = useState(false)
+  const [accountBreaks, setAccountBreaks] = useState<{ flexible: boolean; fixed: number[] } | null>(null)
 
   // Time Approval's default order (db/80).
   const [sortBy, setSortBy] = useState<ApprovalSort>('name')
@@ -115,7 +123,8 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
-  useEffect(() => { if (subTab === 'breaks') loadBreakSettings() }, [subTab])
+  useEffect(() => { if (subTab === 'breaks') loadBreakSettings(breakScope) }, [subTab, breakScope])
+  useEffect(() => { if (subTab === 'breaks') fetchBranches().then(setBranches) }, [subTab])
   useEffect(() => { if (selectedUserId) loadEmployees(selectedUserId) }, [selectedUserId])
   useEffect(() => { setDone('') }, [excludedIds])
 
@@ -150,10 +159,11 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
 
   const breaksChanged = useMemo(() => {
     if (!breaksLoaded) return false
+    if (breakInherit !== breakInheritLoaded) return true
     if (breaksLoaded.flexible !== breakFlexible) return true
     if (breaksLoaded.fixed.length !== breakFixed.length) return true
     return breaksLoaded.fixed.some(m => !breakFixed.includes(m))
-  }, [breaksLoaded, breakFlexible, breakFixed])
+  }, [breaksLoaded, breakFlexible, breakFixed, breakInherit, breakInheritLoaded])
 
   async function loadSortSettings() {
     try {
@@ -381,18 +391,39 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
     }
   }
 
-  async function loadBreakSettings() {
+  async function loadBreakSettings(scope: string) {
     try {
       setBreaksDone('')
-      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getBreakSettings`, { headers: getAuthHeaders() })
+      const q = scope ? `&branch_id=${encodeURIComponent(scope)}` : ''
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getBreakSettings${q}`, { headers: getAuthHeaders() })
       if (!res.ok) return
       const data = await res.json()
-      const flexible = data?.breaks?.flexible !== false
-      const fixed: number[] = Array.isArray(data?.breaks?.fixed) ? data.breaks.fixed.map(Number) : []
-      setBreakFlexible(flexible)
-      setBreakFixed(fixed)
-      setBreaksLoaded({ flexible, fixed })
+      const read = (b: any) => ({
+        flexible: b?.flexible !== false,
+        fixed: Array.isArray(b?.fixed) ? b.fixed.map(Number) as number[] : [],
+      })
+      const account = read(data?.breaks)
+      // A branch with no options of its own shows the whole business's, read-only.
+      const inherit = !!scope && data?.branch == null
+      const shown = scope && !inherit ? read(data.branch) : account
+      setAccountBreaks(account)
+      setBreakInherit(inherit)
+      setBreakInheritLoaded(inherit)
+      setBreakFlexible(shown.flexible)
+      setBreakFixed(shown.fixed)
+      setBreaksLoaded(shown)
     } catch { /* leaves the defaults showing; nothing is saved without a click */ }
+  }
+
+  function toggleBreakInherit(inherit: boolean) {
+    setBreaksDone('')
+    setBreakInherit(inherit)
+    // Ticking shows the whole business's options again; unticking starts the
+    // branch's own options from them.
+    if (inherit && accountBreaks) {
+      setBreakFlexible(accountBreaks.flexible)
+      setBreakFixed([...accountBreaks.fixed])
+    }
   }
 
   async function saveBreakSettings() {
@@ -402,13 +433,16 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
       const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'saveBreakSettings', flexible: breakFlexible, fixed: breakFixed }),
+        body: JSON.stringify(breakScope && breakInherit
+          ? { action: 'saveBreakSettings', branch_id: breakScope, inherit: true }
+          : { action: 'saveBreakSettings', branch_id: breakScope || undefined, flexible: breakFlexible, fixed: breakFixed }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
         throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
       }
       setBreaksLoaded({ flexible: breakFlexible, fixed: [...breakFixed] })
+      setBreakInheritLoaded(breakInherit)
       setBreaksDone(t('saved'))
     } catch (e) {
       alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
@@ -516,11 +550,28 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           {t('tenantAdmin.employees.breaksDesc')}
         </p>
 
+        {/* Per-branch breaks: hidden while the account has one branch */}
+        {branches.length > 1 && (
+          <div className="branch-setting-picker">
+            <select value={breakScope} onChange={e => setBreakScope(e.target.value)} aria-label={t('tenantAdmin.branches.settingFor')}>
+              <option value="">{t('tenantAdmin.branches.wholeBusiness')}</option>
+              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            {breakScope && (
+              <label className="branch-inherit">
+                <input type="checkbox" checked={breakInherit} onChange={e => toggleBreakInherit(e.target.checked)} />
+                <span>{t('tenantAdmin.branches.sameAsWholeBusiness')}</span>
+              </label>
+            )}
+          </div>
+        )}
+
         <div style={{ display: 'grid', gap: 2, marginBottom: 16 }}>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 10px', borderRadius: 6, cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={breakFlexible}
+              disabled={!!breakScope && breakInherit}
               onChange={e => { setBreaksDone(''); setBreakFlexible(e.target.checked) }}
               style={{ width: 18, height: 18, flexShrink: 0, marginTop: 2 }}
             />
@@ -540,6 +591,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
               <input
                 type="checkbox"
                 checked={breakFixed.includes(minutes)}
+                disabled={!!breakScope && breakInherit}
                 onChange={() => toggleFixed(minutes)}
                 style={{ width: 18, height: 18, flexShrink: 0, marginTop: 2 }}
               />

@@ -1833,6 +1833,23 @@
       "absoluteNote": "Aparte de esto, toda sesión termina 12 horas después de iniciarla, haga lo que haga la persona. Ese límite es igual para todos los inquilinos y no se puede ajustar: es lo que impide que una sesión robada dure indefinidamente.",
       "appliesNote": "Para el resto se aplica la próxima vez que inicien sesión.",
       "saveFailed": "No se pudo guardar la configuración de seguridad."
+    },
+    "tabBranches": "Sucursales",
+    "branches": {
+      "title": "Sucursales",
+      "desc": "Cada sucursal tiene su propio personal, clientes y registros dentro de esta cuenta. Cambia aquí el nombre de una sucursal.",
+      "name": "Nombre de la sucursal",
+      "nameTaken": "Otra sucursal ya tiene ese nombre.",
+      "accessTitle": "Acceso a sucursales",
+      "accessDesc": "Elige en qué sucursales trabaja cada persona. Quien no tenga ninguna sucursal elegida ve todas. Un administrador de sucursal gestiona esa sucursal. Los administradores de la cuenta siempre ven todas las sucursales.",
+      "roleNone": "—",
+      "roleMember": "Miembro",
+      "roleAdmin": "Admin. de sucursal",
+      "roleAccountAdmin": "Todas (admin)",
+      "adminAllBranches": "Los administradores de la cuenta siempre ven todas las sucursales",
+      "settingFor": "Ajuste para",
+      "wholeBusiness": "Todo el negocio",
+      "sameAsWholeBusiness": "Igual que todo el negocio"
     }
   },
   "customerOffers": {

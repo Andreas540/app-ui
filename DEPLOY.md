@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/95_user_branches.sql` — branch access table + per-branch break columns. Additive, invisible. Run on staging before testing the Branches tab; check query at the bottom of the file (expect 0, 0, one branch per account).
 
 **Applied to production:**
 - Believed current through `db/94_branch_not_null.sql`.
