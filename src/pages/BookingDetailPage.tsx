@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface BookingDetail {
   id: string
@@ -42,7 +43,7 @@ interface Obligation {
 }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 const STATUS_COLORS: Record<string, string> = {

@@ -9,6 +9,7 @@ import { getAuthHeaders } from '../lib/api'
 import { clockMinutes, isOvernight, formatLongDate } from '../lib/time'
 import { DateInput } from './DateInput'
 import { TimeField, parseTime } from './TimeField'
+import { API_BASE } from '../lib/apiBase'
 
 /** Which break options this tenant offers (db/76), as break-config.mjs reports them. */
 export type BreakOptions = { flexible: boolean; fixed: number[] }
@@ -40,7 +41,7 @@ type DraftBreak = {
 const CONTROL_H = 44
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 function freshDraftRows(): DraftBreak[] {

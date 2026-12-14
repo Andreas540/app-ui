@@ -8,6 +8,7 @@ import { formatDate, todayYMD } from '../lib/time'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useLocale } from '../contexts/LocaleContext'
+import { API_BASE } from '../lib/apiBase'
 
 interface OrderDetailModalProps {
   isOpen: boolean
@@ -63,7 +64,7 @@ export default function OrderDetailModal({ isOpen, onClose, order: initialOrder,
         // optional extra safety: clear here as well so nothing stale shows while loading
         // setPartnerSplits([])
 
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
   headers: getAuthHeaders(),
 })
@@ -574,7 +575,7 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
                         if (!confirm('Void this return? This will restore the original balances.')) return
                         setVoidingReturnId(ret.id)
                         try {
-                          const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+                          const base = API_BASE
                           const res = await fetch(`${base}/api/returns?id=${ret.id}`, { method: 'DELETE', headers: getAuthHeaders() })
                           if (!res.ok) { alert('Failed to void return'); return }
                           // Decrement qty_returned on each affected item in modal state

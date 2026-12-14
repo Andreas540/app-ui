@@ -4,8 +4,9 @@
 // Standalone — rendered outside the authenticated app shell; no CSS variables.
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 // ── Inline translations ───────────────────────────────────────────────────────
 

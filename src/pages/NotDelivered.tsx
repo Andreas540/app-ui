@@ -8,6 +8,7 @@ import { useAppRefresh } from '../lib/appRefresh'
 import { formatDate } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
 import PendingOrdersList, { type PendingOrderRow, type PendingOrdersView } from '../components/PendingOrdersList'
+import { API_BASE } from '../lib/apiBase'
 
 export default function NotDelivered() {
   const { t } = useTranslation()
@@ -18,7 +19,7 @@ export default function NotDelivered() {
   const [showDue, setShowDue] = useState(false)
 
   async function load() {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/not-delivered`, { headers: getAuthHeaders() })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.error || t('notDeliveredPage.loadFailed'))

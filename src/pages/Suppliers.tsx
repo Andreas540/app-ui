@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useRefreshTick } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 type Supplier = {
   id: string
@@ -31,7 +32,7 @@ export default function Suppliers() {
       try {
         if (!quiet) setLoading(true)
         setErr(null)
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const url = new URL(`${base}/api/suppliers`, window.location.origin)
         if (query.trim()) url.searchParams.set('q', query.trim())
         const res = await fetch(url.toString(), {

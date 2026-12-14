@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import SortingSettings from '../components/SortingSettings'
+import { API_BASE } from '../lib/apiBase'
 
 type PartnerSubTab = 'hide-delete' | 'sorting'
 
@@ -18,7 +19,7 @@ interface RecordCounts {
   debtPayments: number
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminPartnerSettingsTab({ initialSubTab }: { initialSubTab?: PartnerSubTab }) {
   const { t } = useTranslation()

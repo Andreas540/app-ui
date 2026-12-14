@@ -11,6 +11,7 @@ import type { CustomerOption } from './TenantAdminCustomerOffersTab'
 import BookingSmsUsagePage from './BookingSmsUsagePage'
 import BookingRemindersPage from './BookingRemindersPage'
 import BookingIntegrationPage from './BookingIntegrationPage'
+import { API_BASE } from '../lib/apiBase'
 
 const DOWS = [1, 2, 3, 4, 5, 6, 0] // Mon–Sun
 
@@ -24,7 +25,7 @@ function defaultWeek(): WeekState {
 }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 function sanitizeSlug(raw: string) {

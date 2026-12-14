@@ -9,6 +9,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Vibrant } from 'node-vibrant/browser'
 import { todayYMD, formatTimeZoneName } from '../lib/time'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -27,7 +28,7 @@ type Step = 'loading' | 'error' | 'service' | 'date' | 'time' | 'contact' | 'con
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 function ymd(year: number, month: number, day: number): string {

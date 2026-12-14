@@ -12,6 +12,7 @@ import { DateInput } from '../components/DateInput'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 export default function EditProduct() {
   const { t } = useTranslation()
@@ -54,7 +55,7 @@ export default function EditProduct() {
   const [durationStr, setDurationStr] = useState('')
   const [priceStr, setPriceStr] = useState('')
 
-  const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const BASE = API_BASE
   const [imageDisplayUrl, setImageDisplayUrl] = useState<string | null>(null)
   const [imageChangeData, setImageChangeData] = useState<string | null | undefined>(undefined)
 

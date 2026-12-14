@@ -7,6 +7,7 @@ import { ALL_SHORTCUTS, DEFAULT_SHORTCUTS, FEATURE_NAV_KEY } from '../lib/shortc
 import { useTheme, skinSupportedModes } from '../lib/theme'
 import { NAV_ITEMS, NAV_SECTIONS } from '../lib/navItems'
 import { isTimePagesCombined } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 export default function Settings() {
   const { t } = useTranslation()
@@ -64,7 +65,7 @@ export default function Settings() {
   async function fetchTenant() {
     try {
       setTenantLoading(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const [tenantRes, tenantsRes] = await Promise.all([
         fetch(`${base}/api/tenant`, { cache: 'no-store', headers: getAuthHeaders() }),
         fetch(`${base}/api/user-tenants`, { cache: 'no-store', headers: getAuthHeaders() }),
@@ -132,7 +133,7 @@ export default function Settings() {
     if (!hasChanges) return
     setSaving(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const saves: Promise<any>[] = [
         Promise.resolve(localStorage.setItem('userSettings', JSON.stringify({ userName: userName.trim(), selectedShortcuts, hiddenNavItems }))),
       ]
@@ -169,7 +170,7 @@ export default function Settings() {
     }
     setChangingPassword(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res  = await fetch(`${base}/api/change-password`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -198,7 +199,7 @@ export default function Settings() {
     setSettingPin(true)
     setPinMessage(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/user-pin`, {
         method: 'POST',
         headers: getAuthHeaders(),

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Field definitions ─────────────────────────────────────────────────────────
 
@@ -243,7 +244,7 @@ function buildMappedRows(rawRows: string[][], mappings: ColMapping[]): { rows: M
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 export default function CustomerImportPage() {
   const { t, i18n } = useTranslation()

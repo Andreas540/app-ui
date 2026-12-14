@@ -14,6 +14,7 @@
 // idle clock: working in one tab keeps the others alive, and a tab that has been
 // sitting in the background does not kill a session that is plainly in use.
 import { useEffect, useRef } from 'react'
+import { API_BASE } from '../lib/apiBase'
 
 const KEY_PREFIX = 'idleLogout_lastActivity'
 
@@ -98,7 +99,7 @@ export function useIdleTimeout({
         const token = localStorage.getItem('authToken')
         const activeTenantId = localStorage.getItem('activeTenantId')
         if (token) {
-          const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+          const base = API_BASE
           await fetch(`${base}/api/log-activity`, {
             method: 'POST',
             headers: {

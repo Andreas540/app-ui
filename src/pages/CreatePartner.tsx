@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 export default function CreatePartner() {
   const { t } = useTranslation()
@@ -22,7 +23,7 @@ export default function CreatePartner() {
     if (!name.trim()) { alert(t('partners.alertNoName')); return }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 const res = await fetch(`${base}/api/partners`, {
   method: 'POST',
   headers: getAuthHeaders(),

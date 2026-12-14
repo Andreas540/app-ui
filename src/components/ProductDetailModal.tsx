@@ -7,8 +7,9 @@ import { getAuthHeaders } from '../lib/api'
 import type { ProductWithCost } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { getInventoryMode } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 type PriceData = {
   price_last_time: number | null

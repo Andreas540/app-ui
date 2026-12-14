@@ -4,8 +4,9 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 type Status = 'loading' | 'paid' | 'pending' | 'canceled' | 'error'
 

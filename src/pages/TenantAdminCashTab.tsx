@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 interface CashReporter { id: string; name: string; can_report_cash: boolean; can_edit_cash: boolean; can_view_earlier_cash: boolean; is_admin: boolean }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminCashTab() {
   const { t } = useTranslation()

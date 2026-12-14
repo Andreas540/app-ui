@@ -27,6 +27,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useLocale } from '../contexts/LocaleContext'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 type CustomerLite = { id: string; name: string; customer_type?: 'BLV' | 'Direct' | 'Partner' }
 type PartnerLite = { id: string; name: string }
@@ -165,7 +166,7 @@ useEffect(() => {
     }
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/orders?customer_id=${entityId}`, { headers: getAuthHeaders() })
         if (!res.ok) return
         const data = await res.json()
@@ -191,7 +192,7 @@ useEffect(() => {
     if (!entityId) { setAvailableStoreCredit(0); return }
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/customer?id=${entityId}`, { headers: getAuthHeaders() })
         if (!res.ok) return
         const data = await res.json()
@@ -209,7 +210,7 @@ useEffect(() => {
     }
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/orders?partner_id=${partnerId}`, { headers: getAuthHeaders() })
         if (!res.ok) return
         const data = await res.json()
@@ -227,7 +228,7 @@ useEffect(() => {
     }
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/orders?supplier_id=${supplierId}`, { headers: getAuthHeaders() })
         if (!res.ok) return
         const data = await res.json()

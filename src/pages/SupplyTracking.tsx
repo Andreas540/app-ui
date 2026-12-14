@@ -11,8 +11,9 @@ import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, supplierLineStatus, supplierStatusLook, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
 import SupplierStatusLegend from '../components/SupplierStatusLegend'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 type Supplier = { id: string; name: string }
 

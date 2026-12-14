@@ -3,6 +3,7 @@ import { useRef, useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 export default function LockOverlay() {
   const { t } = useTranslation()
@@ -52,7 +53,7 @@ export default function LockOverlay() {
     setUnlocking(true)
     setUnlockError(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/.netlify/functions/session-unlock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -124,7 +125,7 @@ export default function LockOverlay() {
     setSetupSaving(true)
     setSetupError(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/user-pin`, {
         method: 'POST',
         // getAuthHeaders, so this sends X-Active-Tenant like Settings.tsx does and

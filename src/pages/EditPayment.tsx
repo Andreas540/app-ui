@@ -18,6 +18,7 @@ import {
   getAuthHeaders,
 } from '../lib/api'
 import { todayYMD } from '../lib/time'
+import { API_BASE } from '../lib/apiBase'
 
 type CustomerLite = { id: string; name: string }
 type PartnerLite = { id: string; name: string }
@@ -67,7 +68,7 @@ export default function EditPayment() {
         setSuppliers(bootSuppliers ?? [])
 
         // Fetch payment details
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         let endpoint = 'payment'
         if (isPartnerPayment) endpoint = 'partner-payment'
         if (isSupplierPayment) endpoint = 'supplier-payment'
@@ -108,7 +109,7 @@ export default function EditPayment() {
       setOrders([])
       return
     }
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/api/orders?customer_id=${entityId}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(d => setOrders(d.orders || []))
@@ -194,7 +195,7 @@ export default function EditPayment() {
     }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       let endpoint = 'payment'
       let body: any = {
         id: paymentId,
@@ -234,7 +235,7 @@ export default function EditPayment() {
     if (!confirm(t('editPayment.confirmDelete'))) return
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       let endpoint = 'payment'
       if (isPartnerPayment) endpoint = 'partner-payment'
       if (isSupplierPayment) endpoint = 'supplier-payment'

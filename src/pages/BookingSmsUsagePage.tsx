@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
+import { API_BASE } from '../lib/apiBase'
 
 interface MonthStats {
   billable_count: number
@@ -46,7 +47,7 @@ interface JobRow {
 }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 const JOB_STATUS_COLORS: Record<string, string> = {

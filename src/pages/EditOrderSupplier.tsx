@@ -9,6 +9,7 @@ import { getAuthHeaders } from '../lib/api'
 import { buildGroupOptions } from '../lib/productOptions'
 import { useCurrency } from '../lib/useCurrency'
 import SupplierOrderStagesModal from '../components/SupplierOrderStagesModal'
+import { API_BASE } from '../lib/apiBase'
 
 type Product = { id: string; name: string; category: string; variant?: string | null; sku?: string | null; product_category?: string | null }
 
@@ -85,7 +86,7 @@ export default function EditOrderSupplier() {
       try {
         setLoading(true)
         setErr(null)
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 
         // Load products
 const pRes = await fetch(`${base}/api/product`, {
@@ -154,7 +155,7 @@ const pRes = await fetch(`${base}/api/product`, {
         setLines((prev) => prev.map((l, i) => (i === lineIdx ? { ...l, lastCost: null } : l)))
         return
       }
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const url = new URL(`${base}/api/order-supplier`, window.location.origin)
       url.searchParams.set('fn', 'last-cost')
       url.searchParams.set('supplier_id', supplier_id)
@@ -199,7 +200,7 @@ const pRes = await fetch(`${base}/api/product`, {
   // Fetch POs for this supplier
   useEffect(() => {
     if (!supplierId) { setPos([]); return }
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/.netlify/functions/purchase-orders?supplier_id=${supplierId}`, {
       cache: 'no-store',
       headers: getAuthHeaders(),
@@ -256,7 +257,7 @@ const pRes = await fetch(`${base}/api/product`, {
     }
     try {
       setSaving(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       // Map ALL relevant lines (no filter): server deletes then inserts exactly what we send
       const cleanLines = relevantLines.map((l) => {
@@ -315,7 +316,7 @@ const pRes = await fetch(`${base}/api/product`, {
     if (!confirm(t('orders.confirmDelete', { number: orderNo }))) return
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/order-supplier`, {
   method: 'DELETE',
   headers: getAuthHeaders(),

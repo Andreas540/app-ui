@@ -21,6 +21,7 @@ import {
   YAxis,
   LabelList,
 } from 'recharts'
+import { API_BASE } from '../lib/apiBase'
 
 // --- Chart label helpers ---
 
@@ -43,7 +44,7 @@ type RpsPoint = {
 
 // --- RPS monthly fetch (for Gross Profic, Operating profit & Surplus slides) ---
 async function fetchRpsMonthly(months = 3, basis?: 'payment'): Promise<RpsPoint[]> {
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
   const basisParam = basis === 'payment' ? '&basis=payment' : ''
   const res = await fetch(`${base}/api/rps/monthly?months=${months}${basisParam}`, {
   cache: 'no-store',
@@ -339,7 +340,7 @@ export default function Dashboard() {
   useEffect(() => {
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/bootstrap`, { cache: 'no-store', headers: getAuthHeaders() })
         if (!res.ok) return
         const data = await res.json()
@@ -354,7 +355,7 @@ export default function Dashboard() {
     setPcLoading(true)
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(
           `${base}/api/price-checker?customer_id=${pcCustomerId}&product_id=${pcProductId}`,
           { cache: 'no-store', headers: getAuthHeaders() }
@@ -370,7 +371,7 @@ export default function Dashboard() {
   // Booking card — load today's bookings on mount
   useEffect(() => {
     if (!hasBkFeature) return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
     setBkSelectedDate(todayStr)
     fetch(`${base}/api/get-booking-dashboard`, { headers: getAuthHeaders() })
@@ -391,7 +392,7 @@ export default function Dashboard() {
     setBkDateLoading(true)
     setBkDateList([])
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/get-booking-calendar-date?date=${dateStr}`, { headers: getAuthHeaders() })
       if (res.ok) {
         const json = await res.json()
@@ -405,7 +406,7 @@ export default function Dashboard() {
   useEffect(() => {
     (async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const bootRes = await fetch(`${base}/api/bootstrap`, { 
   cache: 'no-store',
   headers: getAuthHeaders(),
@@ -436,7 +437,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
       try {
         if (!quiet) setOrdersLoading(true)
         setOrdersErr(null)
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const filterParam = orderFilter === 'Not delivered' ? '?filter=not-delivered' : ''
         const res = await fetch(`${base}/api/recent-orders${filterParam}`, { 
   cache: 'no-store',
@@ -506,7 +507,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
     if (!showOwedToSuppliers) return
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/suppliers`, { cache: 'no-store', headers: getAuthHeaders() })
         if (!res.ok) return
         const data = await res.json()
@@ -551,7 +552,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
   // Handle delivery toggle for orders
     const handleDeliveryToggle = async (orderId: string, newDeliveredStatus: boolean) => {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/orders-delivery`, {
   method: 'PUT',
   headers: getAuthHeaders(),

@@ -3,8 +3,9 @@
 // Looks up the token, checks payment status, then redirects.
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 const pageStyle: React.CSSProperties = {
   minHeight: '100vh',

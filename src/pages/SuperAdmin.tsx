@@ -11,6 +11,7 @@ import { getFeatureLabelKey } from '../lib/navItems'
 import { MODULES } from '../lib/modules'
 import { FRONT_PAGES } from '../lib/frontPages'
 import { applyTheme, getMode, getSkin, skinSupportedModes, ALL_SKINS, SKIN_LABELS, type Skin } from '../lib/theme'
+import { API_BASE } from '../lib/apiBase'
 
 interface Tenant {
   id: string
@@ -200,7 +201,7 @@ export default function SuperAdmin() {
       setLoading(true)
       setError(null)
       
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       const headers = getAuthHeaders()
 
@@ -242,7 +243,7 @@ export default function SuperAdmin() {
     try {
       setWebhookLoading(true)
       setWebhookError(null)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const params = new URLSearchParams({ limit: '50', offset: String(offset) })
       if (tenantId) params.set('tenantId', tenantId)
       if (provider) params.set('provider', provider)
@@ -271,7 +272,7 @@ export default function SuperAdmin() {
 
     try {
       setCreatingTenant(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
@@ -303,7 +304,7 @@ export default function SuperAdmin() {
     if (!newBtId.trim() || !newBtLabel.trim()) { alert('ID and Label are required'); return }
     try {
       setCreatingBt(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -321,7 +322,7 @@ export default function SuperAdmin() {
     if (!bt) return
     setSavingBtPageConfig(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const existing = bt.config_defaults as any
       const isEditProductService = btPageConfig.pageId === 'edit-product'
       const updatedLabels = { ...(existing.labels ?? {}) }
@@ -360,7 +361,7 @@ export default function SuperAdmin() {
   async function handleSaveBtThemeConfig(bt: BusinessType) {
     setSavingBtTheme(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const existing = bt.config_defaults as any
       const updated = {
         ...existing,
@@ -385,7 +386,7 @@ export default function SuperAdmin() {
   async function handleSaveBtFrontPage(bt: BusinessType) {
     setSavingBtFrontPage(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const existing = bt.config_defaults as any
       const updated = { ...existing, frontPageKey: btFrontPageKey || null }
       const res = await fetch(`${base}/api/super-admin`, {
@@ -425,7 +426,7 @@ export default function SuperAdmin() {
     }
     try {
       setSavingBt(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -439,7 +440,7 @@ export default function SuperAdmin() {
   }
 
   async function handleToggleBusinessType(id: string, isActive: boolean) {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const action = isActive ? 'deactivateBusinessType' : 'activateBusinessType'
     await fetch(`${base}/api/super-admin`, {
       method: 'POST', headers: getAuthHeaders(),
@@ -451,7 +452,7 @@ export default function SuperAdmin() {
   async function handleSaveTenantBusinessType(tenantId: string) {
     try {
       setSavingTenantBt(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST', headers: getAuthHeaders(),
         body: JSON.stringify({ action: 'updateTenantBusinessType', tenantId, businessType: editingTenantBtValue })
@@ -482,7 +483,7 @@ export default function SuperAdmin() {
 
     try {
       setCreatingUser(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
@@ -518,7 +519,7 @@ export default function SuperAdmin() {
     try {
       setDeletingUserId(user.id)
       setConfirmDeleteUser(null)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -539,7 +540,7 @@ export default function SuperAdmin() {
   async function handleToggleUserStatus(userId: string, currentlyActive: boolean) {
     try {
       setTogglingUserId(userId)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
@@ -584,7 +585,7 @@ export default function SuperAdmin() {
       setManagingTenantId(tenant.id)
       setManagingTenantName(tenant.name)
       
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(
         `${base}/api/super-admin?action=getTenantFeatures&tenantId=${tenant.id}`,
         { headers: getAuthHeaders() }
@@ -620,7 +621,7 @@ export default function SuperAdmin() {
     
     try {
       setSavingFeatures(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
@@ -687,7 +688,7 @@ export default function SuperAdmin() {
     setEditingSmsPricePerUnit('')
     setEditingStripeItemId('')
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const headers = { ...getAuthHeaders(), 'X-Active-Tenant': tenant.id } as Record<string, string>
       delete headers['x-active-tenant']
       const res = await fetch(`${base}/api/get-sms-usage`, { headers })
@@ -707,7 +708,7 @@ export default function SuperAdmin() {
     setSpecialThemeOverrideSkin('')
     setSpecialThemeOverrideMode('dark')
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res  = await fetch(`${base}/api/super-admin?action=getUiConfig&tenantId=${tenant.id}`, { headers: getAuthHeaders() })
       const data = await res.json()
       setSpecialPaymentProvidersDisabled(data.uiConfig?.special?.paymentProvidersDisabled ?? false)
@@ -722,7 +723,7 @@ export default function SuperAdmin() {
     const editedTenantId = managingSpecialTenantId
     try {
       setSavingSpecial(true)
-      const base   = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base   = API_BASE
       const getRes = await fetch(`${base}/api/super-admin?action=getUiConfig&tenantId=${editedTenantId}`, { headers: getAuthHeaders() })
       const current = await getRes.json()
       const existingTheme = { ...((current.uiConfig || {}).theme || {}) }
@@ -785,7 +786,7 @@ export default function SuperAdmin() {
     if (!managingGeoTenantId) return
     try {
       setSavingGeo(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -815,7 +816,7 @@ async function handleSaveStripeCustomerId() {
   if (!managingStripeId) return
   try {
     setSavingStripeCustomerId(true)
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/super-admin`, {
       method: 'POST',
       headers: getAuthHeaders(),
@@ -859,7 +860,7 @@ async function handleSaveStripeCustomerId() {
       setLoadingQuotas(true)
       setManagingQuotaTenantId(tenant.id)
       setManagingQuotaTenantName(tenant.name)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(
         `${base}/api/super-admin?action=getSubscriptionQuotas&tenantId=${tenant.id}`,
         { headers: getAuthHeaders() }
@@ -884,7 +885,7 @@ async function handleSaveStripeCustomerId() {
     if (!managingQuotaTenantId) return
     try {
       setSavingQuotas(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const quotas = Object.entries(quotaValues).map(([moduleId, maxUsers]) => ({ moduleId, maxUsers }))
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
@@ -910,7 +911,7 @@ async function handleSaveStripeCustomerId() {
 
   async function openManageIcons(tenant: Tenant) {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(
         `${base}/api/tenant-icons?tenant_id=${tenant.id}`,
         { headers: getAuthHeaders() }
@@ -933,7 +934,7 @@ async function handleSaveStripeCustomerId() {
     
     try {
       setSavingAppName(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       
       const res = await fetch(`${base}/api/tenant-icons`, {
         method: 'PUT',
@@ -966,7 +967,7 @@ async function handleSaveStripeCustomerId() {
     if (!managingIconsTenantId) return
     try {
       setSavingTenantName(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -1001,7 +1002,7 @@ async function handleSaveStripeCustomerId() {
       reader.onload = async () => {
         const base64 = reader.result as string
         
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/tenant-icons`, {
           method: 'POST',
           headers: {
@@ -1037,7 +1038,7 @@ async function handleSaveStripeCustomerId() {
     if (!confirm(`Delete ${iconType} icon?`)) return
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(
         `${base}/api/tenant-icons?tenant_id=${managingIconsTenantId}&icon_type=${iconType}`,
         {

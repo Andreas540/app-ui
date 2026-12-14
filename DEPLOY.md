@@ -118,11 +118,13 @@ Two things come with every reset:
 Reset only when a test needs current data. A month-old copy of the customers and
 orders exercises a new feature just as well.
 
-**Local `npm run dev` talks to production.** Every API call falls back to
-`import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''`, repeated in
-about 15 files. Local development therefore reads and writes the production
-database today. Pointing it at staging means replacing that literal with a Vite
-env var (`VITE_API_BASE`) across those files — worth doing, not yet done.
+**Local `npm run dev` talks to staging.** Every API call goes through `API_BASE`
+(`src/lib/apiBase.ts`). In deployed builds it is `''`, so each site calls its own
+functions and database. In local dev it is `VITE_API_BASE` from `.env`, defaulting
+to `https://staging--data-entry-beta.netlify.app`, so local work reads and writes the
+staging database. To work against production on purpose, set
+`VITE_API_BASE=https://data-entry-beta.netlify.app` in `.env`, restart `npm run dev`,
+and remove it again afterwards. You may need to log in again after switching.
 
 ## Netlify environment variables
 

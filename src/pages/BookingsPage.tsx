@@ -5,6 +5,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface BookingRow {
   id: string
@@ -19,7 +20,7 @@ interface BookingRow {
 }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 const STATUS_COLORS: Record<string, string> = {

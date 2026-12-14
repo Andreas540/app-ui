@@ -9,6 +9,7 @@ import { buildGroupOptions } from '../lib/productOptions'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import SearchOrdersCard from '../components/SearchOrdersCard'
+import { API_BASE } from '../lib/apiBase'
 
 type Supplier = { id: string; name: string }
 type Product  = { id: string; name: string; category: string; variant?: string | null; sku?: string | null; product_category?: string | null }
@@ -63,7 +64,7 @@ export default function NewOrderSupplier() {
     (async () => {
       try {
         setLoading(true); setErr(null)
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 
         const [sRes, pRes] = await Promise.allSettled([
   fetch(`${base}/api/suppliers`, {
@@ -112,7 +113,7 @@ export default function NewOrderSupplier() {
         setLines(prev => prev.map((l,i)=> i===lineIdx ? { ...l, lastCost: null } : l))
         return
       }
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const url = new URL(`${base}/api/order-supplier`, window.location.origin)
       url.searchParams.set('fn', 'last-cost')
       url.searchParams.set('supplier_id', supplier_id)
@@ -153,7 +154,7 @@ export default function NewOrderSupplier() {
   // Fetch POs for the selected supplier
   useEffect(() => {
     if (!supplierId) { setPos([]); return }
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/.netlify/functions/purchase-orders?supplier_id=${supplierId}`, {
       cache: 'no-store',
       headers: getAuthHeaders(),
@@ -185,7 +186,7 @@ export default function NewOrderSupplier() {
     if (!canSave) { alert(t('supplierOrders.alertCanSave')); return }
     try {
       setSaving(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       const cleanLines = lines
         .filter(l => l.product_id && /^[1-9]\d*$/.test(l.qty) && l.cost !== '' && /^-?\d+(\.\d{1,3})?$/.test(l.cost))

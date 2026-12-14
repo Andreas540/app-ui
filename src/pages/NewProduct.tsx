@@ -13,6 +13,7 @@ import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 interface HistoricalCost {
   product_id: string
@@ -125,7 +126,7 @@ export default function NewProduct() {
     try {
       if (!quiet) setLoadingHistorical(true)
 
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       const res = await fetch(`${base}/api/product-cost-history`, {
         headers: getAuthHeaders(),

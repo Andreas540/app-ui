@@ -22,6 +22,7 @@ import TenantAdminProductSettingsTab from './TenantAdminProductSettingsTab'
 import TenantAdminOrderPageTab from './TenantAdminOrderPageTab'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { logPageView } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 interface TenantUser {
   id: string
@@ -227,7 +228,7 @@ export default function TenantAdmin() {
       setLoading(true)
       setError(null)
 
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 
@@ -296,7 +297,7 @@ export default function TenantAdmin() {
     if (!managingGeoUserId) return
     try {
       setSavingGeo(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
       const res = await fetch(`${base}/api/tenant-admin`, {
@@ -332,7 +333,7 @@ export default function TenantAdmin() {
     setSavingPinLock(true)
     setPinLockMsg(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
       const res = await fetch(`${base}/api/tenant-admin`, {
@@ -368,7 +369,7 @@ export default function TenantAdmin() {
 
     try {
       setSavingFeatures(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 
@@ -408,7 +409,7 @@ export default function TenantAdmin() {
   async function handleToggleUserStatus(userId: string, currentlyActive: boolean) {
     try {
       setTogglingUserId(userId)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 
@@ -445,7 +446,7 @@ export default function TenantAdmin() {
     setInvLoading(true)
     setInvRows([])
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
       const [y, m] = month.split('-').map(Number)
@@ -500,7 +501,7 @@ export default function TenantAdmin() {
     setAccLoading(true)
     setAccRows([])
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
       const res = await fetch(`${base}/api/accounting-export?month=${month}`, {
@@ -601,7 +602,7 @@ export default function TenantAdmin() {
 
   async function loadInvoiceConfig() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
       const res = await fetch(`${base}/api/tenant-admin?action=getInvoiceConfig`, {
@@ -654,7 +655,7 @@ export default function TenantAdmin() {
   async function handleSaveInvoiceConfig() {
     setSavingInvoice(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
       const res = await fetch(`${base}/api/tenant-admin`, {
@@ -681,7 +682,7 @@ export default function TenantAdmin() {
   async function handleManageSubscription() {
     try {
       setLoadingPortal(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 
@@ -733,7 +734,7 @@ export default function TenantAdmin() {
 
     try {
       setCreatingUser(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 
@@ -1657,7 +1658,7 @@ export default function TenantAdmin() {
                             style={{ height: 28, padding: '0 12px', fontSize: 12 }}
                             onClick={async () => {
                               try {
-                                const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+                                const base = API_BASE
                                 const token = localStorage.getItem('authToken')
                                 const activeTenantId = localStorage.getItem('activeTenantId')
                                 const res = await fetch(`${base}/api/invoices?id=${r.id}`, {

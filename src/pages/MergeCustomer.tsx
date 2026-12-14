@@ -6,9 +6,10 @@ import { listCustomersWithOwed, fetchCustomerDetail, getAuthHeaders } from '../l
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 interface CustomerRow { id: string; name: string }

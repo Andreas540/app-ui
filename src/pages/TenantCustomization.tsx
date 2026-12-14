@@ -8,8 +8,9 @@ import {
   SUPPLIER_PAYMENT_TYPES, SUPPLIER_PAYMENT_TYPES_COP, SUPPLIER_PAYMENT_TYPES_SEK,
 } from '../lib/api'
 import { defaultConfig } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
-const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const base = API_BASE
 const H = 40 // control height
 
 type Section = 'terminology' | 'payments' | 'booking' | 'orders' | 'new-order' | 'welcome' | 'ui-info' | 'ui-nav' | 'dashboard' | 'customer-detail'

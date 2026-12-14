@@ -13,6 +13,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 type OrderRef = { order_id: string; order_no: number; qty: number }
 
@@ -236,7 +237,7 @@ export default function Warehouse() {
   }
 
   const openSupplierOrder = async (orderId: string) => {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/order-supplier?id=${orderId}`, { headers: getAuthHeaders() })
     const data = await res.json()
     if (!res.ok) return
@@ -323,7 +324,7 @@ export default function Warehouse() {
 
   async function loadInventory() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/warehouse-inventory`, {
         headers: getAuthHeaders(),
       })
@@ -596,7 +597,7 @@ export default function Warehouse() {
               if (Number.isFinite(laborCost)) laborCostToSend = laborCost
 
               try {
-                const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+                const base = API_BASE
                 const res = await fetch(`${base}/api/warehouse-add-manual`, {
                   method: 'POST',
                   headers: getAuthHeaders(),

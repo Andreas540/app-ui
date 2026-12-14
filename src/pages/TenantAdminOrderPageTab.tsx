@@ -8,9 +8,10 @@ import { useCurrency } from '../lib/useCurrency'
 import { OrderFormTab } from './TenantAdminCustomerOffersTab'
 import type { CustomerOption } from './TenantAdminCustomerOffersTab'
 import '../TenantAdmin.css'
+import { API_BASE } from '../lib/apiBase'
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 function sanitizeSlug(raw: string) {

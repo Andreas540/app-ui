@@ -7,8 +7,9 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import ProductDetailModal from './ProductDetailModal'
 import { getUserPref, getUserJsonPref, setUserPref } from '../lib/userPrefs'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 // Remembered per user in this browser (lib/userPrefs).
 const PREF_VIEW   = 'products_list_view'    // 'list' | 'grouped'

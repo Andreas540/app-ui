@@ -10,6 +10,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { COUNTRIES, buildPhone, parseStoredPhone, CURRENCY_TO_COUNTRY, type Country } from '../lib/countries'
 import { useLocale } from '../contexts/LocaleContext'
+import { API_BASE } from '../lib/apiBase'
 
 export default function EditCustomer() {
   const { t, i18n } = useTranslation()
@@ -26,7 +27,7 @@ export default function EditCustomer() {
   const [customerLink, setCustomerLink]       = useState<string | null>(null)
   const [copied, setCopied]                   = useState(false)
 
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
 
   async function generateLink() {
     if (!id) return

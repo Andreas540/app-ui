@@ -5,6 +5,7 @@ import { todayYMD, formatLongDate, clockMinutes, isOvernight, formatShiftEnd } f
 import { DateInput } from '../components/DateInput'
 import { TimeField, parseTime } from '../components/TimeField'
 import { SectionHeader } from '../components/SectionHeader'
+import { API_BASE } from '../lib/apiBase'
 
 type Employee = {
   id: string
@@ -164,7 +165,7 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
   const skipDayPrefillRef = useRef(false)
 
   function apiBase() {
-    return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    return API_BASE
   }
 
   function headersFor(mode: 'app' | 'employee') {

@@ -16,6 +16,7 @@ import {
   YAxis,
   LabelList,
 } from 'recharts'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Picker style & components ─────────────────────────────────────────────────
 
@@ -77,7 +78,7 @@ export async function fetchRpsData(
   from?: string, to?: string, period: 'month' | 'year' = 'month',
   basis?: 'payment',
 ): Promise<RpsPoint[]> {
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
   const basisParam = basis === 'payment' ? '&basis=payment' : ''
   let params: string
   if (period === 'year') {

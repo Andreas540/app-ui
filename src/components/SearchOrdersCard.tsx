@@ -7,6 +7,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { supplierStatusLook } from '../lib/supplierOrderStatus'
 import SupplierOrderDetailModal from './SupplierOrderDetailModal'
 import SearchSupplierOrdersTab from './SearchSupplierOrdersTab'
+import { API_BASE } from '../lib/apiBase'
 
 type Supplier = { id: string; name: string }
 
@@ -53,7 +54,7 @@ type PurchaseOrder = {
 
 type Tab = 'po' | 'supplier'
 
-const BASE_ORDERS = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE_ORDERS = API_BASE
 
 interface SearchOrdersCardProps {
   suppliers?: Supplier[]
@@ -110,7 +111,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
   async function openOrderModal(orderId: string, supplierName: string) {
     setModalLoadingId(orderId)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/order-supplier?id=${orderId}`, {
         cache: 'no-store',
         headers: getAuthHeaders(),
@@ -147,7 +148,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
     fetchedRef.current = true
     setPosLoading(true)
     setPosErr(null)
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/.netlify/functions/purchase-orders`, {
       cache: 'no-store',
       headers: getAuthHeaders(),

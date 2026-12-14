@@ -1,13 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 type Entity = 'customer' | 'partner'
 type BaseSort = 'name' | 'owed'
 
 interface Row { id: string; name: string; sort_order?: number | null; hidden?: boolean }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function SortingSettings({ entity }: { entity: Entity }) {
   const { t } = useTranslation()

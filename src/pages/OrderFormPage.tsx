@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Vibrant } from 'node-vibrant/browser'
 import { Lightbox } from '../components/Lightbox'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Inline translations ───────────────────────────────────────────────────────
 
@@ -81,7 +82,7 @@ function resolveLang(param: string | null): Lang {
 
 type Product = { id: string; name: string; price_amount: number; has_image?: boolean; image_version?: number }
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 export default function OrderFormPage() {
   const { token } = useParams<{ token: string }>()

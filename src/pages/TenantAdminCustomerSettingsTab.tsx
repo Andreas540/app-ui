@@ -6,6 +6,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import SortingSettings from '../components/SortingSettings'
+import { API_BASE } from '../lib/apiBase'
 
 interface CustomerRow {
   id: string
@@ -19,7 +20,7 @@ type CustomerSubTab = 'hide-delete' | 'shipping' | 'sorting'
 type ShippingTarget = 'all' | 'direct' | 'partner' | 'custom'
 type CostOption = 'history' | 'next' | 'specific'
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 export default function TenantAdminCustomerSettingsTab({ initialSubTab }: { initialSubTab?: CustomerSubTab }) {
   const { t } = useTranslation()
   const { fmtInput, parseAmount } = useCurrency()

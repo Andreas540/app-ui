@@ -16,6 +16,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 const LS_COLS = 'simulations_cols'
 
@@ -28,7 +29,7 @@ async function fetchFactorData(
   to?: string,
   period: 'month' | 'year' = 'month',
 ): Promise<FactorRow[]> {
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
   let params = `factor=${factor}&period=${period}`
   if (from && to) params += `&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
   const res = await fetch(`${base}/api/sim-factors?${params}`, {

@@ -10,6 +10,7 @@ import { buildGroupOptions } from '../lib/productOptions'
 import { formatDate, todayYMD } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { supplierStatusLook } from '../lib/supplierOrderStatus'
+import { API_BASE } from '../lib/apiBase'
 
 interface PurchaseOrderModalProps {
   isOpen: boolean
@@ -138,7 +139,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   async function loadPos() {
     setPosLoading(true)
     setPosErr(null)
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     try {
       const r = await fetch(`${base}/.netlify/functions/purchase-orders?supplier_id=${supplierId}`, {
         cache: 'no-store',
@@ -223,7 +224,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
 
     setSaving(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/.netlify/functions/purchase-orders`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -259,7 +260,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   async function fetchAndOpenDoc(poId: string) {
     setDocLoadingId(poId)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/.netlify/functions/purchase-orders?action=get_doc&id=${poId}`, {
         headers: getAuthHeaders(),
       })
@@ -313,7 +314,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
 
     setEditSaving(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/.netlify/functions/purchase-orders`, {
         method: 'PUT',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -347,7 +348,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   async function openOrderModal(orderId: string, sName: string) {
     setModalLoadingId(orderId)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/order-supplier?id=${orderId}`, {
         cache: 'no-store',
         headers: getAuthHeaders(),

@@ -5,8 +5,9 @@ import { deliveryVisual } from '../lib/delivery'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import OrderDetailModal from './OrderDetailModal'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 type OrderRow = {
   id: string

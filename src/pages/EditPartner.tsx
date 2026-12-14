@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 export default function EditPartner() {
   const { t } = useTranslation()
@@ -27,7 +28,7 @@ export default function EditPartner() {
         if (!id) { setErr('Missing id'); setLoading(false); return }
         setLoading(true); setErr(null)
         
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, { 
   cache: 'no-store',
   headers: getAuthHeaders(),
@@ -60,7 +61,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
     if (!name.trim()) { alert(t('partners.alertNameRequired')); return }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 const res = await fetch(`${base}/api/partner`, {
   method: 'PUT',
   headers: getAuthHeaders(),

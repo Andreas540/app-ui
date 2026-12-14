@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 type MaterialProduct = { id: string; name: string; category: string; cost?: number | null }
 
@@ -23,7 +24,7 @@ type Bom = {
   items: BomItem[]
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminRecipesTab() {
   const { t } = useTranslation()

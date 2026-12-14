@@ -93,9 +93,10 @@ import TimelineOverviewPage from './pages/TimelineOverviewPage'
 import BizWizPage from './pages/BizWizPage'
 import SimulationsPage from './pages/SimulationsPage'
 import Search from './pages/Search'
+import { API_BASE } from './lib/apiBase'
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 export default function App() {

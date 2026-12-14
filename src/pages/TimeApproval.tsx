@@ -12,6 +12,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
 import { RefreshIcon } from '../components/RefreshIcon'
 import { SectionHeader } from '../components/SectionHeader'
+import { API_BASE } from '../lib/apiBase'
 
 type PeriodMode = 'day' | 'week' | 'month'
 const WEEKS_BACK = 13
@@ -152,7 +153,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
   // without anyone logging in again.
   async function loadDefaultSort() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/time-entries?approval_sort=true`, { headers: getAuthHeaders() })
       if (!res.ok) return
       const data = await res.json()
@@ -163,7 +164,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
 
   async function loadMyExclusions() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/time-entries?my_exclusions=true`, { headers: getAuthHeaders() })
       if (!res.ok) return
       const data = await res.json()
@@ -183,7 +184,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
 
   async function loadEmployees() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/employees?active=true`, {
         headers: getAuthHeaders(),
       })
@@ -201,7 +202,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
   try {
     setLoading(true)
     setErr(null)
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     
     // The window is resolved from the period picker (or the custom range) in one
     // place, so the fetch just uses it.
@@ -237,7 +238,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
 
   async function handleApprove(entryId: string) {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/time-entries-approve`, {
         method: 'POST',
         headers: {
@@ -267,7 +268,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
     }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/time-entries-approve`, {
         method: 'POST',
         headers: {
@@ -303,7 +304,7 @@ const [periodMode, setPeriodMode] = useState<PeriodMode>('week')
     }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       
       for (const id of selectedIds) {
         await fetch(`${base}/api/time-entries-approve`, {

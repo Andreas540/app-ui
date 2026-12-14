@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { getInventoryMode, type InventoryMode } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 interface InventoryRow {
   product_id: string
@@ -12,7 +13,7 @@ interface InventoryRow {
   qty: number
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminInventoryTab() {
   const { t } = useTranslation()
