@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/92_branches.sql` — branch model step 1: `branches` table + nullable `branch_id` on 57 tables (no rows, nothing reads it yet). Run on staging first, then production before go-live.
 
 **Applied to production:**
 - Believed current through `db/91_supplier_order_tracking_number.sql`.

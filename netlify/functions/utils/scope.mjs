@@ -1,0 +1,62 @@
+// netlify/functions/utils/scope.mjs
+//
+// The one place that decides WHOSE data a request may touch: which account, and
+// which branches inside it. Branch model step 1 (.claude/docs/branch-model.md),
+// and the shared helper the tenant-isolation plan calls withTenant().
+//
+// New code should filter through this instead of writing `tenant_id = ...` by hand:
+//
+//   const scope = await resolveScope({ sql, event })
+//   if (scope.error) return cors(scope.status, { error: scope.error })
+//   const rows = await sql`SELECT ... FROM orders o WHERE ${scopeFilter(sql, scope, 'o')}`
+//
+// Inserts take the account from scope.tenantId, and (once branches are live) the
+// branch from the form, never from a default.
+//
+// Today, with no branch access rows yet (user_branches arrives in step 3), every
+// user spans all branches: branchIds is null and scopeFilter adds only the account
+// filter, so a query written with it returns exactly what it returns today.
+
+import { resolveAuthz } from './auth.mjs'
+
+/** Table aliases and column names that may be interpolated raw. */
+const IDENT_RE = /^[a-z_][a-z0-9_]*$/
+
+/**
+ * Resolve the request's scope from the session, never from the request body.
+ *
+ * Returns { authz, tenantId, branchIds } or { error, status }.
+ * branchIds: null = every branch of the account; an array = only those branches.
+ * Requests with no account selected (SuperAdmin global mode) are refused: a scoped
+ * query without an account has no meaning.
+ */
+export async function resolveScope({ sql, event }) {
+  const authz = await resolveAuthz({ sql, event })
+  if (authz.error) return { error: authz.error, status: 403 }
+  if (!authz.tenantId) return { error: 'No tenant selected', status: 400 }
+  return { authz, tenantId: authz.tenantId, branchIds: null }
+}
+
+/**
+ * The WHERE fragment for a branch-scoped table: account always, branch when the
+ * user is limited to some branches.
+ *
+ *   scopeFilter(sql, scope, 'o')  ->  o.tenant_id = $1 [AND o.branch_id = ANY($2)]
+ *
+ * alias: the table alias in the query ('' for an unaliased single table).
+ * opts.branch: false for an account-level table (products, suppliers, ...) that has
+ *   no branch_id; only the account filter is applied.
+ */
+export function scopeFilter(sql, scope, alias = '', { branch = true } = {}) {
+  if (!scope?.tenantId) throw new Error('scopeFilter: scope has no tenantId')
+  if (alias && !IDENT_RE.test(alias)) throw new Error(`scopeFilter: bad alias "${alias}"`)
+  const col = name => sql.unsafe(alias ? `${alias}.${name}` : name)
+
+  const tenant = sql`${col('tenant_id')} = ${scope.tenantId}::uuid`
+  if (!branch || scope.branchIds == null) return tenant
+  if (!Array.isArray(scope.branchIds) || scope.branchIds.length === 0) {
+    // Limited to no branch at all: match nothing rather than everything
+    return sql`${tenant} AND FALSE`
+  }
+  return sql`${tenant} AND ${col('branch_id')} = ANY(${scope.branchIds}::uuid[])`
+}
