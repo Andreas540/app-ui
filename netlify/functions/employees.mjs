@@ -338,7 +338,7 @@ if (salaryProvided) {
         ${TENANT_ID},
         ${id},
         ${newSalaryNum},
-        (('1970-01-01'::date)::timestamp AT TIME ZONE 'America/New_York')
+        (('1970-01-01'::date)::timestamp AT TIME ZONE tz_for(${TENANT_ID}::uuid, (SELECT branch_id FROM employees WHERE id = ${id}::uuid)))
       )
     `
   } else {
@@ -351,7 +351,7 @@ if (salaryProvided) {
           ${TENANT_ID},
           ${id},
           ${newSalaryNum},
-          ((${effective_date}::date)::timestamp AT TIME ZONE 'America/New_York')
+          ((${effective_date}::date)::timestamp AT TIME ZONE tz_for(${TENANT_ID}::uuid, (SELECT branch_id FROM employees WHERE id = ${id}::uuid)))
         )
       `
     } else {
