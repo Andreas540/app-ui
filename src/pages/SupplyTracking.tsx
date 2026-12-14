@@ -42,8 +42,6 @@ type Order = {
 
 type Status = 'all' | SupplierOrderStatus
 type SortCol = 'date' | 'no' | 'supplier'
-/** The sort dropdown on narrow screens: column_direction. */
-const SORT_OPTIONS = ['date_desc', 'date_asc', 'no_desc', 'no_asc', 'supplier_asc', 'supplier_desc'] as const
 
 /** Fully received: all of the line's quantity is in. */
 const lineReceived = (l: Line) => Number(l.qty_received) >= Number(l.qty)
@@ -220,22 +218,10 @@ export default function SupplyTracking() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+      {/* Search and Clear a quarter of the width each: together as wide as Date from */}
+      <div className="supply-track__actions">
         <button type="button" className="primary" onClick={() => load(buildUrl())}>{t('orderSearch.search')}</button>
         <button type="button" onClick={clear}>{t('orderSearch.clear')}</button>
-        {/* Narrow screens have no sortable column headers: sort here instead */}
-        <select
-          className="supply-track__narrow-only"
-          aria-label={t('supplyTracking.sortBy')}
-          value={`${sortCol}_${sortDir}`}
-          onChange={e => {
-            const [c, d] = e.target.value.split('_') as [SortCol, 'asc' | 'desc']
-            setSortCol(c); setSortDir(d)
-          }}
-          style={{ width: 'auto', minWidth: 0, flex: '1 1 0' }}
-        >
-          {SORT_OPTIONS.map(v => <option key={v} value={v}>{t(`supplyTracking.sort_${v}`)}</option>)}
-        </select>
       </div>
 
       <label className="check-row" style={{ marginBottom: 14 }}>
@@ -265,11 +251,11 @@ export default function SupplyTracking() {
                 <th className="supply-track__th supply-track__narrow">{t('supplyTracking.order')}</th>
                 <th className="supply-track__th supply-track__num">
                   <span className="supply-track__wide">{t('supplyTracking.orderedQty')}</span>
-                  <span className="supply-track__narrow">{t('supplyTracking.orderedShort')}</span>
+                  <span className="supply-track__narrow">{t('supplyTracking.ordered')}</span>
                 </th>
                 <th className="supply-track__th supply-track__num">
                   <span className="supply-track__wide">{t('supplyTracking.deliveredQty')}</span>
-                  <span className="supply-track__narrow">{t('supplyTracking.deliveredShort')}</span>
+                  <span className="supply-track__narrow">{t('supplyTracking.delivered')}</span>
                 </th>
               </tr>
             </thead>
@@ -287,11 +273,11 @@ export default function SupplyTracking() {
                     <td className="supply-track__wide">{badge(o)}</td>
                     {/* Narrow screens: the same, stacked in one column */}
                     <td className="supply-track__narrow supply-track__stack">
-                      <div>{o.supplier_name ?? '—'}</div>
-                      <div className="supply-track__meta">
-                        <span>#{o.order_no}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}</span>
+                      <div className="supply-track__row1">
+                        <span>{o.supplier_name ?? '—'}</span>
                         {badge(o)}
                       </div>
+                      <div className="supply-track__meta">#{o.order_no}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}</div>
                     </td>
                     <td className="supply-track__num">{fmtNumber(ordered)}</td>
                     <td className="supply-track__num">{fmtNumber(delivered)}</td>

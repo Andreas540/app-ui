@@ -1595,7 +1595,7 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
    product line, ordered vs delivered quantity. */
 .supply-track { width: 100%; border-collapse: collapse; font-size: 13px; }
 .supply-track__th {
-  font-size: 12px; font-weight: 600; color: var(--text-secondary); text-align: left;
+  font-size: 13px; /* same as the rows */ font-weight: 600; color: var(--text-secondary); text-align: left;
   padding: 4px 8px 4px 0; border-bottom: 1px solid var(--border); white-space: nowrap;
 }
 .supply-track__th--sort { cursor: pointer; user-select: none; }
@@ -1613,22 +1613,28 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 
 /* Two layouts in one table: all columns from tablet width up (__wide), and on
    phones four columns with the order's details stacked (__narrow). */
-.supply-track__narrow, .supply-track__narrow-only { display: none; }
+.supply-track__narrow { display: none; }
 .supply-track__stack { font-weight: 600; }
-.supply-track__meta {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px;
-  font-size: 12px; font-weight: 400; color: var(--text-secondary);
-}
+.supply-track__row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.supply-track__meta { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .supply-track__line td.supply-track__line-label { padding-left: 12px; }
 @media (max-width: 767px) {
   .supply-track__wide { display: none; }
   td.supply-track__narrow, th.supply-track__narrow { display: table-cell; }
   span.supply-track__narrow { display: inline; }
-  .supply-track__narrow-only { display: block; }
+  /* Symbol and quantities on the first line (supplier + badge), not centred
+     between it and the order # / date line below */
+  .supply-track__head td { vertical-align: top; line-height: 20px; }
+  .supply-track__row1 { min-height: 20px; }
 }
 
+/* Search / Clear: the same 4-column grid as the fields above (two fields of two
+   columns each), so the two buttons together are as wide as Date from */
+.supply-track__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.supply-track__actions > button { min-width: 0; }
+
 /* Supply order status badge (as on Supplier detail); background colour per status */
-.supply-badge { color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 400; white-space: nowrap; }
+.supply-badge { display: inline-block; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 12px; line-height: 16px; font-weight: 400; white-space: nowrap; }
 .supply-badge--plain { font-size: 12px; font-weight: 400; white-space: nowrap; }
 
 /* Legend for the supply order status symbols (Supply tracking) */
