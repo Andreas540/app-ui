@@ -1,0 +1,386 @@
+# Branch Model
+
+Dec 14, 2026 · Andreas · Source: https://claude.ai/artifact/WNBu42EoT6HAxAXTtA1eC8 (this file is an export; edit the doc, then re-export)
+
+Running one business as several branches inside a single account: each branch with its own payroll, inventory and numbers, with group-level visibility across all of them.
+
+## Why branches rather than separate accounts
+
+The business runs several branches that each need their own payroll, inventory and numbers, while the owner needs one combined view across all of them — and customers occasionally need to move from one branch to another.
+
+Separate accounts cannot do that. Each account is sealed off from the others, so there is no group view to build a combined P&L from, and moving a customer means physically migrating their rows between accounts. That migration is the problem: a customer's orders point at products, employees and price lists by id, and those ids belong to the old account. The foreign keys in this schema are on `id` alone, not on `(tenant_id, id)`, so a moved row keeps a valid-looking pointer into the account it left. Nothing errors. The data is simply wrong, quietly, until someone opens a report.
+
+Putting branches inside a single account inverts both problems:
+
+- **The group view is the default.** A report with no branch filter is the combined report. It isn't a feature to build.
+- **Moving a customer is `UPDATE customers SET branch_id = …`.** One column, reversible, no id rewriting, nothing to migrate.
+
+The decisive property is that it can be introduced without a cutover. Add `branch_id`, backfill every existing row to one branch, and the app behaves exactly as it does today — one branch is indistinguishable from no branches. The second branch gets created when a second branch actually opens. There is no moment where the change either works or data is lost, which is not true of any migration-based alternative.
+
+Throughout this document, **account** means one row in `tenants` and one `tenant_id`; **branch** means a new division inside it, carried by a new `branch_id` column. Account-level isolation is unchanged — branches are a second dimension inside one account, not a replacement for the first.
+
+## The model
+
+**Branches own their operations; the catalog is shared once.** One account keeps one `tenant_id`; `branch_id` is added to everything operational.
+
+```
+One account, one tenant_id
+┌──────────────────────────────────────────────────────────────────────┐
+│ Shared across all branches, no branch_id                             │
+│   products · categories · cost history · suppliers · services ·      │
+│   BOMs · templates                                                   │
+│   account settings · feature set · languages · billing ·            │
+│   security policy · users                                            │
+└──────────────────────────────────────────────────────────────────────┘
+        │                         │                        │
+┌───────────────────┐   ┌───────────────────┐   ┌───────────────────┐
+│ Miami             │   │ Jersey            │   │ Any further branch│
+│ inventory · stock │   │ inventory · stock │   │ same structure,   │
+│ employees · time ·│   │ employees · time ·│   │ added whenever    │
+│   payroll         │   │   payroll         │   │ one opens         │
+│ orders · customers│   │ orders · customers│   │                   │
+│ costs · cash ·    │   │ costs · cash ·    │   │                   │
+│   counters        │   │   counters        │   │                   │
+│ timezone · theme  │   │ timezone · theme  │   │                   │
+└───────────────────┘   └───────────────────┘   └───────────────────┘
+```
+
+The catalog sits above the branches and is maintained once; each branch owns its own stock, people, money and numbers. Branches draw on the shared layer, never on each other.
+
+### Which tables get `branch_id`
+
+| Area | Tables |
+| --- | --- |
+| Sales | `orders`, `order_items`, `payments`, `payment_transactions`, `order_payment_links` |
+| Customers | `customers`, `bookings`, `contact_messages` |
+| People and payroll | `employees`, `time_entries`, `salary_cost_history`, `employee_sessions` |
+| Production | `labor_production`, `unit_coverage` |
+| Inventory | `inventory_units`, `warehouse_deliveries` |
+| Money | `cash_transactions`, `costs`, `costs_recurring`, `supplier_payments` |
+| Purchasing | `purchase_orders`, `orders_suppliers`, `order_supplier_stage_events` |
+| Numbering | `order_counters`, `tenant_order_counters` |
+
+**Stays shared, no `branch_id`:** `products`, `product_categories`, `product_cost_history`, `product_boms`, `suppliers`, `services`, `message_templates`, `users`, `tenant_memberships`, `tenant_billing_settings`.
+
+Two cases need a decision rather than a default. **Partners** — the partner record is probably shared like a supplier, while `partner_payments` and `partner_to_partner_debt_payments` are money and therefore branch-scoped. **POS** — `pos_locations` already holds one row per provider location, so mapping each POS location to a branch is a two-column join and POS sales land in the right branch's numbers without extra plumbing.
+
+The POS tables sit in their own `pos` schema: `pos.pos_locations` plus `pos_catalog`, `pos_categories`, `pos_inventory`, `pos_item_cost`, `pos_order_items` and `pos_payments`. The location-to-branch join covers them all.
+
+### Tables not yet placed
+
+About 40 account tables were missing from the lists above (checked against the schema on 2026-12-14). Most follow their parent or are clearly shared; these are the proposed placements, to confirm before step 1.
+
+| Table | Proposed scope | Why |
+| --- | --- | --- |
+| `customer_notes`, `customer_messages`, `customer_message_notifications`, `customer_links`, `customer_payment_tokens` | Inherit from the customer | Part of the relationship; move with the customer |
+| `customer_product_offers`, `customer_service_offers`, `customer_service_availability` | Inherit from the customer | Customer-specific pricing; "always moves" in the transfer list |
+| `returns`, `return_items`, `return_partner_adjustments`, `invoices`, `payment_obligations`, `order_delivery_events`, `order_partners` | Inherit from the order | Money and delivery sit with the order they belong to |
+| `order_items_suppliers`, `purchase_order_items` | Inherit from the supply or purchase order | Lines follow their header |
+| `booking_participants`, `booking_customer_links` | Inherit from the booking | Part of the booking |
+| `time_entry_breaks` | Inherit from the time entry | Part of the shift |
+| `cash_transaction_log` | Inherit from the cash entry | Audit trail of that entry |
+| `production_shortages` | Branch | Stock shortfall is per location |
+| `shipping_cost_history` | Shared | A product cost, like `product_cost_history` |
+| `tenant_customer_sort`, `tenant_partner_sort`, `tenant_hidden_customers`, `tenant_hidden_partners` | Decide | If customers are branch-scoped, the company order and hidden lists probably are too |
+| `tenant_hidden_products`, `tenant_custom_field_defs`, `employee_job_titles`, `reminder_rules`, `message_jobs` | Shared | Catalog and configuration |
+| `order_page_config`, `order_page_products`, `service_availability` | Decide | Does each branch get its own public order page and opening hours? |
+| `user_list_sort` | Inherit from the listed item | A person's own drag order; rows follow the customer, partner or order they sort |
+| `ai_usage_log`, `usage_snapshots_monthly`, `tenant_module_quotas`, `tenant_payment_providers`, `provider_connections`, `sync_runs`, `webhook_events`, `terminal_callbacks`, `external_events` | Shared | Billing, integrations and system logs |
+
+Features added after this document was written (Pending orders, Supply tracking, the external employee pages, personal drag sorting, the cash change log) need no change to the model. Their lists take the branch filter like any other page.
+
+## Access: two independent axes
+
+Keep *what* a person can do separate from *where* they can do it. Access today is account × role × features, resolved in `resolveAuthz` from `tenant_memberships.role` and `tenant_memberships.features`. Branch is added as a third thing, but deliberately not as a third dimension of the same grid:
+
+- **Features** — which modules and pages a person can reach. Stays account-level. One feature set per person.
+- **Branch** — whose data they see. A new `user_branches(tenant_id, user_id, branch_id, role)` table.
+
+Keeping them independent is what stops the admin screen becoming a grid of every page against every branch. Per-branch feature overrides should wait until a real case demands them; one feature set scoped by branch covers nearly everything.
+
+A user with no rows in `user_branches`, or an account-level role, spans all branches. A user with one row is scoped to that branch.
+
+### A branch-only admin
+
+This works and falls out of the model: one row in `user_branches` with `role = 'admin'`. That person administers their own branch and sees only their own branch's data. It does require the admin settings to be split into two tiers, which the next section covers — without that split there is nothing for a branch admin to administer.
+
+The table shape is deliberately the same as the existing `time_approval_exclusions` table: account, user, a scoped entity, enforced server-side. The admin UI pattern, the save behaviour and the enforcement point all carry over.
+
+### Enforce it in the query, not the dropdown
+
+Branch scope has to be applied where the data is fetched. Hiding a branch from a picker is a convenience; it does nothing against a stale page, a direct URL carrying a record id, or a request built by hand. Every branch-scoped read and write resolves its permitted branches from `user_branches` server-side, the same way `tenant_id` is resolved from the session rather than taken from the request.
+
+## Settings: account-wide or per-branch
+
+The admin area splits into **Business settings** (account-wide, owner only) and **Branch settings** (per branch, visible to that branch's admin). Every column currently on `tenants` has to be placed in one tier or the other. This classification is the one piece of work here that can't be derived from the model — it has to be decided column by column.
+
+| Setting | Scope | Reasoning |
+| --- | --- | --- |
+| `business_type` | Account | One business, one vertical |
+| `features` | Account | Which modules the business has at all |
+| `default_language`, `available_languages` | Account | Staff-facing, follows the business |
+| `stripe_customer_id` | Account | One subscription, one bill |
+| `pin_lock_enabled`, `pin_length`, `idle_lock_minutes` | Account | Security policy shouldn't be weakened per branch |
+| `slug` | Account | Identifies the account |
+| `default_timezone` | **Branch** | Branches can be in different zones |
+| `ui_config` → theme keys only | **Branch** | Each branch keeps its own look |
+| `booking_slug` | **Branch** | Each branch takes its own bookings |
+| `default_shipping_method` | **Branch** | Operational, differs by location |
+| `default_customer_sort`, `default_partner_sort` | **Branch** | Operational preference |
+| Order counters | **Branch** | Each branch needs its own sequence |
+| `default_currency` | Decide | Account-level unless branches span countries |
+| `invoice_config` | Decide | Account-level unless invoices carry each branch's address |
+| `default_locale` | Decide | Follows default_currency: account-level unless branches span countries |
+| `idle_logout_minutes` | Account | Security policy, like the PIN lock |
+| `booking_payment_provider` | **Branch** | Goes with booking_slug |
+| `customer_sort_use_custom`, `partner_sort_use_custom` | **Branch** | Go with the default sorts above |
+| `break_flexible_enabled`, `break_fixed_minutes` | Decide | Payroll rule; per branch only if branches pay breaks differently |
+| `time_approval_sort`, `time_approval_sort_desc` | **Branch** | Operational preference |
+| Cash rights: `can_report_cash`, `can_edit_cash`, `can_view_earlier_cash` (on tenant_memberships) | Decide | Per person today; per branch only if someone reports cash at one branch but not another |
+
+`ui_config` is not one setting. It holds the whole tenant configuration: labels (what a customer or order is called), payment-type visibility, booking, invoice, page and dashboard setup, UI toggles, employee page settings and the theme. It has to be split key by key. Labels, payments and pages are most likely account-wide; only the theme keys are clearly per branch.
+
+### Theme
+
+The existing resolution chain in `src/lib/theme.ts` already has the right shape, so this is an insertion rather than a rebuild. Today it resolves `business_types.config_defaults.theme` policy → the account's `ui_config` → the user's own choice within that policy. Branch goes between account and user:
+
+```
+business_type defaults  →  account ui_config  →  branch ui_config  →  user's choice
+```
+
+So `coalesce(branch.ui_config, tenant.ui_config)` over the business-type defaults. Two branches with different skins is exactly what two accounts with different skins does today.
+
+Two things to get right:
+
+1. **`getScope()` must key on branch as well as account.** That function exists because one browser switching between accounts leaked a manually-chosen theme from one into another. Branch switching is the identical bug with a different name, and the stored keys (`app-theme:` and `app-theme-skin:`) need the branch in them.
+2. **The theme must re-apply on branch switch, not only at login.** Switching branch is an identity change in the same class as logging in as someone else. Applying branch state only on page load means a switch leaves the previous branch's theme on screen until a manual reload.
+
+### Timezone
+
+`default_timezone` becoming per-branch is the setting with the widest reach, because every date boundary in the app derives from it — what counts as today, which day a time entry lands on, where a daily total starts and ends. Branch timezone must be resolved at the same boundary the account timezone is resolved at now, and a report spanning branches in different zones needs an explicit decision about whose day it uses (covered under reporting below).
+
+**Hardcoded timezone in the database comes first.** About eight database objects are believed to still use `America/New_York` instead of the account timezone: the payroll triggers on time entries and salary history, order date-stamping and the POS views. Product cost and shipping cost were already fixed. Per-branch timezones cannot work until these read the branch's zone. This list comes from earlier notes, so it needs a live read-only check (`pg_proc`, `pg_views`) before the timezone step, not a reading of `db/`.
+
+## Customer visibility across branches
+
+Whether one branch can see another branch's customers is an explicit account setting, not a consequence of the model. It has two values:
+
+- **Branch-scoped** — a customer is visible only to their own branch. One branch cannot see, search or select another branch's customers. The group view still sees everything.
+- **Shared** — all customers are visible to every branch. `customers.branch_id` then means *who owns the relationship*, for reporting, and carries no access meaning.
+
+**Default: branch-scoped.** It is the restrictive choice, and it matches the reason for having branches at all — if every branch should see everything, the branch dimension is doing reporting work only. Loosening this later is easy; tightening it after people have spent months working in each other's customer lists is not.
+
+The setting has a knock-on that is easy to miss: **in branch-scoped mode the cross-branch order cannot arise.** A user in one branch has no way to reach another branch's customer, so a new order simply takes the active branch and there is nothing to override. The "which branch earns this order" question only exists in shared mode, where the answer is the branch doing the work — default to the active branch, show it on the form, allow an override.
+
+### The rule that makes moves safe
+
+In branch-scoped mode, moving a customer from one branch to the other would normally blind the losing branch to a customer it has real history with. The orders stay — they carry their own `branch_id` — so the revenue reports remain correct, but the customer record becomes unreachable and the name turns into a dead link in that branch's own order history.
+
+The fix is to split visibility from ownership:
+
+> A branch can see a customer if it **owns** them **or has transacted with** them.
+
+Ownership governs who the customer belongs to and who can edit them. Transaction history governs who can look. In practice that is one extra `EXISTS` against orders on the customer read path, and it means moving a customer never damages the losing branch's records.
+
+That same rule covers the "keep the old branch as view-only" behaviour entirely — it needs no separate mode, because it is what a forward-only move naturally produces.
+
+### Other entities
+
+Leave the rest at their structural defaults for now: products, product categories, suppliers and services shared; employees, inventory, time entries and costs branch-scoped. Customers are the only entity with a genuine business answer in both directions, so they are the only one worth making configurable until a concrete need appears for another.
+
+## Creating records
+
+A record belongs to the branch it was registered in. The only case needing a decision is creating something while the branch filter is set to all branches, because there is no active branch to take.
+
+Three ways that can go, and only one is safe:
+
+1. **Silently default to a home branch.** Don't. Records land somewhere plausible and nobody notices for months. This is the failure mode the rest of this section exists to design out.
+2. **Block creation while no branch is selected.** Safe, but irritating for an owner who works mostly in the group view.
+3. **Show a required Branch field on the create form.** Pre-filled and read-only when a branch is active; required with no default when it isn't. This is the one to build.
+
+### `branch_id` must be NOT NULL
+
+This is what makes option 1 impossible by accident rather than merely discouraged. A nullable `branch_id` eventually produces records that appear in the group total but in no branch view at all — rows that are invisible in exactly the place someone would look for them, and that no branch report will ever surface. Nullable during the backfill, `NOT NULL` immediately after it completes.
+
+### Most records inherit rather than ask
+
+Only root records need a branch chosen. Everything hanging off them takes its parent's branch, which keeps the number of forms carrying a branch picker at about five.
+
+| Record | Branch comes from |
+| --- | --- |
+| Customer | The form (active branch, or chosen) |
+| Order | The form (active branch) |
+| Employee | The form |
+| Inventory receipt | The form |
+| Cost entry | The form |
+| Order items | Their order |
+| Payments, invoices | Their order |
+| Time entries | Their employee |
+| Salary cost history | Their employee |
+| Labor production | Its branch's production, from the active branch |
+
+One judgement call sits inside this. In shared-customer mode, an order for one branch's customer created while working in another branch should take the **branch doing the work**, not the customer's branch — the branch that fulfils the order is the branch that earns the revenue. Default to the active branch, show it on the form, allow an override.
+
+## Reporting: the group view is the default
+
+A branch filter set to all branches means the query simply doesn't add `branch_id = …`. So the unfiltered query *is* the group report. Total profit, all customers, all employees, combined salaries — these arrive the moment the column exists, because they are the current queries without an extra filter.
+
+Four things don't aggregate cleanly. Each one produces a plausible-looking wrong number rather than an error, which is why they are worth handling before the branch selector reaches existing reports.
+
+**1. Inventory sums in value but not in usefulness.** Total stock across branches is correct for valuation and misleading for operations — ten units at one branch don't help an order at another. The group inventory view should break stock down by branch with a total, not show a total alone. Same data, but its default presentation has to differ from every other report.
+
+**2. Averages and percentages don't sum.** Margin %, average order value, cost per unit — each must be recomputed from the combined numerator and denominator, never averaged across branches. A three-branch margin is not the mean of three margins unless the branches happen to be identical in size. This is the one to watch when adding the selector to existing reports, because code that correctly computes one account's average will look like it still works.
+
+**3. Headcount double-counts anyone working at two branches.** Hours and salary cost stay correct either way, because time entries carry their own branch. Only *counting people* needs care, and how much depends on whether an employee is modelled as belonging to one branch or several.
+
+**4. "Today" differs per branch once they span timezones.** Since `default_timezone` is per-branch, a group daily report has to choose between each branch's own local day — the numbers sum correctly but the time windows differ — and one business timezone, where the windows are comparable but one branch's day gets cut mid-shift. This needs deciding deliberately rather than discovering, though it has no effect at all while every branch sits in the same zone.
+
+One thing that works without effort: because products and suppliers are shared, product-level and supplier-level reporting is naturally group-wide. "Sales of product X across all branches" needs no special handling.
+
+## Moving a customer between branches
+
+There are two modes, and they want **opposite defaults** depending on when the move happens.
+
+- **With history (retroactive).** The customer's past orders move too, so both branches' numbers change for past periods.
+- **Forward only (prospective).** History stays with the branch that earned it; new records go to the new branch.
+
+For the **initial split**, move the history. Every record is assigned to one branch only because that branch was the backfill default, so that assignment was never meaningful and rewriting it isn't rewriting anything real.
+
+For **every later move**, don't. By then the numbers have been reported, used for payroll and possibly paid commission against. Moving past orders silently changes closed months for two branches at once. Forward-only is the default; history transfer stays available but deliberate.
+
+### The principle that sets the defaults
+
+The dividing line is not paid/unpaid or open/closed. It is **whether the work has been done.**
+
+Work done → the revenue belongs to the branch that did it, and it stays. Work not yet done → nobody has earned anything, so it can be reassigned freely. That gives a defensible answer for every row in the dialog instead of a judgement call per item.
+
+### The default transfer list
+
+| Item | Default | Why |
+| --- | --- | --- |
+| Customer record, contacts, addresses, notes, custom fields | Always moves | The relationship itself |
+| Customer-specific pricing, documents | Always moves | Configuration of the relationship |
+| Open orders not yet delivered | **On** | Pending work, nobody has earned it |
+| Future bookings | **On** | Pending work |
+| Draft or unsent quotes | **On** | Pending work |
+| Completed orders and their items | **Off** | Settled history; the branch that did the work earned it |
+| Past bookings | **Off** | Settled history |
+| Payments and invoices | Follows its order | Money must sit with the order it paid — never a separate choice |
+| Partially delivered orders | Never moves | See below |
+| Inventory, time entries, payroll, costs | Never moves | Not customer-scoped at all |
+
+The last row is worth stating on the dialog itself, so nobody assumes a customer move touches branch payroll or stock.
+
+**Delivered but unpaid is the case to handle differently.** The old branch earned it, so the order stays — but the new branch now talks to the customer and needs to chase payment. Don't move it; let the *owns or has transacted with* visibility rule cover it. The new branch sees the receivable, the old branch keeps the revenue. Moving it would be the wrong fix for what is really a visibility problem.
+
+**Partially delivered orders should always stay and finish where they started.** This sidesteps a known gap: `orders.delivered_quantity` cannot express which product in a multi-product order was partially delivered, so a clean split of one of these can't be represented even if it were wanted.
+
+The gap is now partly closed: since migration 39, order lines carry their own `order_items.delivered_qty`. Orders from before it were not backfilled and show 0 on every line, so the rule stands: partially delivered orders never move.
+
+### What the dialog needs
+
+1. **A preview before it commits.** Counts and money on both sides — "Moves: 1 customer, 3 open orders, 2 future bookings. Stays: 47 completed orders, $12,400 revenue." Shown before anyone clicks.
+2. **A statement that it's reversible.** It is `UPDATE`s on a column, so a wrong move is undone by moving back. Saying so on screen changes how cautiously the operation has to be treated.
+3. **A log entry.** Who moved which customer, when, and whether history came along — into `user_activity_log`. The first time a branch manager asks why their month dropped, that log is the answer.
+
+## The initial split
+
+**`branch_id` does not cascade.** This is the one assumption worth killing early: nothing in the database will propagate it. It is a plain column. Foreign key cascades act on deletes and on changes to the *referenced key itself* — they do not carry an unrelated column down a relationship. Setting `customers.branch_id` has no effect whatever on that customer's orders.
+
+So the initial split is an explicit backfill: a sequence of `UPDATE`s walking outward from the customer.
+
+1. `customers` — assigned by whatever rule defines the split (a name list, an existing account, a territory).
+2. `orders` — from their customer.
+3. `order_items`, `payments`, `bookings` — from their order.
+4. `employees` — assigned by hand. A real decision per person.
+5. `time_entries`, `labor_production`, `salary_cost_history` — from their employee.
+6. `inventory_units`, `costs`, `cash_transactions` — assigned by hand or by rule.
+
+That is the same dependency-walking a physical migration between accounts would need, but it is a fundamentally different risk:
+
+- **Nothing is destroyed.** No row moves, no row is deleted, no id is rewritten. A wrong assignment is corrected by another `UPDATE`.
+- **It runs with the app live, and can be checked as it goes.** Every record keeps its correct `tenant_id`, so the app works identically throughout.
+
+### Do it in stages
+
+1. Add `branch_id` as nullable. Create one branch. Backfill every row to it. **Nothing visible changes** — one branch behaves exactly like no branches.
+2. Set `NOT NULL`. From here the model is structurally enforced.
+3. Create the second branch. Reassign one entity at a time — customers first, then their orders and items, then employees, then inventory — checking reports between each step.
+4. Turn on the branch selector per page as each one is verified.
+
+There is no moment of truth in that sequence, which is the main argument for the whole approach. Every other way of separating branches has a point where a mistake is permanent and quiet.
+
+## Enforcement and verification
+
+Branch is a second filter needing the same discipline `tenant_id` needs. The account filter is currently written out by hand at every query site — 728 of them across 125 function files (2026-12-14) — and it has held up, but it has held up on discipline rather than on structure. Repeating that for a second dimension is the main avoidable mistake available here.
+
+**Build the single filter helper first, before the second branch exists.** The reason there are over 700 hand-written filters is that there was never one place to put one. A branch filter resolved in one helper, applied wherever branch-scoped data is read or written, costs very little while there is exactly one branch and nothing can go visibly wrong — and it is the only version of this that stays correct at ten branches.
+
+The tenant-isolation plan already calls for the same thing: a `withTenant()` helper for new code. Neither exists yet. Build one helper that resolves account and branch together, so the two plans share one place instead of adding two.
+
+### Inheritance triggers
+
+Because an order's branch is *allowed* to differ from its customer's branch by design, nothing stops a bug putting an order item in a different branch from its order. A `BEFORE INSERT` trigger on the strict child tables that copies the parent's `branch_id` makes children unable to disagree, regardless of what the application sends.
+
+This belongs in the database rather than in application code. The invariant is absolute — an order item is always in its order's branch — and an invariant that never has an exception is cheaper to enforce once in a trigger than to remember at every write site.
+
+### Scheduled audit checks
+
+A read-only `SELECT` of consistency checks, run nightly as a scheduled function, mailing out only when it returns rows. The checks that matter:
+
+- Order items whose `branch_id` differs from their order's
+- Payments and invoices whose branch differs from their order's
+- Time entries and salary history whose branch differs from their employee's
+- Any row with a `NULL` `branch_id` in a table where the column is meant to be set
+- Any `branch_id` pointing at a branch belonging to a different account
+
+That last check matters more than it looks: it is the one that catches a branch id leaking across the account boundary, which is the one class of error the branch model introduces that didn't previously exist.
+
+The same script is how the initial backfill gets verified in the first place — run it after each stage of the split, before moving to the next.
+
+A read-only cross-account audit already exists: `db/audit_cross_tenant.sql`, 54 checks. The branch checks belong in the same script, so one nightly run covers both boundaries.
+
+## Limits
+
+**Installed app identity cannot differ per branch.** `app_name`, `app_icon_192`, `app_icon_512` and `favicon` are PWA identity, and a PWA installs per origin. Colours, skins and everything inside the app can differ per branch instantly. The home-screen icon and the installed app name cannot, because the browser installed one app from one URL.
+
+This is the one thing the model cannot give for free. Branches currently run as separate accounts, installed as separate apps with their own icons, lose that on merging — every branch would share one installed identity. The escape hatch is a subdomain per branch, which restores separately installable apps, but that is infrastructure rather than a setting.
+
+**A bug in the branch filter exposes data inside one account.** Account-level protections cannot catch it, because both branches are the same account as far as `tenant_id` is concerned. This is the trade for never having to migrate anything, and it is the argument for the filter helper and the nightly audit rather than an argument against the model.
+
+**Stock cannot be in two places.** Once inventory is branch-scoped, moving stock between branches needs a real stock-transfer feature. That is legitimate functionality for a multi-branch business rather than a workaround, but it does not exist today and the model creates the need for it.
+
+**Employees spanning branches need a decision.** Time entries carry their own branch, so a person working at two branches is representable. But whether an employee *belongs* to one branch or several determines how payroll reports group, and the answer has to be chosen rather than defaulted.
+
+**Separate legal entities would still want separate accounts.** If a branch ever becomes its own company with its own books, the branch model is not the end state. It does make that split easier rather than harder — carving a clean branch dimension apart is far simpler than dividing one undifferentiated account — but it is worth knowing that this is a model for branches of one business, not for a group of companies.
+
+## Sizing and build order
+
+About **2–3 days** to reach a working single-branch state that changes nothing visible, then incremental work per page. The stock transfer is separate and only needed when a second branch actually holds stock.
+
+| Step | Size | Notes |
+| --- | --- | --- |
+| `branches` table, `branch_id` columns, nullable | 2–3 h | Additive, no behaviour change |
+| The branch filter helper | 3–4 h | Build before the second branch exists |
+| Backfill to one branch, then `NOT NULL` | 2–3 h | App behaves identically throughout |
+| `user_branches` + branch admin UI | 4–6 h | Reuses the `time_approval_exclusions` pattern |
+| Settings tier split (Business / Branch) | 4–6 h | The column-by-column classification |
+| Theme and timezone per branch | 3–4 h | Insert a layer into the existing chain |
+| Inheritance triggers + audit checks | 3–4 h | Verifies the backfill as well |
+| Branch selector, per page | small, each | Incremental, rides along with normal work |
+| Customer move dialog | 1 day | Only needed once two branches exist |
+| Stock transfer between branches | 1–2 days | Defer until actually needed |
+
+### Order
+
+1. Schema and the filter helper. Nothing is visible yet, and nothing can break, because there is one branch and every query returns what it returns today.
+2. Backfill, then `NOT NULL`. The model is now structurally enforced with one branch in it.
+3. `user_branches`, the admin UI and the settings split. Still one branch, so still nothing visibly different.
+4. Triggers and the nightly audit. Verification is in place *before* a second branch creates anything to verify.
+5. Create the second branch and reassign, one entity at a time, checking reports between steps.
+6. Roll the branch selector out page by page.
+7. Build the customer move dialog once real cross-branch moves are needed. Build stock transfer when stock actually needs to move.
+
+Two additions to this order, from the check against the code on 2026-12-14: place the tables and settings marked Decide before step 1, and fix the hardcoded database timezones (Settings → Timezone) before the per-branch timezone work in step 3.
+
+Steps 1–4 are reversible and invisible. The first irreversible-feeling moment is step 5, and even that is `UPDATE`s on one column rather than a migration — which is the whole point of choosing this over moving data between accounts.
