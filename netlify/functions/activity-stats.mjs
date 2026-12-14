@@ -128,7 +128,8 @@ export async function handler(event) {
         window_start: windowStartIso,
         bucket_count: bucketCount,
         bucket_sec: bucketSec,
-        tz: 'America/New_York',
+        // Spans every account, so no account's zone: the viewer's own browser decides.
+        tz: null,
         entities: groupRows(rows),
       })
     } else {

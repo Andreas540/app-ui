@@ -1,17 +1,18 @@
 -- 96_timezone_per_account.sql
--- Replace the hardcoded 'America/New_York' in payroll and supply-order date
--- stamping with each account's own timezone, through one function that already
+-- Nothing is hardcoded to New York any more: payroll, supply-order date stamping
+-- and POS use each account's own timezone, through one function that already
 -- knows about branches. Branch model step 3 (Settings → Timezone) and the
 -- "hardcoded EST" cleanup.
 --
 -- Verified against production 2026-12-14 (read-only): still hardcoded were
 -- calculate_time_entry_totals, recalculate_time_entries_on_salary_change,
 -- set_supplier_order_dates (all attached), handle_customer_order_delivered (not
--- attached, not called), and the POS views/default (left for a separate file).
--- Every account has a timezone set.
+-- attached, not called), pos.vw_inventory, pos.vw_sales_with_cost and the
+-- pos.pos_item_cost.valid_from default. Every account has a timezone set.
 --
 -- Who changes: only accounts not on New York time. On production that is AMP Demo
--- (Phoenix), A+ Mobility Test (Chicago) and Internet Intelligence (Stockholm).
+-- (Phoenix), A+ Mobility Test (Chicago), Internet Intelligence (Stockholm), and
+-- for POS Fx Vending (UTC).
 -- Every New York account computes exactly what it computed before.
 --
 -- Safe to re-run. One transaction: if anything fails, nothing changes.
@@ -21,8 +22,9 @@ BEGIN;
 -- ── 1. A branch may have its own timezone (NULL = the account's) ─────────────
 ALTER TABLE branches ADD COLUMN IF NOT EXISTS default_timezone text;
 
--- ── 2. The one rule: branch, else account, else New York ─────────────────────
--- New York as the last resort matches the app (FALLBACK_TZ in utils/tz.mjs).
+-- ── 2. The one rule: branch, else account, else UTC ──────────────────────────
+-- UTC as the last resort, as everywhere else (FALLBACK_TZ in utils/tz.mjs, db/53).
+-- No account is without a timezone today.
 CREATE OR REPLACE FUNCTION tz_for(p_tenant uuid, p_branch uuid DEFAULT NULL) RETURNS text
 LANGUAGE sql STABLE AS $$
   SELECT COALESCE(
@@ -30,7 +32,7 @@ LANGUAGE sql STABLE AS $$
        FROM tenants t
        LEFT JOIN branches b ON b.id = p_branch AND b.tenant_id = t.id
       WHERE t.id = p_tenant),
-    'America/New_York')
+    'UTC')
 $$;
 
 -- ── 3. Existing salary start dates: New York midnight → the account's midnight ─
@@ -210,9 +212,112 @@ $$;
 -- ── 6. Unused: no trigger calls it and no code mentions it ───────────────────
 DROP FUNCTION IF EXISTS handle_customer_order_delivered();
 
+-- ── 7. POS (Square) ───────────────────────────────────────────────────────────
+-- Same columns as before; only the timezone changes: the POS location's branch,
+-- else the account.
+CREATE OR REPLACE VIEW pos.vw_inventory AS
+ WITH sales_last_30_days AS (
+         SELECT oi.tenant_id,
+            oi.provider,
+            oi.catalog_object_id,
+            sum(oi.quantity) AS total_qty_sold,
+            (sum(oi.quantity) / 30.0) AS avg_qty_per_day
+           FROM (pos.pos_order_items oi
+             JOIN pos.pos_payments p ON (((p.tenant_id = oi.tenant_id) AND (p.provider = oi.provider) AND (p.provider_account_id = oi.provider_account_id) AND (p.payment_id = oi.payment_id))))
+          WHERE ((p.created_at >= (CURRENT_TIMESTAMP - '30 days'::interval)) AND (p.status = 'COMPLETED'::text))
+          GROUP BY oi.tenant_id, oi.provider, oi.catalog_object_id
+        )
+ SELECT inv.tenant_id,
+    inv.provider,
+    inv.provider_account_id,
+    inv.catalog_object_id,
+    inv.location_id,
+    c.item_name,
+    c.variation_name,
+    c.sku,
+    cat.category_name,
+    inv.state,
+    inv.quantity,
+    (inv.calculated_at AT TIME ZONE tz_for(inv.tenant_id, loc.branch_id)) AS updated_timestamp_local,
+    ic.unit_cost,
+    (inv.quantity * ic.unit_cost) AS inventory_value,
+    COALESCE(sales.avg_qty_per_day, (0)::numeric) AS qty_sold_per_day_last_30_days,
+    COALESCE(sales.total_qty_sold, (0)::numeric) AS qty_sold_last_30_days,
+        CASE
+            WHEN (COALESCE(sales.avg_qty_per_day, (0)::numeric) > (0)::numeric) THEN (inv.quantity / sales.avg_qty_per_day)
+            ELSE NULL::numeric
+        END AS days_of_inventory_remaining,
+    inv.calculated_at AS calculated_at_utc,
+    inv.created_at,
+    inv.updated_at,
+    loc.location_name
+   FROM (((((pos.pos_inventory inv
+     LEFT JOIN pos.pos_locations loc ON (((loc.tenant_id = inv.tenant_id) AND (loc.provider = inv.provider) AND (loc.provider_account_id = inv.provider_account_id) AND (loc.location_id = inv.location_id))))
+     LEFT JOIN pos.pos_catalog c ON (((c.tenant_id = inv.tenant_id) AND (c.provider = inv.provider) AND (c.provider_account_id = inv.provider_account_id) AND (c.catalog_object_id = inv.catalog_object_id))))
+     LEFT JOIN pos.pos_categories cat ON (((cat.tenant_id = inv.tenant_id) AND (cat.provider = c.provider) AND (cat.category_id = c.category_id))))
+     LEFT JOIN pos.pos_item_cost ic ON (((ic.tenant_id = inv.tenant_id) AND (ic.provider = inv.provider) AND (ic.provider_account_id = inv.provider_account_id) AND (ic.catalog_object_id = inv.catalog_object_id) AND (ic.valid_from <= CURRENT_DATE) AND ((ic.valid_to IS NULL) OR (ic.valid_to >= CURRENT_DATE)))))
+     LEFT JOIN sales_last_30_days sales ON (((sales.tenant_id = inv.tenant_id) AND (sales.provider = inv.provider) AND (sales.catalog_object_id = inv.catalog_object_id))))
+  WHERE (inv.state = 'IN_STOCK'::text);
+
+CREATE OR REPLACE VIEW pos.vw_sales_with_cost AS
+ SELECT oi.tenant_id,
+    oi.provider,
+    oi.provider_account_id,
+    p.payment_id,
+    p.order_id,
+    p.location_id,
+    p.status AS payment_status,
+    (p.created_at AT TIME ZONE z.tz) AS sale_timestamp_local,
+    ((p.created_at AT TIME ZONE z.tz))::date AS sale_date_local,
+    oi.line_item_uid,
+    COALESCE(c.item_name, oi.item_name) AS item_name,
+    COALESCE(c.sku, oi.sku) AS sku,
+    oi.catalog_object_id,
+    oi.quantity,
+    ((oi.base_price_amount)::numeric / 100.0) AS unit_price_ex_tax,
+    (((oi.base_price_amount)::numeric * oi.quantity) / 100.0) AS line_revenue_ex_tax,
+    ic.unit_cost,
+    (oi.quantity * ic.unit_cost) AS line_cost,
+    ((((oi.base_price_amount)::numeric * oi.quantity) / 100.0) - (oi.quantity * ic.unit_cost)) AS line_margin,
+        CASE
+            WHEN ((((oi.base_price_amount)::numeric * oi.quantity) = (0)::numeric) OR (ic.unit_cost IS NULL)) THEN NULL::numeric
+            ELSE (((((oi.base_price_amount)::numeric * oi.quantity) / 100.0) - (oi.quantity * ic.unit_cost)) / (((oi.base_price_amount)::numeric * oi.quantity) / 100.0))
+        END AS margin_pct,
+    c.variation_name
+   FROM pos.pos_order_items oi
+     JOIN pos.pos_payments p ON (((p.tenant_id = oi.tenant_id) AND (p.provider = oi.provider) AND (p.provider_account_id = oi.provider_account_id) AND (p.payment_id = oi.payment_id)))
+     -- The sale's timezone: its POS location's branch, else the account
+     CROSS JOIN LATERAL (SELECT tz_for(p.tenant_id, (
+         SELECT l.branch_id FROM pos.pos_locations l
+          WHERE l.tenant_id = p.tenant_id AND l.provider = p.provider
+            AND l.provider_account_id = p.provider_account_id AND l.location_id = p.location_id
+          LIMIT 1)) AS tz) z
+     LEFT JOIN pos.pos_catalog c ON (((c.tenant_id = oi.tenant_id) AND (c.provider = oi.provider) AND (c.provider_account_id = oi.provider_account_id) AND (c.catalog_object_id = oi.catalog_object_id)))
+     LEFT JOIN pos.pos_item_cost ic ON (((ic.tenant_id = oi.tenant_id) AND (ic.provider = oi.provider) AND (ic.provider_account_id = oi.provider_account_id) AND (ic.catalog_object_id = oi.catalog_object_id) AND (ic.valid_from <= ((p.created_at AT TIME ZONE z.tz))::date) AND ((ic.valid_to IS NULL) OR (ic.valid_to >= ((p.created_at AT TIME ZONE z.tz))::date))));
+
+-- valid_from defaulted to today in New York. A column default cannot see the row's
+-- account, so a trigger fills it instead (before NOT NULL is checked).
+ALTER TABLE pos.pos_item_cost ALTER COLUMN valid_from DROP DEFAULT;
+
+CREATE OR REPLACE FUNCTION pos.pos_item_cost_valid_from() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.valid_from IS NULL THEN
+    NEW.valid_from := (NOW() AT TIME ZONE tz_for(NEW.tenant_id))::date;
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS valid_from_today ON pos.pos_item_cost;
+CREATE TRIGGER valid_from_today BEFORE INSERT ON pos.pos_item_cost
+  FOR EACH ROW EXECUTE FUNCTION pos.pos_item_cost_valid_from();
+
 COMMIT;
 
--- Check after running: nothing in payroll or supply orders mentions New York any
--- more (only the POS objects remain), and every account resolves a timezone.
---   SELECT proname FROM pg_proc WHERE prosrc LIKE '%America/New_York%';
+-- Check after running: nothing in the database mentions New York any more (no
+-- rows), and every account resolves its own timezone.
+--   SELECT 'function', proname FROM pg_proc WHERE prosrc LIKE '%America/New_York%'
+--   UNION ALL SELECT 'view', viewname FROM pg_views WHERE definition LIKE '%America/New_York%'
+--   UNION ALL SELECT 'default', table_name || '.' || column_name FROM information_schema.columns
+--              WHERE column_default LIKE '%America/New_York%';
 --   SELECT t.name, tz_for(t.id) FROM tenants t ORDER BY 2, 1;

@@ -189,7 +189,7 @@ interface StatsData   {
   window_start: string
   bucket_count: number
   bucket_sec: number
-  tz: string
+  tz: string | null
   entities: Entity[]
 }
 type SortOrder = 'activity' | 'name'
@@ -552,7 +552,8 @@ export default function StatsLogs() {
     : []
 
   const windowStart = effectiveData ? new Date(effectiveData.window_start) : new Date()
-  const tz          = effectiveData?.tz ?? 'UTC'
+  // null = the global view: label in the viewer's own timezone
+  const tz          = effectiveData?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
 
   const errorActions = allActions.filter(a => isErrorAction(a))
   const errorEntities: Entity[] = effectiveData

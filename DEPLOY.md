@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/96_timezone_per_account.sql` — payroll and supply-order dates use each account's timezone via `tz_for()` (was hardcoded New York); moves non-NY salary start dates to their own midnight. Must run BEFORE the code (employees.mjs calls `tz_for`). Checks at the bottom of the file.
+- `db/96_timezone_per_account.sql` — payroll, supply-order dates and POS use each account's timezone via `tz_for()` (was hardcoded New York); moves non-NY salary start dates to their own midnight. Must run BEFORE the code (employees.mjs calls `tz_for`). Checks at the bottom of the file.
 
 **Applied to production:**
 - Believed current through `db/95_user_branches.sql`.
