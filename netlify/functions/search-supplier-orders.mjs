@@ -8,7 +8,7 @@
 //   pending | shipped | in_customs | partial | mixed | received, derived from the
 //   lines' stage quantities exactly as on Supplier detail (utils/supplier-order-status).
 //   No filter at all → the latest 50 orders.
-//   items=1 adds each order's product lines (name, variants, qty, qty_received), for
+//   items=1 adds each order's product lines (name, variants, qty and stage qtys), for
 //   the Supply tracking page.
 //
 // Total = qty × (product cost + shipping cost), as on Supplier detail; paid comes
@@ -127,6 +127,8 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
       SELECT ois.id, ois.order_id::text AS order_id, ois.product_id,
              p.name AS product_name, p.variant, p.variant_2,
              COALESCE(ois.qty, 0)::float8          AS qty,
+             COALESCE(ois.qty_shipped, 0)::float8    AS qty_shipped,
+             COALESCE(ois.qty_in_customs, 0)::float8 AS qty_in_customs,
              COALESCE(ois.qty_received, 0)::float8 AS qty_received
         FROM order_items_suppliers ois
         LEFT JOIN products p ON p.id = ois.product_id

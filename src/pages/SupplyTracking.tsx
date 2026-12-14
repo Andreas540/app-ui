@@ -9,7 +9,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useAppRefresh } from '../lib/appRefresh'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
-import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, supplierStatusLook, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
+import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, supplierLineStatus, supplierStatusLook, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
@@ -22,6 +22,8 @@ type Line = {
   variant: string | null
   variant_2: string | null
   qty: number
+  qty_shipped: number
+  qty_in_customs: number
   qty_received: number
 }
 
@@ -288,14 +290,21 @@ export default function SupplyTracking() {
                     <td className="supply-track__num">{fmtNumber(ordered)}</td>
                     <td className="supply-track__num">{fmtNumber(delivered)}</td>
                   </tr>
-                  {o.items.map(l => (
+                  {o.items.map(l => {
+                    // The line's own stage, with the symbols of Supplier detail's lines
+                    const ls = supplierLineStatus(l)
+                    const ll = supplierStatusLook(ls)
+                    return (
                     <tr key={l.id} className="supply-track__line">
-                      <td />
+                      <td className="supply-track__icon" style={{ color: ll.color }} title={t(ll.key)}>
+                        {ls === 'pending' ? <span className="supply-line-dot" /> : ll.icon}
+                      </td>
                       <td colSpan={4}>{lineLabel(l)}</td>
                       <td className="supply-track__num">{fmtNumber(Number(l.qty))}</td>
                       <td className="supply-track__num" data-done={lineReceived(l) || undefined}>{fmtNumber(Number(l.qty_received))}</td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               )
             })}

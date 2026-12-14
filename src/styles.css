@@ -1606,6 +1606,9 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .supply-track__line:last-child td { padding-bottom: 8px; }
 .supply-track__line td[data-done] { color: var(--color-success); }
 .supply-track__order { border-bottom: 1px solid var(--border); }
+.supply-track__icon { text-align: center; font-size: 11px; line-height: 1; }
+/* A pending line: hollow grey dot, as on Supplier detail */
+.supply-line-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
 .supply-track__label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 3px; }
 
 /* Supply order status badge (as on Supplier detail); background colour per status */
