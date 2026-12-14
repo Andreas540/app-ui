@@ -172,10 +172,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/91_supplier_order_tracking_number.sql` — adds `orders_suppliers.tracking_number`; run before the code goes live.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/90_cash_earlier_weeks.sql`.
+- Believed current through `db/91_supplier_order_tracking_number.sql`.
+- `db/91_supplier_order_tracking_number.sql` — applied 2026-12-14 before merge (PR #50), reported run by Andreas; column not independently verified.
 - `db/90_cash_earlier_weeks.sql` — applied 2026-12-13 before merge (PR #42), reported run by Andreas; column not independently verified.
 - `db/89_user_list_sort.sql` — applied 2026-12-10 before merge (PR #34), reported run by Andreas; table not independently verified.
 - `db/88_order_due_date.sql` — applied 2026-12-10 before merge (PR #31), reported run by Andreas on staging and production; column not independently verified.
