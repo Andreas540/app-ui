@@ -2587,5 +2587,9 @@
     "ordered": "Solicitado",
     "delivered": "Entregado",
     "tracking": "Seguimiento"
+  },
+  "statsLogs": {
+    "timesInAccountTz": "Horas en la zona horaria de la cuenta ({{tz}}).",
+    "timesInBrowserTz": "Horas en la zona horaria de tu navegador ({{tz}}), porque esta vista abarca todas las cuentas."
   }
 }

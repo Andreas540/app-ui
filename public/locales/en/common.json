@@ -2576,5 +2576,9 @@
     "ordered": "Ordered",
     "delivered": "Delivered",
     "tracking": "Tracking"
+  },
+  "statsLogs": {
+    "timesInAccountTz": "Times shown in the account's timezone ({{tz}}).",
+    "timesInBrowserTz": "Times shown in your browser's timezone ({{tz}}), since this view covers every account."
   }
 }
