@@ -1,6 +1,7 @@
 // netlify/functions/tenant-admin.mjs
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
+import { BRANCH_SETTING_KEYS, overriddenSettings } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
@@ -368,6 +369,8 @@ async function handleGet(event) {
       return cors(200, { sort: rows[0]?.sort || 'name', desc: rows[0]?.desc === true })
     }
 
+    // breaks: the whole business's options. With ?branch_id=, also that branch's
+    // override (null = same as the whole business).
     if (action === 'getBreakSettings') {
       await ensureBreakSchema(sql)
       const rows = await sql`
@@ -376,7 +379,47 @@ async function handleGet(event) {
         WHERE id = ${tenantId}::uuid
         LIMIT 1
       `
-      return cors(200, { breaks: normalizeBreakConfig(rows[0] || {}) })
+      const breaks = normalizeBreakConfig(rows[0] || {})
+      const branchId = params.get('branch_id')
+      if (!branchId) return cors(200, { breaks })
+      const b = await sql`
+        SELECT break_flexible_enabled, break_fixed_minutes
+          FROM branches
+         WHERE id = ${branchId}::uuid AND tenant_id = ${tenantId}::uuid
+      `
+      if (b.length === 0) return cors(404, { error: 'Branch not found' })
+      const own = b[0].break_flexible_enabled == null ? null : normalizeBreakConfig(b[0])
+      return cors(200, { breaks, branch: own })
+    }
+
+    // ── Branches (branch model step 3) ────────────────────────────────────
+    // The account's branches, which settings each overrides, and the list of
+    // settings a branch may override (utils/branch-settings.mjs).
+    if (action === 'getBranches') {
+      const rows = await sql`
+        SELECT * FROM branches WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at, name
+      `.catch(() => [])
+      return cors(200, {
+        branches: rows.map(r => ({ id: r.id, name: r.name, overrides: overriddenSettings(r) })),
+        overridable: BRANCH_SETTING_KEYS,
+      })
+    }
+
+    // Every user of the account with the branches they are limited to. No rows =
+    // every branch; account admins always span every branch.
+    if (action === 'getBranchAccess') {
+      const users = await sql`
+        SELECT u.id, u.name, (tm.role IN ('tenant_admin', 'super_admin')) AS is_admin,
+               COALESCE(json_agg(json_build_object('branch_id', ub.branch_id, 'role', ub.role))
+                          FILTER (WHERE ub.branch_id IS NOT NULL), '[]') AS branches
+          FROM users u
+          JOIN tenant_memberships tm ON tm.user_id = u.id
+          LEFT JOIN user_branches ub ON ub.tenant_id = tm.tenant_id AND ub.user_id = u.id
+         WHERE tm.tenant_id = ${tenantId}::uuid
+         GROUP BY u.id, u.name, tm.role
+         ORDER BY u.name
+      `
+      return cors(200, { users })
     }
 
     if (action === 'getOrderPageConfig') {
@@ -852,7 +895,66 @@ if (action === 'toggleUserStatus') {
       return cors(200, { ok: true, sort, desc })
     }
 
+    if (action === 'renameBranch') {
+      const name = String(body.name ?? '').trim()
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      if (!name || name.length > 100) return cors(400, { error: 'name must be 1-100 characters' })
+      try {
+        const rows = await sql`
+          UPDATE branches SET name = ${name}
+           WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+          RETURNING id, name
+        `
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+        return cors(200, { ok: true, branch: rows[0] })
+      } catch (e) {
+        if (e?.code === '23505') return cors(409, { error: 'BRANCH_NAME_TAKEN' })
+        throw e
+      }
+    }
+
+    // Replace one user's branch access. [] = every branch again.
+    if (action === 'setUserBranches') {
+      const { user_id, branches } = body
+      if (!user_id) return cors(400, { error: 'user_id is required' })
+      if (!Array.isArray(branches)) return cors(400, { error: 'branches must be an array' })
+      const clean = []
+      for (const b of branches) {
+        if (!b?.branch_id || !['member', 'admin'].includes(b.role)) {
+          return cors(400, { error: "each branch needs branch_id and role 'member' or 'admin'" })
+        }
+        clean.push({ branch_id: String(b.branch_id), role: b.role })
+      }
+      const member = await sql`
+        SELECT 1 FROM tenant_memberships
+         WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid LIMIT 1
+      `
+      if (member.length === 0) return cors(404, { error: 'User is not in this account' })
+      // One transaction, so a failed insert (another account's branch: refused by
+      // the (tenant_id, branch_id) reference) leaves the old access in place.
+      await sql.transaction([
+        sql`DELETE FROM user_branches WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid`,
+        ...clean.map(b => sql`
+          INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
+          VALUES (${tenantId}::uuid, ${user_id}::uuid, ${b.branch_id}::uuid, ${b.role})
+        `),
+      ])
+      return cors(200, { ok: true, branches: clean })
+    }
+
     if (action === 'saveBreakSettings') {
+      // With branch_id: that branch's override. inherit: true clears it, so the
+      // branch follows the whole business again.
+      if (body.branch_id && body.inherit === true) {
+        const rows = await sql`
+          UPDATE branches SET break_flexible_enabled = NULL, break_fixed_minutes = NULL
+           WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+          RETURNING id
+        `
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+        return cors(200, { ok: true, branch: null })
+      }
+
       const { flexible, fixed } = body
       if (typeof flexible !== 'boolean') return cors(400, { error: 'flexible must be boolean' })
       if (!Array.isArray(fixed)) return cors(400, { error: 'fixed must be an array of minutes' })
@@ -863,6 +965,18 @@ if (action === 'toggleUserStatus') {
       const clean = normalizeBreakConfig({ flexible, fixed })
       if (clean.fixed.length !== new Set(fixed).size) {
         return cors(400, { error: 'fixed must contain whole minutes between 1 and 720' })
+      }
+
+      if (body.branch_id) {
+        const rows = await sql`
+          UPDATE branches
+             SET break_flexible_enabled = ${clean.flexible},
+                 break_fixed_minutes    = ${clean.fixed}::integer[]
+           WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+          RETURNING id
+        `
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+        return cors(200, { ok: true, branch: clean })
       }
 
       await ensureBreakSchema(sql)

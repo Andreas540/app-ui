@@ -1476,6 +1476,23 @@ input.time-field--invalid { border-color: var(--color-error); }
 .cash-rights__row input { width: 16px; height: 16px; cursor: pointer; }
 .cash-rights__row input:disabled { cursor: not-allowed; }
 
+/* Tenant Admin → Branches: rename rows, and the user × branch access grid
+   (columns set inline: one per branch). */
+.branch-list { display: grid; gap: 8px; max-width: 420px; }
+.branch-list__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.branch-list__row input { min-width: 0; }
+.branch-list__row button { height: 36px; padding: 0 16px; }
+.branch-access { display: grid; gap: 8px; margin-bottom: 20px; max-width: 640px; font-size: 14px; overflow-x: auto; }
+.branch-access__head, .branch-access__row { display: grid; align-items: center; gap: 8px; }
+.branch-access__head { font-size: 12px; color: var(--text-secondary); }
+.branch-access__head span, .branch-access__row span { min-width: 0; overflow-wrap: anywhere; }
+.branch-access__row select { min-width: 0; width: 100%; }
+
+/* "Whole business / branch" picker above a per-branch setting */
+.branch-setting-picker { display: grid; gap: 8px; max-width: 360px; margin-bottom: 16px; }
+.branch-setting-picker label.branch-inherit { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.branch-setting-picker label.branch-inherit input { width: 18px; height: 18px; flex-shrink: 0; }
+
 /* Warning popup before a destructive or far-reaching action (Tenant Admin →
    Inventory: clear inventory, switching off "removed from inventory"). */
 .confirm-backdrop {

@@ -1833,6 +1833,23 @@
       "absoluteNote": "Utöver detta avslutas varje session 12 timmar efter inloggning, oavsett vad personen gör. Den gränsen är lika för alla och går inte att ändra — det är den som hindrar att en stulen session varar hur länge som helst.",
       "appliesNote": "För övriga gäller det från nästa gång de loggar in.",
       "saveFailed": "Kunde inte spara säkerhetsinställningarna."
+    },
+    "tabBranches": "Filialer",
+    "branches": {
+      "title": "Filialer",
+      "desc": "Varje filial har egen personal, egna kunder och egna poster inom kontot. Byt namn på en filial här.",
+      "name": "Filialens namn",
+      "nameTaken": "En annan filial har redan det namnet.",
+      "accessTitle": "Filialbehörighet",
+      "accessDesc": "Välj vilka filialer varje person arbetar i. Den som inte har någon filial vald ser alla filialer. En filialadmin hanterar sin filial. Kontoadministratörer ser alltid alla filialer.",
+      "roleNone": "—",
+      "roleMember": "Medlem",
+      "roleAdmin": "Filialadmin",
+      "roleAccountAdmin": "Alla (admin)",
+      "adminAllBranches": "Kontoadministratörer ser alltid alla filialer",
+      "settingFor": "Inställning för",
+      "wholeBusiness": "Hela verksamheten",
+      "sameAsWholeBusiness": "Samma som hela verksamheten"
     }
   },
   "customerOffers": {

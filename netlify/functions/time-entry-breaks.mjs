@@ -72,8 +72,11 @@ async function listBreaks(event) {
   // ?config=1 — which break options this tenant offers. The admin timesheet needs
   // the same list the employee page already gets from employee-session, and this
   // endpoint is reachable by both kinds of caller.
+  // An employee gets their own branch's options; the app passes employee_id for the
+  // employee it is entering time for, and without one gets the account's.
   if (params.get('config')) {
-    return cors(200, await loadBreakConfig(sql, ctx.tenantId), event)
+    const employeeId = ctx.mode === 'employee' ? ctx.employeeId : (params.get('employee_id') || null)
+    return cors(200, await loadBreakConfig(sql, ctx.tenantId, { employeeId }), event)
   }
 
   const timeEntryId = params.get('time_entry_id') || null
@@ -139,7 +142,8 @@ async function postBreak(event) {
     return cors(400, { error: "action must be 'start', 'end', 'fixed' or 'duration'" }, event)
   }
 
-  const config = await loadBreakConfig(sql, ctx.tenantId)
+  // The employee's own branch's options.
+  const config = await loadBreakConfig(sql, ctx.tenantId, { employeeId: ctx.employeeId })
 
   // Starting a break has to be allowed by the tenant's settings. ENDING one never
   // does: if flexible breaks are switched off while somebody is away, they must
@@ -268,21 +272,22 @@ async function addEnteredBreak({ sql, event, ctx, body }) {
     return cors(400, { error: 'minutes must be a whole number between 1 and 720' }, event)
   }
 
-  const config = await loadBreakConfig(sql, ctx.tenantId)
+  const entries = await sql`
+    SELECT id, approved, branch_id
+    FROM time_entries
+    WHERE tenant_id = ${ctx.tenantId} AND id = ${timeEntryId}::uuid
+    LIMIT 1
+  `
+  if (entries.length === 0) return cors(404, { error: 'Time entry not found' }, event)
+
+  // The options of the branch the shift belongs to.
+  const config = await loadBreakConfig(sql, ctx.tenantId, { branchId: entries[0].branch_id })
   // Refused here rather than merely left out of the dropdown, same as the employee
   // actions. `flexible` is what makes an arbitrary length allowed: without it the
   // only durations that exist for this tenant are the fixed ones.
   if (!config.flexible && !config.fixed.includes(minutes)) {
     return cors(400, { error: 'BREAK_OPTION_DISABLED' }, event)
   }
-
-  const entries = await sql`
-    SELECT id, approved
-    FROM time_entries
-    WHERE tenant_id = ${ctx.tenantId} AND id = ${timeEntryId}::uuid
-    LIMIT 1
-  `
-  if (entries.length === 0) return cors(404, { error: 'Time entry not found' }, event)
   // Same rule as the shift itself and as deleteBreak: once approved, the record
   // stops moving.
   if (entries[0].approved) return cors(400, { error: 'ENTRY_APPROVED' }, event)

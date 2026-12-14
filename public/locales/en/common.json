@@ -1833,6 +1833,23 @@
       "absoluteNote": "Separately, every session ends 12 hours after signing in, whatever the person is doing. That limit is the same for all tenants and is not adjustable — it is what stops a stolen session lasting indefinitely.",
       "appliesNote": "Takes effect for everyone else the next time they sign in.",
       "saveFailed": "Could not save the security settings."
+    },
+    "tabBranches": "Branches",
+    "branches": {
+      "title": "Branches",
+      "desc": "Each branch keeps its own staff, customers and records inside this account. Rename a branch here.",
+      "name": "Branch name",
+      "nameTaken": "Another branch already has that name.",
+      "accessTitle": "Branch access",
+      "accessDesc": "Choose which branches each person works in. Someone with no branch chosen sees every branch. A branch admin manages that branch. Account admins always see every branch.",
+      "roleNone": "—",
+      "roleMember": "Member",
+      "roleAdmin": "Branch admin",
+      "roleAccountAdmin": "All (admin)",
+      "adminAllBranches": "Account admins always see every branch",
+      "settingFor": "Setting for",
+      "wholeBusiness": "Whole business",
+      "sameAsWholeBusiness": "Same as whole business"
     }
   },
   "customerOffers": {

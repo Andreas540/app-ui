@@ -13,11 +13,30 @@
 // Inserts take the account from scope.tenantId, and (once branches are live) the
 // branch from the form, never from a default.
 //
-// Today, with no branch access rows yet (user_branches arrives in step 3), every
-// user spans all branches: branchIds is null and scopeFilter adds only the account
-// filter, so a query written with it returns exactly what it returns today.
+// Branch access comes from user_branches (db/95). Account admins, and users with no
+// rows there, span every branch: branchIds is null and scopeFilter adds only the
+// account filter. Until someone is given branch rows, every query written with it
+// returns exactly what it returns today.
 
 import { resolveAuthz } from './auth.mjs'
+
+/** Roles that span the whole account whatever user_branches says. */
+const ACCOUNT_ROLES = new Set(['tenant_admin', 'super_admin'])
+
+/**
+ * The branches a user is limited to, or null for every branch.
+ *
+ * A failed read (db/95 not applied yet) means no rows, which is every branch:
+ * the same answer as before branch access existed.
+ */
+export async function loadBranchIds(sql, { tenantId, userId, role }) {
+  if (ACCOUNT_ROLES.has(role) || !userId) return null
+  const rows = await sql`
+    SELECT branch_id FROM user_branches
+     WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
+  `.catch(() => [])
+  return rows.length ? rows.map(r => String(r.branch_id)) : null
+}
 
 /** Table aliases and column names that may be interpolated raw. */
 const IDENT_RE = /^[a-z_][a-z0-9_]*$/
@@ -34,7 +53,14 @@ export async function resolveScope({ sql, event }) {
   const authz = await resolveAuthz({ sql, event })
   if (authz.error) return { error: authz.error, status: 403 }
   if (!authz.tenantId) return { error: 'No tenant selected', status: 400 }
-  return { authz, tenantId: authz.tenantId, branchIds: null }
+  // A SuperAdmin keeps super_admin even when acting as a tenant user, and so spans
+  // every branch, the same way their features are not narrowed to that user's.
+  const branchIds = await loadBranchIds(sql, {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+  })
+  return { authz, tenantId: authz.tenantId, branchIds }
 }
 
 /**

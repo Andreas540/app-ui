@@ -206,10 +206,12 @@ async function getEmployeeSession(event) {
     if (rows.length === 0) return cors(200, { active: false }, event)
     if (!rows[0].active) return cors(200, { active: false }, event)
 
-    // Which break buttons this tenant offers. Read in its own query, which is
+    // Which break buttons this employee's branch offers. Read in its own query, which is
     // allowed to fail: a tenant whose database predates db/76 gets the defaults
     // rather than a session that will not open.
-    const breakConfig = await loadBreakConfig(sql, String(rows[0].tenant_id))
+    const breakConfig = await loadBreakConfig(sql, String(rows[0].tenant_id), {
+      employeeId: String(rows[0].employee_id),  // their branch's options
+    })
 
     // The page's starting language: the employee's own (db/86), else the tenant's
     // default for employees. Its own query, allowed to fail like the one above.
