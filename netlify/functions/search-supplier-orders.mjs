@@ -4,7 +4,7 @@
 // Orders card (Search page → Supply Orders, and New Order (S)).
 //
 //   GET ?q=&from_date=&to_date=&min_amount=&max_amount=&supplier_id=&product_id=&status=
-//   q matches order #, supplier, product names and notes. status is one of
+//   q matches order #, supplier, product names, notes and tracking number. status is one of
 //   pending | shipped | in_customs | partial | mixed | received, derived from the
 //   lines' stage quantities exactly as on Supplier detail (utils/supplier-order-status).
 //   No filter at all → the latest 50 orders.
@@ -79,6 +79,7 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
       os.in_customs_date::text,
       os.received_date::text,
       os.est_delivery_date::text,
+      os.tracking_number,
       s.id   AS supplier_id,
       s.name AS supplier_name,
       COALESCE(t.total, 0)          AS total,
@@ -95,7 +96,8 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
         s.name            ILIKE ${'%' + q + '%'} OR
         os.order_no::text ILIKE ${'%' + q + '%'} OR
         t.product_list    ILIKE ${'%' + q + '%'} OR
-        os.notes          ILIKE ${'%' + q + '%'}
+        os.notes          ILIKE ${'%' + q + '%'} OR
+        os.tracking_number ILIKE ${'%' + q + '%'}
       )` : sql``}
       ${fromDate   ? sql`AND os.order_date >= ${fromDate}::date` : sql``}
       ${toDate     ? sql`AND os.order_date <= ${toDate}::date`   : sql``}

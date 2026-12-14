@@ -54,6 +54,7 @@ export default function NewOrderSupplier() {
   const [orderDate, setOrderDate]   = useState(todayYMD(timezone))
   const [estDeliveryDate, setEstDeliveryDate] = useState('')
   const [notes, setNotes] = useState('')
+  const [trackingNumber, setTrackingNumber] = useState('')
 
   // Lines
   const [lines, setLines] = useState<Line[]>([{ product_id:'', qty:'', cost:'', lastCost:null }])
@@ -202,6 +203,7 @@ export default function NewOrderSupplier() {
         order_date: orderDate || null,
         est_delivery_date: estDeliveryDate || null,
         notes: notes?.trim() || null,
+        tracking_number: trackingNumber.trim() || null,
         lines: cleanLines,
       }
 
@@ -382,11 +384,15 @@ export default function NewOrderSupplier() {
             </div>
           ))}
 
-          {/* Order value */}
+          {/* Order value, and the tracking number beside it */}
           <div className="row" style={{ marginTop: 12 }}>
-            <div style={{ width: '100%' }}>
+            <div>
               <label>{t('supplierOrders.orderValue')}</label>
               <input type="text" value={orderValue != null ? fmtMoney(orderValue) : ''} readOnly disabled />
+            </div>
+            <div>
+              <label>{t('supplierOrders.trackingNumber')}</label>
+              <input type="text" value={trackingNumber} maxLength={100} onChange={e=>setTrackingNumber(e.target.value)} />
             </div>
           </div>
 

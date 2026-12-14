@@ -1606,7 +1606,9 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .supply-track__th--sort { cursor: pointer; user-select: none; }
 .supply-track__th--sort[data-active] { color: var(--primary); }
 .supply-track__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.supply-track__head td { padding: 8px 8px 4px 0; font-weight: 600; vertical-align: middle; }
+/* Baseline: every cell lines up on the first line of text, also when the supplier
+   cell has a second line (tracking number) */
+.supply-track__head td { padding: 8px 8px 4px 0; font-weight: 600; vertical-align: baseline; }
 .supply-track__line td { padding: 2px 8px 2px 0; color: var(--text-secondary); }
 .supply-track__line:last-child td { padding-bottom: 8px; }
 .supply-track__line td[data-done] { color: var(--color-success); }
@@ -1623,6 +1625,9 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .supply-track__row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .supply-track__meta { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .supply-track__line td.supply-track__line-label { padding-left: 12px; }
+/* Tracking number: under the supplier (desktop), on the order # / date line (phones) */
+.supply-track__tracking { font-size: 12px; font-weight: 400; color: var(--text-secondary); margin-top: 2px; overflow-wrap: anywhere; }
+.supply-track__tracking-inline { overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .supply-track__wide { display: none; }
   td.supply-track__narrow, th.supply-track__narrow { display: table-cell; }
