@@ -2560,7 +2560,7 @@
     "allStatuses": "Alla statusar"
   },
   "supplyTracking": {
-    "title": "Inköpsordrar",
+    "title": "Bevakning av inköpsordrar",
     "excludeReceived": "Dölj mottagna produkter",
     "orderedQty": "Beställt antal",
     "deliveredQty": "Levererat antal",

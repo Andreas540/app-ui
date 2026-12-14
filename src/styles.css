@@ -1637,14 +1637,14 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
    columns each), so the two buttons together are as wide as Date from */
 .supply-track__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .supply-track__actions { margin-bottom: 14px; }
-/* Fixed height so the checkbox text can match it exactly: 3 lines × 12px = 36px */
+/* Fixed height: the same in every browser */
 .supply-track__actions > button { min-width: 0; height: 36px; padding-top: 0; padding-bottom: 0; }
 .supply-track__exclude {
   grid-column: span 2; display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer;
 }
 .supply-track__exclude input { width: 16px; height: 16px; margin: 0; flex: none; cursor: pointer; }
-/* min-content: wrap at every word, so "Exclude / received / products" */
-.supply-track__exclude span { width: min-content; font-size: 13px; line-height: 12px; }
+/* Wraps only when it must (one line on desktop, maybe two on phones), centred on the checkbox */
+.supply-track__exclude span { min-width: 0; font-size: 14px; line-height: 1.25; }
 
 /* Supply order status badge (as on Supplier detail); background colour per status */
 .supply-badge { display: inline-block; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 12px; line-height: 16px; font-weight: 400; white-space: nowrap; }
@@ -1655,6 +1655,5 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .status-legend__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .status-legend__icon { display: inline-flex; justify-content: center; width: 12px; font-size: 11px; line-height: 1; }
 
-/* A supply order line's delivery status under its name (supply order modal) */
-.line-status { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 400; }
-.line-status__icon { display: inline-flex; justify-content: center; width: 12px; font-size: 11px; line-height: 1; }
+/* A supply order line's delivery symbol before its name (supply order modal) */
+.line-status-icon { display: inline-flex; justify-content: center; width: 12px; margin-right: 6px; font-size: 11px; line-height: 1; vertical-align: 1px; }

@@ -2560,7 +2560,7 @@
     "allStatuses": "Todos los estados"
   },
   "supplyTracking": {
-    "title": "Pedidos de suministro",
+    "title": "Seguimiento de pedidos de suministro",
     "excludeReceived": "Excluir productos recibidos",
     "orderedQty": "Cant. pedida",
     "deliveredQty": "Cant. entregada",

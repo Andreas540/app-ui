@@ -132,19 +132,16 @@ export default function SupplierOrderDetailModal({ isOpen, onClose, order, suppl
               <div className="helper" style={{ textAlign: 'right' }}>{t('orderModal.unitPrice')}</div>
             </div>
             {order.items.map((item: any, idx: number) => {
-              // The line's delivery status, as on Supplier detail and Supply tracking
+              // The line's delivery symbol, as on Supplier detail and Supply tracking
               const ls = supplierLineStatus(item)
               const look = supplierStatusLook(ls)
-              const received = Number(item.qty_received) || 0
               return (
               <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px 16px', paddingTop: 8 }}>
                 <div style={{ fontWeight: 600 }}>
+                  <span className="line-status-icon" style={{ color: look.color }} title={t(look.key)} aria-label={t(look.key)}>
+                    {ls === 'pending' ? <span className="supply-line-dot" /> : look.icon}
+                  </span>
                   {[item.product_name, item.variant, item.variant_2].filter(Boolean).join(' · ')}
-                  <div className="line-status" style={{ color: look.color }}>
-                    <span className="line-status__icon">{ls === 'pending' ? <span className="supply-line-dot" /> : look.icon}</span>
-                    {t(look.key)}
-                    {ls === 'partial' && <span className="helper"> · {fmtNumber(received)} / {fmtNumber(item.qty)}</span>}
-                  </div>
                 </div>
                 <div style={{ textAlign: 'right', paddingTop: 2 }}>{fmtNumber(item.qty)}</div>
                 <div style={{ textAlign: 'right', paddingTop: 2 }}>{fmtMoney(item.product_cost)}</div>
