@@ -2549,7 +2549,7 @@
     "allStatuses": "All statuses"
   },
   "supplyTracking": {
-    "title": "Supply orders",
+    "title": "Supply order tracking",
     "excludeReceived": "Exclude received products",
     "orderedQty": "Ordered qty",
     "deliveredQty": "Delivered qty",
