@@ -25,3 +25,28 @@ export function RefreshIcon({ size = 24 }: { size?: number }) {
     </svg>
   )
 }
+
+/**
+ * The ‹ › back / forward arrows of the top row, drawn instead of typed: a font
+ * glyph sits at a different height in every browser and font, so the refresh icon
+ * could never be centred on it exactly. Same box height as the refresh icon (22px)
+ * and centred in it, so all three share one centre line. Narrow box (10px), like
+ * the glyph it replaces, so the arrows keep their place in the row.
+ */
+export function ChevronIcon({ dir }: { dir: 'left' | 'right' }) {
+  return (
+    <svg
+      width={10}
+      height={22}
+      viewBox="0 0 10 22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={dir === 'left' ? 'M8 4.75 L2 11 L8 17.25' : 'M2 4.75 L8 11 L2 17.25'} />
+    </svg>
+  )
+}

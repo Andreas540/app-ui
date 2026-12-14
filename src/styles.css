@@ -1635,8 +1635,7 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 
 /* Search / Clear: the same 4-column grid as the fields above (two fields of two
    columns each), so the two buttons together are as wide as Date from */
-.supply-track__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
-.supply-track__actions { margin-bottom: 14px; }
+.supply-track__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
 /* Fixed height: the same in every browser */
 .supply-track__actions > button { min-width: 0; height: 36px; padding-top: 0; padding-bottom: 0; }
 .supply-track__exclude {
@@ -1651,7 +1650,7 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .supply-badge--plain { font-size: 12px; font-weight: 400; white-space: nowrap; }
 
 /* Legend for the supply order status symbols (Supply tracking) */
-.status-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 14px; font-size: 12px; color: var(--text-secondary); }
+.status-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 20px; font-size: 12px; color: var(--text-secondary); }
 .status-legend__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .status-legend__icon { display: inline-flex; justify-content: center; width: 12px; font-size: 11px; line-height: 1; }
 

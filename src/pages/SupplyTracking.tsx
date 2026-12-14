@@ -176,10 +176,10 @@ export default function SupplyTracking() {
 
   return (
     <div className="card page-normal">
-      <h3 style={{ margin: '0 0 14px' }}>{t('supplyTracking.title')}</h3>
+      <h3 style={{ margin: '0 0 16px' }}>{t('supplyTracking.title')}</h3>
 
       {/* Search fields */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 8px', marginBottom: 16 }}>
         <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
           <input
             type="text"
