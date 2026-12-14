@@ -2563,6 +2563,17 @@
     "title": "Pedidos de suministro",
     "excludeReceived": "Excluir productos recibidos",
     "orderedQty": "Cant. pedida",
-    "deliveredQty": "Cant. entregada"
+    "deliveredQty": "Cant. entregada",
+    "order": "Pedido",
+    "orderedShort": "Ped.",
+    "deliveredShort": "Entr.",
+    "sortBy": "Ordenar por",
+    "sort_date_desc": "Más recientes",
+    "sort_date_asc": "Más antiguos",
+    "sort_no_desc": "N.º pedido mayor–menor",
+    "sort_no_asc": "N.º pedido menor–mayor",
+    "sort_supplier_asc": "Proveedor A–Z",
+    "sort_supplier_desc": "Proveedor Z–A",
+    "legend": "Símbolos"
   }
 }

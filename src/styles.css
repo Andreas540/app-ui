@@ -1611,6 +1611,31 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .supply-line-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
 .supply-track__label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 3px; }
 
+/* Two layouts in one table: all columns from tablet width up (__wide), and on
+   phones four columns with the order's details stacked (__narrow). */
+.supply-track__narrow, .supply-track__narrow-only { display: none; }
+.supply-track__stack { font-weight: 600; }
+.supply-track__meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px;
+  font-size: 12px; font-weight: 400; color: var(--text-secondary);
+}
+.supply-track__line td.supply-track__line-label { padding-left: 12px; }
+@media (max-width: 767px) {
+  .supply-track__wide { display: none; }
+  td.supply-track__narrow, th.supply-track__narrow { display: table-cell; }
+  span.supply-track__narrow { display: inline; }
+  .supply-track__narrow-only { display: block; }
+}
+
 /* Supply order status badge (as on Supplier detail); background colour per status */
 .supply-badge { color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 400; white-space: nowrap; }
 .supply-badge--plain { font-size: 12px; font-weight: 400; white-space: nowrap; }
+
+/* Legend for the supply order status symbols (Supply tracking) */
+.status-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 14px; font-size: 12px; color: var(--text-secondary); }
+.status-legend__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.status-legend__icon { display: inline-flex; justify-content: center; width: 12px; font-size: 11px; line-height: 1; }
+
+/* A supply order line's delivery status under its name (supply order modal) */
+.line-status { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 400; }
+.line-status__icon { display: inline-flex; justify-content: center; width: 12px; font-size: 11px; line-height: 1; }

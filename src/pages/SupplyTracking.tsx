@@ -2,7 +2,7 @@
 // orders with every product line shown, ordered vs delivered (received) quantity.
 // Built on the supply order search (search-supplier-orders, items=1): same text,
 // supplier, date and status filters, no amounts or paid filter. Status symbol and
-// badge as on Supplier detail; a row opens the supply order modal.
+// badge as on Supplier detail. View only: rows do not open the order.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
@@ -10,7 +10,7 @@ import { useAppRefresh } from '../lib/appRefresh'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, supplierLineStatus, supplierStatusLook, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
-import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
+import SupplierStatusLegend from '../components/SupplierStatusLegend'
 
 const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
 
@@ -42,6 +42,8 @@ type Order = {
 
 type Status = 'all' | SupplierOrderStatus
 type SortCol = 'date' | 'no' | 'supplier'
+/** The sort dropdown on narrow screens: column_direction. */
+const SORT_OPTIONS = ['date_desc', 'date_asc', 'no_desc', 'no_asc', 'supplier_asc', 'supplier_desc'] as const
 
 /** Fully received: all of the line's quantity is in. */
 const lineReceived = (l: Line) => Number(l.qty_received) >= Number(l.qty)
@@ -70,9 +72,6 @@ export default function SupplyTracking() {
   const [sortCol, setSortCol] = useState<SortCol>('date')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
-  const [modalOrder, setModalOrder] = useState<any | null>(null)
-  const [modalSupplier, setModalSupplier] = useState('')
-  const [modalLoadingId, setModalLoadingId] = useState<string | null>(null)
 
   function buildUrl(o: { status?: Status; supplierId?: string; productId?: string; q?: string; blank?: boolean } = {}) {
     const p = new URLSearchParams({ items: '1' })
@@ -134,25 +133,6 @@ export default function SupplyTracking() {
     load(buildUrl({ blank: true }))
   }
 
-  async function openOrder(o: Order) {
-    setModalLoadingId(o.id)
-    try {
-      const res = await fetch(`${BASE}/api/order-supplier?id=${o.id}`, { cache: 'no-store', headers: getAuthHeaders() })
-      if (!res.ok) throw new Error()
-      const data = await res.json()
-      const items = (data.items ?? []).map((i: any) => ({
-        ...i, shipping_total: Number(i.qty ?? 0) * Number(i.shipping_cost ?? 0),
-      }))
-      const total = items.reduce((s: number, i: any) => s + Number(i.qty ?? 0) * Number(i.product_cost ?? 0) + i.shipping_total, 0)
-      setModalOrder({ ...data.order, items, total, paid_amount: data.order?.paid_amount ?? 0 })
-      setModalSupplier(o.supplier_name ?? '')
-    } catch {
-      alert(t('orderSearch.orderLoadFailed'))
-    } finally {
-      setModalLoadingId(null)
-    }
-  }
-
   function toggleSort(col: SortCol) {
     if (sortCol === col) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortCol(col); setSortDir(col === 'date' ? 'desc' : 'asc') }
@@ -160,7 +140,7 @@ export default function SupplyTracking() {
   function colHeader(col: SortCol, label: string) {
     const active = sortCol === col
     return (
-      <th className="supply-track__th supply-track__th--sort" data-active={active || undefined} onClick={() => toggleSort(col)}>
+      <th className="supply-track__th supply-track__th--sort supply-track__wide" data-active={active || undefined} onClick={() => toggleSort(col)}>
         {label}{active ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
       </th>
     )
@@ -243,12 +223,27 @@ export default function SupplyTracking() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <button type="button" className="primary" onClick={() => load(buildUrl())}>{t('orderSearch.search')}</button>
         <button type="button" onClick={clear}>{t('orderSearch.clear')}</button>
+        {/* Narrow screens have no sortable column headers: sort here instead */}
+        <select
+          className="supply-track__narrow-only"
+          aria-label={t('supplyTracking.sortBy')}
+          value={`${sortCol}_${sortDir}`}
+          onChange={e => {
+            const [c, d] = e.target.value.split('_') as [SortCol, 'asc' | 'desc']
+            setSortCol(c); setSortDir(d)
+          }}
+          style={{ width: 'auto', minWidth: 0, flex: '1 1 0' }}
+        >
+          {SORT_OPTIONS.map(v => <option key={v} value={v}>{t(`supplyTracking.sort_${v}`)}</option>)}
+        </select>
       </div>
 
       <label className="check-row" style={{ marginBottom: 14 }}>
         <input type="checkbox" checked={excludeReceived} onChange={e => setExcludeReceived(e.target.checked)} />
         <span>{t('supplyTracking.excludeReceived')}</span>
       </label>
+
+      <SupplierStatusLegend />
 
       {/* Results */}
       {loading && <div style={{ color: 'var(--muted)', fontSize: 14 }}>{t('loading')}</div>}
@@ -266,9 +261,16 @@ export default function SupplyTracking() {
                 {colHeader('date', t('orderSearch.colDate'))}
                 {colHeader('no', t('orderSearch.colOrderNo'))}
                 {colHeader('supplier', t('supplierOrderSearch.colSupplier'))}
-                <th className="supply-track__th">{t('supplierOrderSearch.status')}</th>
-                <th className="supply-track__th supply-track__num">{t('supplyTracking.orderedQty')}</th>
-                <th className="supply-track__th supply-track__num">{t('supplyTracking.deliveredQty')}</th>
+                <th className="supply-track__th supply-track__wide">{t('supplierOrderSearch.status')}</th>
+                <th className="supply-track__th supply-track__narrow">{t('supplyTracking.order')}</th>
+                <th className="supply-track__th supply-track__num">
+                  <span className="supply-track__wide">{t('supplyTracking.orderedQty')}</span>
+                  <span className="supply-track__narrow">{t('supplyTracking.orderedShort')}</span>
+                </th>
+                <th className="supply-track__th supply-track__num">
+                  <span className="supply-track__wide">{t('supplyTracking.deliveredQty')}</span>
+                  <span className="supply-track__narrow">{t('supplyTracking.deliveredShort')}</span>
+                </th>
               </tr>
             </thead>
             {shown.map(o => {
@@ -277,16 +279,20 @@ export default function SupplyTracking() {
               const delivered = o.items.reduce((s, l) => s + Number(l.qty_received), 0)
               return (
                 <tbody key={o.id} className="supply-track__order">
-                  <tr
-                    className="supply-track__head"
-                    onClick={() => openOrder(o)}
-                    style={{ cursor: modalLoadingId === o.id ? 'wait' : 'pointer' }}
-                  >
+                  <tr className="supply-track__head">
                     <td style={{ color: look.color, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
-                    <td>{o.order_date ? formatDate(o.order_date) : '—'}</td>
-                    <td>{o.order_no}</td>
-                    <td>{o.supplier_name ?? '—'}</td>
-                    <td>{badge(o)}</td>
+                    <td className="supply-track__wide">{o.order_date ? formatDate(o.order_date) : '—'}</td>
+                    <td className="supply-track__wide">{o.order_no}</td>
+                    <td className="supply-track__wide">{o.supplier_name ?? '—'}</td>
+                    <td className="supply-track__wide">{badge(o)}</td>
+                    {/* Narrow screens: the same, stacked in one column */}
+                    <td className="supply-track__narrow supply-track__stack">
+                      <div>{o.supplier_name ?? '—'}</div>
+                      <div className="supply-track__meta">
+                        <span>#{o.order_no}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}</span>
+                        {badge(o)}
+                      </div>
+                    </td>
                     <td className="supply-track__num">{fmtNumber(ordered)}</td>
                     <td className="supply-track__num">{fmtNumber(delivered)}</td>
                   </tr>
@@ -299,7 +305,8 @@ export default function SupplyTracking() {
                       <td className="supply-track__icon" style={{ color: ll.color }} title={t(ll.key)}>
                         {ls === 'pending' ? <span className="supply-line-dot" /> : ll.icon}
                       </td>
-                      <td colSpan={4}>{lineLabel(l)}</td>
+                      <td colSpan={4} className="supply-track__wide">{lineLabel(l)}</td>
+                      <td className="supply-track__narrow supply-track__line-label">{lineLabel(l)}</td>
                       <td className="supply-track__num">{fmtNumber(Number(l.qty))}</td>
                       <td className="supply-track__num" data-done={lineReceived(l) || undefined}>{fmtNumber(Number(l.qty_received))}</td>
                     </tr>
@@ -314,13 +321,6 @@ export default function SupplyTracking() {
           )}
         </div>
       )}
-
-      <SupplierOrderDetailModal
-        isOpen={!!modalOrder}
-        onClose={() => setModalOrder(null)}
-        order={modalOrder}
-        supplierName={modalSupplier}
-      />
     </div>
   )
 }

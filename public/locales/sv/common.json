@@ -2563,6 +2563,17 @@
     "title": "Inköpsordrar",
     "excludeReceived": "Dölj mottagna produkter",
     "orderedQty": "Beställt antal",
-    "deliveredQty": "Levererat antal"
+    "deliveredQty": "Levererat antal",
+    "order": "Order",
+    "orderedShort": "Best.",
+    "deliveredShort": "Lev.",
+    "sortBy": "Sortera",
+    "sort_date_desc": "Nyast först",
+    "sort_date_asc": "Äldst först",
+    "sort_no_desc": "Ordernr hög–låg",
+    "sort_no_asc": "Ordernr låg–hög",
+    "sort_supplier_asc": "Leverantör A–Ö",
+    "sort_supplier_desc": "Leverantör Ö–A",
+    "legend": "Symboler"
   }
 }
