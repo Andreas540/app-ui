@@ -174,11 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/93_branch_backfill.sql` — branch model step 2a: one branch per account, deferrable branch references, branch defaults for new rows, backfill of existing rows (own triggers off during it). Run in a quiet moment; one transaction. Then run the check at its bottom: 0 missing everywhere except account-less `contact_messages`.
-- `db/94_branch_not_null.sql` — step 2b: `branch_id` NOT NULL (except `contact_messages`). Only after the db/93 check is clean.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/92_branches.sql`.
+- Believed current through `db/94_branch_not_null.sql`.
+- `db/93_branch_backfill.sql`, `db/94_branch_not_null.sql` — applied 2026-12-14 before merge (PR #57); Andreas pasted both checks: 0 rows without a branch, `branch_id` NOT NULL on all but `contact_messages`.
 - `db/92_branches.sql` — applied 2026-12-14 before merge (PR #55); Andreas pasted the check result: `branch_id` on all 57 tables.
 - `db/91_supplier_order_tracking_number.sql` — applied 2026-12-14 before merge (PR #50), reported run by Andreas; column not independently verified.
 - `db/90_cash_earlier_weeks.sql` — applied 2026-12-13 before merge (PR #42), reported run by Andreas; column not independently verified.
