@@ -1630,7 +1630,13 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
   /* Symbol and quantities on the first line (supplier + badge), not centred
      between it and the order # / date line below */
   .supply-track__head td { vertical-align: top; line-height: 20px; }
-  .supply-track__row1 { min-height: 20px; }
+  /* Supplier and a smaller badge always on one line; a long supplier name is cut */
+  td.supply-track__stack { width: 100%; max-width: 0; } /* takes the free width, never widens the table */
+  .supply-track__row1 { min-height: 20px; flex-wrap: nowrap; gap: 6px; }
+  .supply-track__row1 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .supply-track__row1 .supply-badge,
+  .supply-track__row1 .supply-badge--plain { flex: none; font-size: 10px; line-height: 14px; padding: 1px 4px; }
+  .supply-track__row1 .supply-badge--plain { padding: 0; }
 }
 
 /* Search / Clear: the same 4-column grid as the fields above (two fields of two
