@@ -322,6 +322,38 @@ That is the same dependency-walking a physical migration between accounts would 
 
 There is no moment of truth in that sequence, which is the main argument for the whole approach. Every other way of separating branches has a point where a mistake is permanent and quiet.
 
+## Merging an existing account into a branch
+
+The second branch does not start empty: one customer runs two accounts today, and the second account becomes a branch of the first. This replaces "create the second branch and reassign" in the stages above. Account A stays the account; account B becomes A's second branch.
+
+**No ids are rewritten.** A whole account moves at once, so everything its rows point at (products, customers, employees, orders) moves with it, and every pointer stays valid. Every row of B gets A's `tenant_id`; its `branch_id` already says "branch B" from the step 2 backfill. This is what made the rejected per-customer transfer hard, and it does not apply here.
+
+### What the merge has to handle
+
+A read-only dry run lists every item below for the two accounts before anything changes.
+
+| Item | What happens |
+| --- | --- |
+| Catalog duplicates | Both accounts' products, suppliers, services, categories and partners join one shared list. Identical products appear twice until merged, which can happen later. |
+| Once-per-account values | Product names, order numbers, the order page row and the counters are unique per account. Each clash is renamed, moved to per-branch numbering, or decided. |
+| People in both accounts | A user with logins in both gets two memberships in one account; they become one, with branch access to both branches. |
+| B's settings | Timezone, theme, breaks and the other overridable settings become branch B's overrides. This needs the per-branch settings from step 3. |
+| Payment providers, slugs, links | A second Stripe connection, booking slug or employee links each need an owner after the merge. |
+| Installed app identity | B's installed app (its own name and icon) goes away; see Limits. |
+
+### Deferrable branch references
+
+The step 1 references check that a row's (account, branch) pair exists in `branches`. A merge changes the account on both sides: the branch row and all of B's rows. Checked after each statement, whichever moves first leaves a moment where they disagree, and the merge is refused.
+
+Step 2 therefore makes these references deferrable (`DEFERRABLE INITIALLY IMMEDIATE`). In normal use they still check after every statement. Only the merge transaction asks to check at the end: it moves the branch and all its rows, and at commit every row is verified. One wrong row undoes the whole merge. The alternative, dropping the references during the merge, would leave a window with no protection.
+
+### Order of the merge
+
+1. Steps 2 to 4 are done: every row has a branch, branch access and per-branch settings exist, triggers and the nightly audit run.
+2. Dry run: the report of collisions above, resolved one by one with Andreas.
+3. The merge, in one transaction with the branch references deferred.
+4. The nightly audit and the reports checked straight after.
+
 ## Enforcement and verification
 
 Branch is a second filter needing the same discipline `tenant_id` needs. The account filter is currently written out by hand at every query site — 728 of them across 125 function files (2026-12-14) — and it has held up, but it has held up on discipline rather than on structure. Repeating that for a second dimension is the main avoidable mistake available here.
@@ -393,6 +425,6 @@ About **2–3 days** to reach a working single-branch state that changes nothing
 6. Roll the branch selector out page by page.
 7. Build the customer move dialog once real cross-branch moves are needed. Build stock transfer when stock actually needs to move.
 
-Two additions to this order, from the check against the code on 2026-12-14: the open placements were decided on 2026-12-14 (see the tables above), and fix the hardcoded database timezones (Settings → Timezone) before the per-branch timezone work in step 3.
+Two additions to this order, from the check against the code on 2026-12-14: the open placements were decided on 2026-12-14 (see the tables above), and fix the hardcoded database timezones (Settings → Timezone) before the per-branch timezone work in step 3. Step 5 is the account merge (Merging an existing account into a branch), and step 2 makes the branch references deferrable for it.
 
 Steps 1–4 are reversible and invisible. The first irreversible-feeling moment is step 5, and even that is `UPDATE`s on one column rather than a migration — which is the whole point of choosing this over moving data between accounts.
