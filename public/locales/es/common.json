@@ -1143,7 +1143,8 @@
     "alertAllLinesValid": "Selecciona un proveedor y valida cada línea: producto, cantidad y costo",
     "addProduct": "Agregar producto",
     "removeProduct": "Quitar producto",
-    "orderValue": "Valor del pedido"
+    "orderValue": "Valor del pedido",
+    "trackingNumber": "Número de seguimiento"
   },
   "editPayment": {
     "title": "Editar Pago",
@@ -2567,6 +2568,7 @@
     "order": "Pedido",
     "legend": "Símbolos",
     "ordered": "Solicitado",
-    "delivered": "Entregado"
+    "delivered": "Entregado",
+    "tracking": "Seguimiento"
   }
 }

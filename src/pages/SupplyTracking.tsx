@@ -37,6 +37,7 @@ type Order = {
   in_customs_date: string | null
   received_date: string | null
   est_delivery_date: string | null
+  tracking_number: string | null
   items: Line[]
 }
 
@@ -269,7 +270,10 @@ export default function SupplyTracking() {
                     <td style={{ color: look.color, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
                     <td className="supply-track__wide">{o.order_date ? formatDate(o.order_date) : '—'}</td>
                     <td className="supply-track__wide">{o.order_no}</td>
-                    <td className="supply-track__wide">{o.supplier_name ?? '—'}</td>
+                    <td className="supply-track__wide">
+                      {o.supplier_name ?? '—'}
+                      {o.tracking_number && <div className="supply-track__tracking">{t('supplyTracking.tracking')}: {o.tracking_number}</div>}
+                    </td>
                     <td className="supply-track__wide">{badge(o)}</td>
                     {/* Narrow screens: the same, stacked in one column */}
                     <td className="supply-track__narrow supply-track__stack">
@@ -277,7 +281,10 @@ export default function SupplyTracking() {
                         <span>{o.supplier_name ?? '—'}</span>
                         {badge(o)}
                       </div>
-                      <div className="supply-track__meta">#{o.order_no}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}</div>
+                      <div className="supply-track__meta">
+                        #{o.order_no}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}
+                        {o.tracking_number && <> · <span className="supply-track__tracking-inline">{t('supplyTracking.tracking')}: {o.tracking_number}</span></>}
+                      </div>
                     </td>
                     <td className="supply-track__num">{fmtNumber(ordered)}</td>
                     <td className="supply-track__num">{fmtNumber(delivered)}</td>

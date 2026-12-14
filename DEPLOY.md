@@ -172,7 +172,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/91_supplier_order_tracking_number.sql` — adds `orders_suppliers.tracking_number`; run before the code goes live.
 
 **Applied to production:**
 - Believed current through `db/90_cash_earlier_weeks.sql`.

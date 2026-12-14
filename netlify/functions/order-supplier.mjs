@@ -100,7 +100,8 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
             os.received_date,
             os.in_customs,
             os.in_customs_date,
-            os.notes
+            os.notes,
+            os.tracking_number
           from orders_suppliers os
           join suppliers s on s.id = os.supplier_id
           where os.tenant_id = ${tenantId}
@@ -206,6 +207,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         order_date = null,
         est_delivery_date = null,
         notes = null,
+        tracking_number = null,
         lines = [],
       } = body
 
@@ -226,13 +228,13 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         insert into orders_suppliers (
           tenant_id, supplier_id, order_no, order_date, est_delivery_date,
           delivered, received, in_customs, delivery_date, discount,
-          product_cost, shipping_cost, notes
+          product_cost, shipping_cost, notes, tracking_number
         )
         values (
           ${tenantId}, ${supplier_id}, default,
           ${order_date}, ${est_delivery_date},
           ${!!delivered}, ${!!received}, ${!!in_customs},
-          null, 0, 0, 0, ${notes}
+          null, 0, 0, 0, ${notes}, ${cleanTracking(tracking_number)}
         )
         returning id
       `
@@ -306,6 +308,14 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         where tenant_id = ${tenantId}
           and id = ${id}
       `
+      // Tracking number (db/91): only when the form sends it, so a save without
+      // the field never clears it
+      if ('tracking_number' in body) {
+        await sql`
+          update orders_suppliers set tracking_number = ${cleanTracking(body.tracking_number)}
+          where tenant_id = ${tenantId} and id = ${id}
+        `
+      }
 
       // Snapshot stage quantities per product before delete so they survive the reinsert
       const stageSnapshot = await sql`
@@ -664,4 +674,10 @@ async function updateAvgCostForProducts(sql, tenantId, productIds, retroactiveOr
       console.log(`Avg cost updated: product=${p.id} method=${p.cost_method} cost=${cost} effective_from=${effectiveFrom}${retroactiveOrderDate ? ' (retroactive)' : ''}`)
     }
   }
+}
+
+/** A tracking number as stored: trimmed, at most 100 characters, null when empty. */
+function cleanTracking(v) {
+  const t = typeof v === 'string' ? v.trim().slice(0, 100) : ''
+  return t || null
 }

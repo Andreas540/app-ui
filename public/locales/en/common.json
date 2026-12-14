@@ -1143,7 +1143,8 @@
     "alertAllLinesValid": "Select a supplier and make every line valid: product, quantity, and cost",
     "addProduct": "Add product",
     "removeProduct": "Remove product",
-    "orderValue": "Order value"
+    "orderValue": "Order value",
+    "trackingNumber": "Tracking number"
   },
   "editPayment": {
     "title": "Edit Payment",
@@ -2556,6 +2557,7 @@
     "order": "Order",
     "legend": "Symbols",
     "ordered": "Ordered",
-    "delivered": "Delivered"
+    "delivered": "Delivered",
+    "tracking": "Tracking"
   }
 }

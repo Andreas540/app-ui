@@ -1623,6 +1623,9 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .supply-track__row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .supply-track__meta { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .supply-track__line td.supply-track__line-label { padding-left: 12px; }
+/* Tracking number: under the supplier (desktop), on the order # / date line (phones) */
+.supply-track__tracking { font-size: 12px; font-weight: 400; color: var(--text-secondary); margin-top: 2px; overflow-wrap: anywhere; }
+.supply-track__tracking-inline { overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .supply-track__wide { display: none; }
   td.supply-track__narrow, th.supply-track__narrow { display: table-cell; }

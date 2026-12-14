@@ -1143,7 +1143,8 @@
     "alertAllLinesValid": "Välj en leverantör och se till att alla rader är giltiga: produkt, antal och kostnad",
     "addProduct": "Lägg till produkt",
     "removeProduct": "Ta bort produkt",
-    "orderValue": "Beställningsvärde"
+    "orderValue": "Beställningsvärde",
+    "trackingNumber": "Spårningsnummer"
   },
   "editPayment": {
     "title": "Redigera betalning",
@@ -2567,6 +2568,7 @@
     "order": "Order",
     "legend": "Symboler",
     "ordered": "Beställt",
-    "delivered": "Levererat"
+    "delivered": "Levererat",
+    "tracking": "Spårning"
   }
 }
