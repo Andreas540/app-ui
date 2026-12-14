@@ -174,7 +174,8 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/93_branch_backfill.sql` — branch model step 2a: one branch per account, deferrable branch references, branch defaults for new rows, backfill of existing rows (own triggers off during it). Run in a quiet moment; one transaction. Then run the check at its bottom: 0 missing everywhere except account-less `contact_messages`.
+- `db/94_branch_not_null.sql` — step 2b: `branch_id` NOT NULL (except `contact_messages`). Only after the db/93 check is clean.
 
 **Applied to production:**
 - Believed current through `db/92_branches.sql`.
