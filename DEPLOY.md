@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/92_branches.sql` — branch model step 1: `branches` table + nullable `branch_id` on 57 tables (no rows, nothing reads it yet). Run on staging first, then production before go-live.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/91_supplier_order_tracking_number.sql`.
+- Believed current through `db/92_branches.sql`.
+- `db/92_branches.sql` — applied 2026-12-14 before merge (PR #55); Andreas pasted the check result: `branch_id` on all 57 tables.
 - `db/91_supplier_order_tracking_number.sql` — applied 2026-12-14 before merge (PR #50), reported run by Andreas; column not independently verified.
 - `db/90_cash_earlier_weeks.sql` — applied 2026-12-13 before merge (PR #42), reported run by Andreas; column not independently verified.
 - `db/89_user_list_sort.sql` — applied 2026-12-10 before merge (PR #34), reported run by Andreas; table not independently verified.
