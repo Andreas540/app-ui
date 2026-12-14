@@ -2554,15 +2554,8 @@
     "orderedQty": "Ordered qty",
     "deliveredQty": "Delivered qty",
     "order": "Order",
-    "orderedShort": "Ord.",
-    "deliveredShort": "Deliv.",
-    "sortBy": "Sort by",
-    "sort_date_desc": "Newest first",
-    "sort_date_asc": "Oldest first",
-    "sort_no_desc": "Order # high–low",
-    "sort_no_asc": "Order # low–high",
-    "sort_supplier_asc": "Supplier A–Z",
-    "sort_supplier_desc": "Supplier Z–A",
-    "legend": "Symbols"
+    "legend": "Symbols",
+    "ordered": "Ordered",
+    "delivered": "Delivered"
   }
 }
