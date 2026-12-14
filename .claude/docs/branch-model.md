@@ -62,7 +62,7 @@ The catalog sits above the branches and is maintained once; each branch owns its
 
 **Stays shared, no `branch_id`:** `products`, `product_categories`, `product_cost_history`, `product_boms`, `suppliers`, `services`, `message_templates`, `users`, `tenant_memberships`, `tenant_billing_settings`.
 
-Two cases need a decision rather than a default. **Partners** — the partner record is probably shared like a supplier, while `partner_payments` and `partner_to_partner_debt_payments` are money and therefore branch-scoped. **POS** — `pos_locations` already holds one row per provider location, so mapping each POS location to a branch is a two-column join and POS sales land in the right branch's numbers without extra plumbing.
+Two cases need a decision rather than a default. **Partners** — the partner record is shared like a supplier (decided 2026-12-14), while `partner_payments` and `partner_to_partner_debt_payments` are money and therefore branch-scoped. **POS** — `pos_locations` already holds one row per provider location, so mapping each POS location to a branch is a two-column join and POS sales land in the right branch's numbers without extra plumbing.
 
 The POS tables sit in their own `pos` schema: `pos.pos_locations` plus `pos_catalog`, `pos_categories`, `pos_inventory`, `pos_item_cost`, `pos_order_items` and `pos_payments`. The location-to-branch join covers them all.
 
@@ -81,9 +81,9 @@ About 40 account tables were missing from the lists above (checked against the s
 | `cash_transaction_log` | Inherit from the cash entry | Audit trail of that entry |
 | `production_shortages` | Branch | Stock shortfall is per location |
 | `shipping_cost_history` | Shared | A product cost, like `product_cost_history` |
-| `tenant_customer_sort`, `tenant_partner_sort`, `tenant_hidden_customers`, `tenant_hidden_partners` | Decide | If customers are branch-scoped, the company order and hidden lists probably are too |
+| `tenant_customer_sort`, `tenant_partner_sort`, `tenant_hidden_customers`, `tenant_hidden_partners` | Branch | Decided 2026-12-14: each branch sorts and hides only what it can see |
 | `tenant_hidden_products`, `tenant_custom_field_defs`, `employee_job_titles`, `reminder_rules`, `message_jobs` | Shared | Catalog and configuration |
-| `order_page_config`, `order_page_products`, `service_availability` | Decide | Does each branch get its own public order page and opening hours? |
+| `order_page_config`, `order_page_products`, `service_availability` | Branch | Decided 2026-12-14: each branch has its own public order page and opening hours; web orders and bookings land in that branch, like booking_slug |
 | `user_list_sort` | Inherit from the listed item | A person's own drag order; rows follow the customer, partner or order they sort |
 | `ai_usage_log`, `usage_snapshots_monthly`, `tenant_module_quotas`, `tenant_payment_providers`, `provider_connections`, `sync_runs`, `webhook_events`, `terminal_callbacks`, `external_events` | Shared | Billing, integrations and system logs |
 
@@ -128,17 +128,29 @@ The admin area splits into **Business settings** (account-wide, owner only) and 
 | `default_shipping_method` | **Branch** | Operational, differs by location |
 | `default_customer_sort`, `default_partner_sort` | **Branch** | Operational preference |
 | Order counters | **Branch** | Each branch needs its own sequence |
-| `default_currency` | Decide | Account-level unless branches span countries |
-| `invoice_config` | Decide | Account-level unless invoices carry each branch's address |
-| `default_locale` | Decide | Follows default_currency: account-level unless branches span countries |
+| `default_currency` | Account | Decided 2026-12-14: one currency; group totals stay summable |
+| `invoice_config` | Account | Decided 2026-12-14: one legal entity, one address; a per-branch address can be added later |
+| `default_locale` | Account | Decided 2026-12-14: follows the currency |
 | `idle_logout_minutes` | Account | Security policy, like the PIN lock |
 | `booking_payment_provider` | **Branch** | Goes with booking_slug |
 | `customer_sort_use_custom`, `partner_sort_use_custom` | **Branch** | Go with the default sorts above |
-| `break_flexible_enabled`, `break_fixed_minutes` | Decide | Payroll rule; per branch only if branches pay breaks differently |
+| `break_flexible_enabled`, `break_fixed_minutes` | **Branch** | Decided 2026-12-14: each branch sets whether breaks show on the employees' simple time-entry page, and their length |
 | `time_approval_sort`, `time_approval_sort_desc` | **Branch** | Operational preference |
-| Cash rights: `can_report_cash`, `can_edit_cash`, `can_view_earlier_cash` (on tenant_memberships) | Decide | Per person today; per branch only if someone reports cash at one branch but not another |
+| Cash rights: `can_report_cash`, `can_edit_cash`, `can_view_earlier_cash` (on tenant_memberships) | Account | Decided 2026-12-14: one set of ticks per person; which branch's cash they see follows their branch access |
 
-`ui_config` is not one setting. It holds the whole tenant configuration: labels (what a customer or order is called), payment-type visibility, booking, invoice, page and dashboard setup, UI toggles, employee page settings and the theme. It has to be split key by key. Labels, payments and pages are most likely account-wide; only the theme keys are clearly per branch.
+`ui_config` is not one setting. It holds the whole tenant configuration: labels (what a customer or order is called), payment-type visibility, booking, invoice, page and dashboard setup, UI toggles, employee page settings and the theme. It has to be split key by key. Decided 2026-12-14: everything stays account-wide except the theme and the break settings. A key moves to per-branch only when a real need appears.
+
+### Per-branch settings: one pattern, breaks first
+
+Every setting a branch can change works the same way: the account value, with an optional branch override. Break settings are the pilot, because they are already read in one place (`netlify/functions/utils/break-config.mjs`) and touch both sides of a setting: Tenant Admin saves them, the employees' simple time-entry page shows them, and `time-entry-breaks` enforces them on the server.
+
+- **Storage.** The account keeps its value on `tenants`, as today. `branches` gets the same columns, empty by default; empty means "same as account". A branch stores a value only when it differs, so with one branch nothing is stored and nothing changes.
+- **One resolution rule.** Branch value, else account value, else the built-in default. It lives in the setting's existing helper (for breaks, `breakConfigFor(tenant, branch)`, with the branch taken from the employee's home branch), so every caller gets the right answer without knowing branches exist.
+- **One registry of overridable settings.** A single list names the settings a branch may override (breaks, theme, sort orders, order page). Tenant Admin and the server both read it. Account-only settings such as currency are simply not on it.
+- **Tenant Admin.** Tabs with overridable settings get a branch picker. "Whole business" edits the account values, as today. Picking a branch shows each overridable setting with a "Same as whole business" tick; untick it to set that branch's own value. Settings not on the registry show read-only with a note. A branch admin sees only their own branch and cannot change the whole-business values. With one branch the picker is hidden.
+- **Server check.** Saving a branch override is allowed only for an admin of that branch or an account admin, resolved from `user_branches` server-side.
+
+This is built in step 3 (the settings split), with breaks first; theme, sort orders and the order page then follow the same pattern.
 
 ### Theme
 
@@ -233,7 +245,7 @@ Four things don't aggregate cleanly. Each one produces a plausible-looking wrong
 
 **3. Headcount double-counts anyone working at two branches.** Hours and salary cost stay correct either way, because time entries carry their own branch. Only *counting people* needs care, and how much depends on whether an employee is modelled as belonging to one branch or several.
 
-**4. "Today" differs per branch once they span timezones.** Since `default_timezone` is per-branch, a group daily report has to choose between each branch's own local day — the numbers sum correctly but the time windows differ — and one business timezone, where the windows are comparable but one branch's day gets cut mid-shift. This needs deciding deliberately rather than discovering, though it has no effect at all while every branch sits in the same zone.
+**4. "Today" differs per branch once they span timezones.** Since `default_timezone` is per-branch, a group daily report has to choose between each branch's own local day — the numbers sum correctly but the time windows differ — and one business timezone, where the windows are comparable but one branch's day gets cut mid-shift. This needs deciding deliberately rather than discovering, though it has no effect at all while every branch sits in the same zone. Deferred (2026-12-14) until a branch in another timezone actually opens.
 
 One thing that works without effort: because products and suppliers are shared, product-level and supplier-level reporting is naturally group-wide. "Sales of product X across all branches" needs no special handling.
 
@@ -350,7 +362,7 @@ This is the one thing the model cannot give for free. Branches currently run as 
 
 **Stock cannot be in two places.** Once inventory is branch-scoped, moving stock between branches needs a real stock-transfer feature. That is legitimate functionality for a multi-branch business rather than a workaround, but it does not exist today and the model creates the need for it.
 
-**Employees spanning branches need a decision.** Time entries carry their own branch, so a person working at two branches is representable. But whether an employee *belongs* to one branch or several determines how payroll reports group, and the answer has to be chosen rather than defaulted.
+**Employees spanning branches need a decision.** Time entries carry their own branch, so a person working at two branches is representable. But whether an employee *belongs* to one branch or several determines how payroll reports group, and the answer has to be chosen rather than defaulted. Decided 2026-12-14: each employee has one home branch; a shift at another branch is recorded there through the time entry's own branch, so headcount never double-counts.
 
 **Separate legal entities would still want separate accounts.** If a branch ever becomes its own company with its own books, the branch model is not the end state. It does make that split easier rather than harder — carving a clean branch dimension apart is far simpler than dividing one undifferentiated account — but it is worth knowing that this is a model for branches of one business, not for a group of companies.
 
@@ -381,6 +393,6 @@ About **2–3 days** to reach a working single-branch state that changes nothing
 6. Roll the branch selector out page by page.
 7. Build the customer move dialog once real cross-branch moves are needed. Build stock transfer when stock actually needs to move.
 
-Two additions to this order, from the check against the code on 2026-12-14: place the tables and settings marked Decide before step 1, and fix the hardcoded database timezones (Settings → Timezone) before the per-branch timezone work in step 3.
+Two additions to this order, from the check against the code on 2026-12-14: the open placements were decided on 2026-12-14 (see the tables above), and fix the hardcoded database timezones (Settings → Timezone) before the per-branch timezone work in step 3.
 
 Steps 1–4 are reversible and invisible. The first irreversible-feeling moment is step 5, and even that is `UPDATE`s on one column rather than a migration — which is the whole point of choosing this over moving data between accounts.
