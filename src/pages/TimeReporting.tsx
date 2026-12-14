@@ -17,6 +17,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
 import { RefreshIcon } from '../components/RefreshIcon'
 import { TimeEntryForm, type BreakOptions } from '../components/TimeEntryForm'
+import { API_BASE } from '../lib/apiBase'
 
 type PeriodMode = 'day' | 'week' | 'month' | 'custom'
 const PERIOD_MODES: PeriodMode[] = ['day', 'week', 'month', 'custom']
@@ -73,7 +74,7 @@ type AppliedSearch = {
 type FormTarget = { employeeId: string; entryId: string | null }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 type Stats = {

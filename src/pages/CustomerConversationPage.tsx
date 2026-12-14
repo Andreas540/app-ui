@@ -6,8 +6,9 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useRefreshTick } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 type Message = {
   id: string

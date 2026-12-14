@@ -9,6 +9,7 @@ import { getAuthHeaders, listCustomersWithOwed } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD, formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 type Reason         = 'changed_mind' | 'wrong_item' | 'defective' | 'damaged_delivery' | 'duplicate' | 'other' | ''
 type Condition      = 'resellable' | 'damaged' | 'not_returned' | ''
@@ -41,7 +42,7 @@ type CustomerRow = {
   name: string
 }
 
-const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const base = API_BASE
 
 const SectionHeading = ({ children }: { children: React.ReactNode }) => (
   <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 12, paddingBottom: 6, borderBottom: '1px solid var(--separator)' }}>

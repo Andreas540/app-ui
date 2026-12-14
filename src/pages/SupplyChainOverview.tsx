@@ -25,6 +25,7 @@ import { CHART_COLORS } from '../lib/chartColors'
 import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
 import DocPreview from '../components/DocPreview'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface RecentDelivery {
   date: string
@@ -108,7 +109,7 @@ interface SupplyChainData {
 }
 
 async function fetchSupplyChainData(): Promise<SupplyChainData> {
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
   const res = await fetch(`${base}/api/supply-chain-overview`, {
     headers: getAuthHeaders(),
   })
@@ -174,7 +175,7 @@ export default function SupplyChainOverview() {
     setAiErr(null)
     setAiAnalysis(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/supply-chain-analyze`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
@@ -221,7 +222,7 @@ export default function SupplyChainOverview() {
   })
 
   const openSupplierOrder = async (orderId: string) => {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/order-supplier?id=${orderId}`, { headers: getAuthHeaders() })
     const data = await res.json()
     if (!res.ok) return
@@ -272,7 +273,7 @@ export default function SupplyChainOverview() {
         setDemandErr(null)
 
         let url = ''
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 
         if (demandFilter === 'custom') {
           if (!demandCustomFrom || !demandCustomTo) {

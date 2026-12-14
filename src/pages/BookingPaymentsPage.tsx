@@ -5,6 +5,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface PaymentSummary {
   collected: number
@@ -26,7 +27,7 @@ interface BookingRow {
 }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 const PAYMENT_COLORS: Record<string, string> = {

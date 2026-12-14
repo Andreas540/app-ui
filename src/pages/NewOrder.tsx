@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig, isEarlyRemovalEnabled, isStockRemovable } from '../lib/tenantConfig'
 import ReturnsPage from './ReturnsPage'
 import SearchCustomerOrdersCard, { type DeliveryFilter } from '../components/SearchCustomerOrdersCard'
+import { API_BASE } from '../lib/apiBase'
 
 type PartnerRef = { id: string; name: string }
 
@@ -106,7 +107,7 @@ export default function NewOrder() {
 
 
   useEffect(() => {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/api/tenant-admin?action=getOrderPageConfig`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => setOrderSlug(data.config?.slug || null))
@@ -148,7 +149,7 @@ export default function NewOrder() {
           if (paramUnitId && targetProduct.unit_tracking !== 'none') {
             line.availableUnits = 'loading'
             setLines([line])
-            const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+            const base = API_BASE
             fetch(`${base}/api/inventory-units?product_id=${targetProduct.id}&status=Inventory`, { headers: getAuthHeaders() })
               .then(r => r.json())
               .then(d => setLines(prev => prev.map((l, i) => i === 0
@@ -173,7 +174,7 @@ export default function NewOrder() {
     if (!firstProductId || !entityId || !orderDate) return
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(
           `${base}/api/historical-costs?product_id=${firstProductId}&customer_id=${entityId}&order_date=${orderDate}`,
           { headers: getAuthHeaders() }
@@ -191,7 +192,7 @@ export default function NewOrder() {
     if (!product_id || !entityId || !orderDate) return
     ;(async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const [priceRes, costRes] = await Promise.allSettled([
           fetch(`${base}/api/last-price?product_id=${product_id}&customer_id=${entityId}&order_date=${orderDate}`, { headers: getAuthHeaders() }),
           fetch(`${base}/api/historical-costs?product_id=${product_id}&customer_id=${entityId}&order_date=${orderDate}`, { headers: getAuthHeaders() }),
@@ -220,7 +221,7 @@ export default function NewOrder() {
   // Fetch previous order items for coverage dropdown when customer changes
   useEffect(() => {
     if (!entityId) { setPrevOrderItems([]); return }
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/api/orders?customer_id=${entityId}&include_items=true`, { headers: getAuthHeaders() })
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (d) setPrevOrderItems(d.order_items ?? []) })
@@ -254,7 +255,7 @@ export default function NewOrder() {
     })
     fetchLastPrice(targetIdx, productId)
     if (needsUnit && productId) {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       setLines(prev => prev.map((l, i) => i === targetIdx ? { ...l, availableUnits: 'loading' } : l))
       fetch(`${base}/.netlify/functions/inventory-units?product_id=${productId}&status=Inventory`, { headers: getAuthHeaders() })
         .then(r => r.json())
@@ -920,7 +921,7 @@ export default function NewOrder() {
           if (shippingCostStr.trim()) { const p = parseAmount(shippingCostStr); if (Number.isFinite(p) && p >= 0) shippingCostToSend = p }
 
           try {
-            const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+            const base = API_BASE
             const body: any = {
               customer_id: person.id,
               date: orderDate,

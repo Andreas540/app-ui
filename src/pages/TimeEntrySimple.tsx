@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { todayYMD, formatLongDate, clockMinutes, formatShiftEnd } from '../lib/time'
 import { RefreshIcon } from '../components/RefreshIcon'
 import PendingOrdersList from '../components/PendingOrdersList'
+import { API_BASE } from '../lib/apiBase'
 
 type Employee = {
   id: string
@@ -307,7 +308,7 @@ export default function TimeEntrySimple() {
   const [viewPeriod, setViewPeriod] = useState<'thisWeek' | 'lastWeek'>('thisWeek')
 
   function apiBase() {
-    return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    return API_BASE
   }
 
   function fetchWithCreds(input: RequestInfo | URL, init: RequestInit = {}) {

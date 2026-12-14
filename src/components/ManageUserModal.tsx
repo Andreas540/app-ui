@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { API_BASE } from '../lib/apiBase'
 
 interface User {
   id: string;
@@ -44,7 +45,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
 
   async function loadUserDetails() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '';
+      const base = API_BASE;
       const token = localStorage.getItem('authToken');
       const res = await fetch(`${base}/api/super-admin?action=getUserDetails&userId=${userId}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -64,7 +65,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
 
   async function loadTenants() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '';
+      const base = API_BASE;
       const token = localStorage.getItem('authToken');
       const res = await fetch(`${base}/api/super-admin?action=listTenants`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -81,7 +82,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
   async function handleToggleUserStatus() {
     try {
       setTogglingStatus(true);
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '';
+      const base = API_BASE;
       const token = localStorage.getItem('authToken');
 
       const res = await fetch(`${base}/api/super-admin`, {
@@ -116,7 +117,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
 
     setAdding(true);
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '';
+      const base = API_BASE;
       const token = localStorage.getItem('authToken');
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',
@@ -153,7 +154,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
     if (!confirm('Remove this user from the tenant?')) return;
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '';
+      const base = API_BASE;
       const token = localStorage.getItem('authToken');
       const res = await fetch(`${base}/api/super-admin`, {
         method: 'POST',

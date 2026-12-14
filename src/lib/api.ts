@@ -2,6 +2,8 @@
 
 
 // ---- Core types ----
+import { API_BASE } from './apiBase'
+
 export type Person = { id: string; name: string; type?: 'Customer' | 'Partner'; customer_type?: 'BLV' | 'Partner' }
 export type Product = { id: string; name: string; category?: 'product' | 'service' | 'material'; product_kind?: 'standard' | 'addon'; price_amount?: number | null; unit_tracking?: 'none' | 'on_promote' | 'serialized_intake'; variant?: string | null; sku?: string | null; barcode?: string | null; product_category?: string | null }
 
@@ -51,7 +53,7 @@ export type CoverageOrderLine = {
 }
 
 // Call your deployed site in dev; same-origin in prod
-const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const base = API_BASE
 
 // ---- Helper: Get auth headers ----
 /** Records a page view for Stats & Logs. Fire-and-forget: a failure is ignored. */

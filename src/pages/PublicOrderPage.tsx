@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Lightbox } from '../components/Lightbox'
 import { Vibrant } from 'node-vibrant/browser'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Inline translations (standalone page, no i18n context) ───────────────────
 
@@ -157,7 +158,7 @@ type PageStatus =
   | 'done'
   | 'error'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 function sessionKey(slug: string) { return `order_page_session_${slug}` }
 

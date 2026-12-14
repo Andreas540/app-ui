@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import TenantAdminRecipesTab from './TenantAdminRecipesTab'
+import { API_BASE } from '../lib/apiBase'
 
 interface ProductRow {
   id: string
@@ -10,7 +11,7 @@ interface ProductRow {
   hidden: boolean
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminProductSettingsTab() {
   const { t } = useTranslation()

@@ -13,6 +13,7 @@ import PurchaseOrderModal from '../components/PurchaseOrderModal'
 import { useCurrency } from '../lib/useCurrency'
 import { supplierLineStatus } from '../lib/supplierOrderStatus'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface Supplier {
   id: string
@@ -83,7 +84,7 @@ interface SupplierDetail {
 }
 
 async function fetchSupplierDetail(id: string): Promise<SupplierDetail> {
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
   const res = await fetch(`${base}/api/supplier?id=${id}`, {
     headers: getAuthHeaders(),
   })

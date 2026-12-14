@@ -8,6 +8,7 @@ import { DateInput } from '../components/DateInput'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 const INFO_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'] as const
 
@@ -92,7 +93,7 @@ export default function CreateInvoicePage() {
 
   // Load invoice config from DB; fall back to tenantConfig.ts if absent
   useEffect(() => {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/api/tenant-admin?action=getInvoiceConfig`, { headers: getAuthHeaders() })
       .then(r => r.ok ? r.json() : null)
       .then(data => {
@@ -129,7 +130,7 @@ export default function CreateInvoicePage() {
         setLoading(true)
         setError(null)
 
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const res = await fetch(`${base}/api/create-invoice`, {
   cache: 'no-store',
   headers: getAuthHeaders(),
@@ -147,7 +148,7 @@ const res = await fetch(`${base}/api/create-invoice`, {
         }
 
         // Load last invoice number and invoiced order mapping in background
-        const base2 = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base2 = API_BASE
         fetch(`${base2}/api/invoices?last=true`, { headers: getAuthHeaders() })
           .then(r => r.ok ? r.json() : null)
           .then(data => { if (data?.invoice_no) setLastInvoiceNo(data.invoice_no) })
@@ -185,7 +186,7 @@ const res = await fetch(`${base}/api/create-invoice`, {
         setOrdersLoading(true)
         setError(null)
 
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/create-invoice?customerId=${selectedCustomerId}`, {
           cache: 'no-store',
           headers: getAuthHeaders(),
@@ -348,7 +349,7 @@ const res = await fetch(`${base}/api/create-invoice`, {
     if (!validLines.length || !selectedCustomerId) return
     setSavingLines(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/orders`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -408,7 +409,7 @@ const res = await fetch(`${base}/api/create-invoice`, {
     let logoDataUrl: string | null = null
     if (user?.tenantId) {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/.netlify/functions/serve-icon?tenant_id=${user.tenantId}&type=192`)
         if (res.ok) {
           const blob = await res.blob()

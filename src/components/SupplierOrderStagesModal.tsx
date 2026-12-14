@@ -4,6 +4,7 @@ import Modal from './Modal'
 import { getAuthHeaders, listProductCategories, createProductCategory } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { formatDate } from '../lib/time'
+import { API_BASE } from '../lib/apiBase'
 
 interface RowDraft {
   id: string
@@ -98,7 +99,7 @@ export default function SupplierOrderStagesModal({
   const [registeringSaving, setRegisteringSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
 
   async function fetchData(orderId: string) {
     const res = await fetch(`${base}/api/order-supplier?id=${orderId}`, { headers: getAuthHeaders() })

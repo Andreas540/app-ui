@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface InventoryItem {
   item_name: string
@@ -49,7 +50,7 @@ export default function DashboardStore() {
   async function loadSalesStats(quiet = false) {
     try {
       if (!quiet) setStatsLoading(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 
@@ -74,7 +75,7 @@ export default function DashboardStore() {
   async function loadInventory(quiet = false) {
     try {
       if (!quiet) setLoading(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const token = localStorage.getItem('authToken')
       const activeTenantId = localStorage.getItem('activeTenantId')
 

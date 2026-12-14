@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 export default function CreateUser() {
   const navigate = useNavigate()
@@ -35,7 +36,7 @@ export default function CreateUser() {
       setCreating(true)
       setError(null)
 
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       const res = await fetch(`${base}/api/user-create`, {
         method: 'POST',

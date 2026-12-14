@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface BookingRow {
   id: string
@@ -30,7 +31,7 @@ interface DashboardData {
 type FilterMode = 'today' | '7days' | 'revenue' | 'outstanding'
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 const STATUS_COLORS: Record<string, string> = {

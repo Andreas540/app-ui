@@ -4,6 +4,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface CashUser { id: string; name: string }
 interface CashTx {
@@ -60,7 +61,7 @@ function weeksInRange(fromStart: string, toEnd: string): Array<{ start: string; 
   return weeks.reverse()
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function CashOverviewPage() {
   const { t, i18n } = useTranslation()

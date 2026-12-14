@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthHeaders } from '../lib/api'
 import { formatDateTime } from '../lib/time'
+import { API_BASE } from '../lib/apiBase'
 
 const TOPICS = [
   { value: '',             label: 'How can we help you?' },
@@ -43,7 +44,7 @@ export default function Contact() {
 
   const userEmail = user?.email || ''
   const canSubmit = topic !== '' && message.trim() !== '' && status !== 'sending'
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
 
   async function fetchMessages() {
     try {

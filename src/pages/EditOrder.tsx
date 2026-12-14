@@ -10,6 +10,7 @@ import { DateInput } from '../components/DateInput'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig, isEarlyRemovalEnabled, isStockRemovable } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 type PartnerRef = { id: string; name: string }
 type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean }
@@ -86,7 +87,7 @@ export default function EditOrder() {
         setPartners(bootPartners ?? [])
         setAmpHasTerminal(hasTerminal ?? false)
 
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res = await fetch(`${base}/api/order?id=${orderId}`, { headers: getAuthHeaders() })
         if (!res.ok) throw new Error('Failed to load order')
 
@@ -162,7 +163,7 @@ export default function EditOrder() {
   // ── Historical costs — per line + shipping ─────────────────────────────────
   function fetchLineCost(lineIdx: number, product_id: string, date: string, cid: string) {
     if (!product_id || !cid || !date) return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const dateOnly = date.split('T')[0]
     fetch(`${base}/api/historical-costs?product_id=${product_id}&customer_id=${cid}&order_date=${dateOnly}`, { headers: getAuthHeaders() })
       .then(r => r.ok ? r.json() : null)
@@ -330,7 +331,7 @@ export default function EditOrder() {
     }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/order`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json', ...getAuthHeaders() },
@@ -368,7 +369,7 @@ export default function EditOrder() {
   async function deleteOrder() {
     if (!confirm(t('orders.confirmDelete', { number: orderNo }))) return
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/order`, {
         method: 'DELETE',
         headers: { 'content-type': 'application/json', ...getAuthHeaders() },
@@ -389,7 +390,7 @@ export default function EditOrder() {
     if (!orderId) return
     try {
       setGeneratingLink(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res  = await fetch(`${base}/api/create-order-payment-link`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -413,7 +414,7 @@ export default function EditOrder() {
 
   async function chargeTerminal() {
     if (!orderId || terminalState !== 'idle') return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     try {
       setTerminalState('initiating')
       setTerminalMsg('')
@@ -472,7 +473,7 @@ export default function EditOrder() {
   async function chargeCardOnFile() {
     if (!orderId || cofState !== 'idle' || !customerTokens.length) return
     const token = customerTokens[0]
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     try {
       setCofState('charging')
       setCofMsg('')

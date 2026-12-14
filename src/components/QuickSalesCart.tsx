@@ -5,6 +5,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD } from '../lib/time'
 import QsProductPicker from './QsProductPicker'
 import QsReceipt, { type QsReceiptData } from './QsReceipt'
+import { API_BASE } from '../lib/apiBase'
 
 export type QuickSalesCartHandle = {
   isActive: boolean
@@ -22,7 +23,7 @@ type QuickSaleLine = {
 
 type QSTerminalState = 'idle' | 'initiating' | 'waiting' | 'cash-processing' | 'approved' | 'declined' | 'timeout'
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(_, ref) {
   const { timezone } = useLocale()

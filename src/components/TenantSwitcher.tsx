@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthHeaders } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 interface Tenant {
   id: string
@@ -15,7 +16,7 @@ interface TenantUser {
   role: string
 }
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 export default function TenantSwitcher() {
   const { user } = useAuth()

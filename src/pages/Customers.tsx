@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
 import { useRefreshTick } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 // Any non-Partner type is "direct" — tenants can customize the stored label
 function isDirectType(customerType: string | null | undefined) {
@@ -81,7 +82,7 @@ export default function Customers() {
   useEffect(() => {
     (async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const bootRes = await fetch(`${base}/api/bootstrap`, { 
           cache: 'no-store',
           headers: getAuthHeaders()

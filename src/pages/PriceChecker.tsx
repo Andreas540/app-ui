@@ -7,6 +7,7 @@ import { optLabel } from '../lib/productOptions'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 type PriceData = {
   price_last_time: number | null
@@ -69,7 +70,7 @@ export default function PriceChecker() {
     (async () => {
       try {
         setDataLoading(true)
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const res = await fetch(
   `${base}/api/price-checker?customer_id=${selectedCustomerId}&product_id=${selectedProductId}`,
   { 

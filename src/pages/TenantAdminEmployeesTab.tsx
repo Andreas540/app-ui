@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_PAGES, employeePageDefaultsFrom, type TimePagesLayout, type EmployeeLanguageSetting, type EmployeePages } from '../lib/tenantConfig'
+import { API_BASE } from '../lib/apiBase'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -31,7 +32,7 @@ interface EmployeeRow {
   excluded: boolean
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubTab?: EmployeeSubTab }) {
   const { t } = useTranslation()

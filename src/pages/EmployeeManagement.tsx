@@ -9,6 +9,7 @@ import { DateInput } from '../components/DateInput'
 import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_LANGUAGES, getNewEmployeeLanguage, type EmployeeLanguage, EMPLOYEE_PAGES, getEmployeePageDefaults, employeePagesOf, type EmployeePages } from '../lib/tenantConfig'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 type Employee = {
   id: string
@@ -114,7 +115,7 @@ export default function EmployeeManagement() {
     try {
       if (!quiet) setLoading(true)
       setErr(null)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
 
       let url = `${base}/api/employees`
       if (!showInactive) url += '?active=true'
@@ -133,7 +134,7 @@ export default function EmployeeManagement() {
 
   async function loadJobTitles() {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/employees?job_titles=true`, { headers: getAuthHeaders() })
       if (!res.ok) return
       const data = await res.json()
@@ -148,7 +149,7 @@ export default function EmployeeManagement() {
   }
 
   async function postJobTitleAction(payload: Record<string, unknown>) {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/employees`, {
       method: 'POST',
       headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -232,7 +233,7 @@ export default function EmployeeManagement() {
   }
 
   async function fetchNextEmployeeCode() {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/employees?next_code=true`, { headers: getAuthHeaders() })
     if (!res.ok) {
       const j = await res.json().catch(() => ({}))
@@ -315,7 +316,7 @@ export default function EmployeeManagement() {
   }
 
   try {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     
     // Save employee with salary history options
     const res = await fetch(`${base}/api/employees`, {
@@ -378,7 +379,7 @@ export default function EmployeeManagement() {
     if (!confirm(t('employees.deactivateConfirm', { name: employeeName }))) return
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/employees`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -399,7 +400,7 @@ export default function EmployeeManagement() {
     if (!confirm(t('employees.reactivateConfirm', { name: employeeName }))) return
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/employees`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -418,7 +419,7 @@ export default function EmployeeManagement() {
 
   async function handleShareLink(emp: Employee) {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/employee-link`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },

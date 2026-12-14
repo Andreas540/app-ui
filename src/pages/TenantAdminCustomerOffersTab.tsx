@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders, fetchBootstrap } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
@@ -24,7 +25,7 @@ function dowLabel(dow: number, locale: string) {
 export interface CustomerOption { id: string; name: string }
 
 export function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 interface Props {

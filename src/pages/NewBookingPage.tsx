@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchBootstrap, getAuthHeaders, listProducts } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 interface ServiceOption {
   id: string
@@ -20,7 +21,7 @@ interface CustomerOption {
 }
 
 function apiBase() {
-  return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  return API_BASE
 }
 
 function toDateStr(date: Date, timezone: string): string {

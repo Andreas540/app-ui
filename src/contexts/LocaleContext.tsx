@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import i18n from '../i18n/config';
 import { useAuth } from './AuthContext';
+import { API_BASE } from '../lib/apiBase'
 
 // Apply stored language before first render so i18n never starts in the wrong locale
 ;(() => {
@@ -79,7 +80,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       const token = localStorage.getItem('authToken');
       const activeTenantId = localStorage.getItem('activeTenantId');
       if (!token || !user?.id) return;
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '';
+      const base = API_BASE;
       await fetch(`${base}/api/tenant-admin`, {
         method: 'POST',
         headers: {

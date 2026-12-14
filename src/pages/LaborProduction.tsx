@@ -15,6 +15,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, LabelList, Cell } fro
 import { CHART_COLORS } from '../lib/chartColors'
 import ProductionShortages from '../components/ProductionShortages'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 type Granularity = 'day' | 'week' | 'month'
 
@@ -227,7 +228,7 @@ export default function LaborProduction() {
   async function loadHistory(from: string, to: string, quiet = false) {
     try {
       if (!quiet) setHistoryLoading(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       // An empty bound is omitted entirely; the API reads a missing param as "no
       // limit on that side".
       const qs = new URLSearchParams()
@@ -255,7 +256,7 @@ export default function LaborProduction() {
 
   async function loadDataForDate(date: string) {
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/labor-production?date=${date}`, {
         headers: getAuthHeaders(),
       })
@@ -318,7 +319,7 @@ export default function LaborProduction() {
   async function fetchBomIfNeeded(productId: string) {
     if (!productId || bomMap[productId] !== undefined) return
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/product-bom?product_id=${productId}`, { headers: getAuthHeaders() })
       if (!res.ok) return
       const data = await res.json()
@@ -400,7 +401,7 @@ export default function LaborProduction() {
     }
 
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/labor-production`, {
         method: 'POST',
         headers: {

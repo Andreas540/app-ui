@@ -8,6 +8,7 @@ import { todayYMD } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -594,7 +595,7 @@ export default function TimelineOverviewPage() {
     if (!quiet) setLoading(true)
     setErr(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/timeline-overview?from=${from}&to=${to}`, {
         cache: 'no-store', headers: getAuthHeaders(),
       })
@@ -617,7 +618,7 @@ export default function TimelineOverviewPage() {
   useAppRefresh(() => fetchData(fetchFrom, fetchTo, true))
 
   async function fetchSupplierOrderData(id: string) {
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/order-supplier?id=${id}`, { headers: getAuthHeaders() })
     if (!res.ok) return null
     return res.json()
@@ -664,7 +665,7 @@ export default function TimelineOverviewPage() {
     if (!custOrderEvents.has(orderId)) {
       setLoadingCustEvents(prev => new Set([...prev, orderId]))
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
         const res  = await fetch(`${base}/api/order?id=${orderId}`, { headers: getAuthHeaders() })
         const data = await res.json()
         const evts: DeliveryEvent[] = data.delivery_events || []

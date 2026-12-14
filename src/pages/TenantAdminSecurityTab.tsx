@@ -6,12 +6,13 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE } from '../lib/apiBase'
 
 /** Matches the CHECK constraint in db/77_security_settings.sql. */
 const MIN_MINUTES = 5
 const MAX_MINUTES = 720
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function TenantAdminSecurityTab() {
   const { t } = useTranslation()

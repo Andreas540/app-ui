@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
 import { useRefreshTick } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ type Totals = { revenue: number; gross_profit: number }
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 
 // ── Month picker ──────────────────────────────────────────────────────────────
 

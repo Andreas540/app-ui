@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { COUNTRIES, buildPhone, CURRENCY_TO_COUNTRY, type Country } from '../lib/countries'
 import { useLocale } from '../contexts/LocaleContext'
+import { API_BASE } from '../lib/apiBase'
 
 export default function CreateCustomer() {
   const { t, i18n } = useTranslation()
@@ -72,7 +73,7 @@ export default function CreateCustomer() {
   const [sharedCustomerName, setSharedCustomerName] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
 
   async function generateLink() {
     setGeneratingLink(true)

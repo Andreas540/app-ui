@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 type PartnerDetail = {
   /** This user has dragged this partner's orders into an order of their own */
@@ -95,7 +96,7 @@ export default function PartnerDetailPage() {
   // Refresh button / back in view: reload quietly, keeping what is open on the page
   useAppRefresh(async () => {
     if (!id) return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, { cache: 'no-store', headers: getAuthHeaders() })
     if (res.ok) setData(await res.json())
   })
@@ -137,7 +138,7 @@ export default function PartnerDetailPage() {
   useEffect(() => {
     (async () => {
       try {
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const res = await fetch(`${base}/api/partners`, { 
   cache: 'no-store',
   headers: getAuthHeaders(),
@@ -160,7 +161,7 @@ const res = await fetch(`${base}/api/partners`, {
         if (!id) { setErr('Missing id'); setLoading(false); return }
         setLoading(true); setErr(null)
 
-        const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+        const base = API_BASE
 const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, { 
   cache: 'no-store',
   headers: getAuthHeaders(),
@@ -213,7 +214,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
 
     setTransferring(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const paymentDate = todayYMD(timezone)
       
       // Get partner names
@@ -302,7 +303,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
 
     setPaying(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const paymentDate = todayYMD(timezone)
       
       // Get partner names

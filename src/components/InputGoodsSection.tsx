@@ -13,6 +13,7 @@ import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createProduct, getAuthHeaders, listProducts, updateProduct } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 type InputGood = { id: string; name: string; cost: number }
 type Row = { key: number; materialId: string; qtyStr: string; costStr: string; adding: boolean; newName: string }
@@ -36,7 +37,7 @@ type Props = {
   openIfAny?: boolean
 }
 
-const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const BASE = API_BASE
 let nextKey = 1
 const blankRow = (): Row => ({ key: nextKey++, materialId: '', qtyStr: '1', costStr: '', adding: false, newName: '' })
 

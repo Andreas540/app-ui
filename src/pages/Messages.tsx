@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { getAuthHeaders } from '../lib/api'
 import { formatDateTime } from '../lib/time'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 const TOPIC_LABEL: Record<string, string> = {
   questions:    'I have questions about the app',
@@ -37,7 +38,7 @@ export default function Messages() {
   const [replyTexts, setReplyTexts]         = useState<Record<string, string>>({})
   const [sendingReplyId, setSendingReplyId] = useState<string | null>(null)
 
-  const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const base = API_BASE
 
   if (user?.role !== 'super_admin') {
     return <p style={{ padding: 16 }}>{t('messages.accessDenied')}</p>

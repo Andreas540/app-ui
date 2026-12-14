@@ -8,6 +8,7 @@ import {
   createCoverageProduct,
   updateCoverageProduct,
 } from '../lib/api'
+import { API_BASE } from '../lib/apiBase'
 
 type IssuerType = 'manufacturer' | 'shop' | 'third_party'
 
@@ -52,7 +53,7 @@ export default function AddOnProductForm({
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const BASE = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+  const BASE = API_BASE
 
   useEffect(() => {
     if (editProduct) {

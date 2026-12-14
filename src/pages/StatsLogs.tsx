@@ -18,6 +18,7 @@ import {
   YAxis,
   Tooltip,
 } from 'recharts'
+import { API_BASE } from '../lib/apiBase'
 
 // ─── Action colours ──────────────────────────────────────────────────────────
 
@@ -482,7 +483,7 @@ export default function StatsLogs() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true)
-      const base   = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base   = API_BASE
       const params = new URLSearchParams({ hours: String(hours) })
       if (activeTenantId) params.set('tenant_id', activeTenantId)
       const res = await fetch(`${base}/api/activity-stats?${params}`, { headers: getAuthHeaders() })
@@ -511,7 +512,7 @@ export default function StatsLogs() {
   const loadWebsiteData = useCallback(async () => {
     try {
       setWebsiteLoading(true)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res  = await fetch(`${base}/api/website-stats`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(`Failed to load website stats (${res.status})`)
       setWebsiteData(await res.json())

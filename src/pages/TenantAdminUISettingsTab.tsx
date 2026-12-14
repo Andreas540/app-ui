@@ -11,8 +11,9 @@ import { defaultConfig } from '../lib/tenantConfig'
 import { useAuth } from '../contexts/AuthContext'
 import { ALL_DASHBOARD_CARDS } from '../lib/dashboardCards'
 import { AVAILABLE_FEATURES } from '../lib/features'
+import { API_BASE } from '../lib/apiBase'
 
-const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+const base = API_BASE
 const H = 40
 
 type Section = 'terminology' | 'payments' | 'booking' | 'orders' | 'new-order' | 'welcome' | 'ui-info' | 'ui-nav' | 'dashboard' | 'customer-detail' | 'calc-sales-profit'

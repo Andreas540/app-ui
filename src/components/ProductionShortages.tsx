@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { formatShortMonthDayYear } from '../lib/time'
+import { API_BASE } from '../lib/apiBase'
 
 type Kind = 'misc' | 'material'
 type Status = 'ordered' | 'shipped' | 'received'
@@ -24,7 +25,7 @@ type Shortage = {
 
 type Material = { id: string; name: string }
 
-const apiBase = () => (import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '')
+const apiBase = () => (API_BASE)
 
 // Same symbols and colours as supplier and customer orders: an open circle for
 // ordered (supplier "pending"), ► for shipped, ✓ for received. Nothing ticked yet →

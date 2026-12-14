@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
+import { API_BASE } from '../lib/apiBase'
 
 type CompanyInfo = {
   autoInvoiceNumber: boolean
@@ -211,7 +212,7 @@ useEffect(() => {
     setSaving(true)
     try {
       const totalAmount = (invoiceData.orders ?? []).reduce((sum, o) => sum + Number(o.amount), 0)
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/invoices`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },

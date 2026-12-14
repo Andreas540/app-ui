@@ -5,6 +5,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 interface CashUser { id: string; name: string }
 type TxType = 'cash_pickup' | 'salary' | 'expense' | 'remittance'
@@ -77,7 +78,7 @@ function datesInRange(start: string, end: string): string[] {
   return out
 }
 
-function apiBase() { return import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : '' }
+function apiBase() { return API_BASE }
 
 export default function CashManagementPage() {
   const { t } = useTranslation()

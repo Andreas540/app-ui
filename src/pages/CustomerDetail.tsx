@@ -20,6 +20,7 @@ import DocPreview from '../components/DocPreview'
 import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
 import { useAppRefresh } from '../lib/appRefresh'
+import { API_BASE } from '../lib/apiBase'
 
 type Platform = 'ios' | 'android' | 'mac' | 'windows' | 'other'
 
@@ -139,7 +140,7 @@ export default function CustomerDetailPage() {
 
   async function chargeTerminal(orderId: string) {
     if (terminalState !== 'idle') return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     try {
       setTerminalOrderId(orderId)
       setTerminalState('initiating')
@@ -196,7 +197,7 @@ export default function CustomerDetailPage() {
 
   async function chargeCardOnFile(orderId: string, token: CardToken) {
     if (cofState !== 'idle') return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     try {
       setCofOrderId(orderId)
       setCofState('charging')
@@ -257,7 +258,7 @@ export default function CustomerDetailPage() {
     if (!id) return
     setGeneratingOrderLink(true)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/customer-link`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -282,7 +283,7 @@ export default function CustomerDetailPage() {
     setGeneratingBookingLink(true)
     setBookingLinkError(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/customer-link`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
@@ -299,7 +300,7 @@ export default function CustomerDetailPage() {
     setGeneratingPaymentLink(true)
     setPaymentLinkUrl(null)
     try {
-      const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+      const base = API_BASE
       const res = await fetch(`${base}/api/create-order-payment-link`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -380,7 +381,7 @@ export default function CustomerDetailPage() {
   ) => {
   try {
     setSavingDelivery(true)
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     const res = await fetch(`${base}/api/orders-delivery`, {
       method: 'PUT',
       headers: getAuthHeaders(),
@@ -1714,7 +1715,7 @@ function DeliveryModal({
   const [events, setEvents] = useState<any[]>([])
   useEffect(() => {
     if (!order?.id) return
-    const base = import.meta.env.DEV ? 'https://data-entry-beta.netlify.app' : ''
+    const base = API_BASE
     fetch(`${base}/api/order?id=${order.id}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => {
