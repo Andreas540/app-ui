@@ -215,6 +215,8 @@ The setting has a knock-on that is easy to miss: **in branch-scoped mode the cro
 
 **Booking page per branch (built 2026-12-15, db/101).** Each branch has its own booking link (`branches.booking_slug`) and service hours. Bookings, new customers and orders from a branch's link land in that branch; payment webhooks give the order the booking's branch. Decided: payments stay one set of credentials for the business (each payment still carries its branch). Left for the create-path pass: bookings made in the app (New booking) and the SimplyBook sync.
 
+**Decided 2026-12-15 (Andreas): payments on account go to a chosen branch.** Many payments come from a customer without a specific order (a lump sum toward the balance). Such a payment is directed to one branch. The branches offered are only the ones this customer uses: their own branch plus any branch they have ordered from. One such branch (most customers): no field, it goes there. Two or more: a Branch field lists only those, pre-filled with the branch in view if it is one of them, else the customer's own. A payment for a specific order always follows the order. The database rule (customer's branch) applies only when nothing names a branch. Built in the create-path pass.
+
 ### The rule that makes moves safe
 
 In branch-scoped mode, moving a customer from one branch to the other would normally blind the losing branch to a customer it has real history with. The orders stay — they carry their own `branch_id` — so the revenue reports remain correct, but the customer record becomes unreachable and the name turns into a dead link in that branch's own order history.
