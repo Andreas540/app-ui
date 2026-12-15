@@ -1,7 +1,7 @@
 // netlify/functions/tenant-admin.mjs
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
-import { BRANCH_SETTING_KEYS, overriddenSettings } from './utils/branch-settings.mjs'
+import { BRANCH_SETTING_KEYS, overriddenSettings, validTheme } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
@@ -400,7 +400,10 @@ async function handleGet(event) {
         SELECT * FROM branches WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at, name
       `.catch(() => [])
       return cors(200, {
-        branches: rows.map(r => ({ id: r.id, name: r.name, overrides: overriddenSettings(r) })),
+        branches: rows.map(r => ({
+          id: r.id, name: r.name, overrides: overriddenSettings(r),
+          theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
+        })),
         overridable: BRANCH_SETTING_KEYS,
       })
     }
@@ -911,6 +914,25 @@ if (action === 'toggleUserStatus') {
         if (e?.code === '23505') return cors(409, { error: 'BRANCH_NAME_TAKEN' })
         throw e
       }
+    }
+
+    // A branch's own theme, or null = same as the whole business. SuperAdmin only,
+    // like the account's theme override it sits on top of.
+    if (action === 'setBranchTheme') {
+      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const theme = body.theme ?? null
+      if (theme !== null && !validTheme(theme.skin, theme.mode)) {
+        return cors(400, { error: 'invalid skin or mode' })
+      }
+      const rows = await sql`
+        UPDATE branches
+           SET theme_skin = ${theme?.skin ?? null}, theme_mode = ${theme?.mode ?? null}
+         WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+        RETURNING id
+      `
+      if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+      return cors(200, { ok: true })
     }
 
     // Replace one user's branch access. [] = every branch again.

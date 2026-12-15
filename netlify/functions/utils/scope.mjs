@@ -38,6 +38,24 @@ export async function loadBranchIds(sql, { tenantId, userId, role }) {
   return rows.length ? rows.map(r => String(r.branch_id)) : null
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The branch selector's choice (X-Active-Branches: comma-separated ids), narrowed
+ * to what the user may see. It can only narrow, never widen: ids outside the
+ * user's access are dropped, and if nothing is left the user's own access stands.
+ * Ids of another account's branches match no rows, because scopeFilter always
+ * filters on the account too.
+ */
+export function narrowToSelection(branchIds, event) {
+  const h = event?.headers || {}
+  const raw = h['x-active-branches'] || h['X-Active-Branches'] || ''
+  const picked = [...new Set(String(raw).split(',').map(x => x.trim()).filter(x => UUID_RE.test(x)))]
+  if (picked.length === 0) return branchIds
+  const allowed = branchIds === null ? picked : picked.filter(id => branchIds.includes(id))
+  return allowed.length ? allowed : branchIds
+}
+
 /** Table aliases and column names that may be interpolated raw. */
 const IDENT_RE = /^[a-z_][a-z0-9_]*$/
 
@@ -45,7 +63,8 @@ const IDENT_RE = /^[a-z_][a-z0-9_]*$/
  * Resolve the request's scope from the session, never from the request body.
  *
  * Returns { authz, tenantId, branchIds } or { error, status }.
- * branchIds: null = every branch of the account; an array = only those branches.
+ * branchIds: null = every branch of the account; an array = only those branches
+ * (the user's access, narrowed to the branch selector's choice).
  * Requests with no account selected (SuperAdmin global mode) are refused: a scoped
  * query without an account has no meaning.
  */
@@ -55,11 +74,12 @@ export async function resolveScope({ sql, event }) {
   if (!authz.tenantId) return { error: 'No tenant selected', status: 400 }
   // A SuperAdmin keeps super_admin even when acting as a tenant user, and so spans
   // every branch, the same way their features are not narrowed to that user's.
-  const branchIds = await loadBranchIds(sql, {
+  const access = await loadBranchIds(sql, {
     tenantId: authz.tenantId,
     userId: authz.actingUserId || authz.userId,
     role: authz.role,
   })
+  const branchIds = narrowToSelection(access, event)
   return { authz, tenantId: authz.tenantId, branchIds }
 }
 

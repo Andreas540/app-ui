@@ -1,0 +1,84 @@
+// src/lib/branchView.ts
+// The branch selector's state: which of the account's branches the user is looking
+// at — all of them, some, or one. Branch model step 3.
+//
+// The branches a user may view come from login/verify (userData.branches, built by
+// netlify/functions/utils/branch-settings.mjs loadViewableBranches). The choice is
+// remembered per account and per person (the impersonated user when a SuperAdmin
+// acts as one), so it never leaks between identities on one browser.
+//
+// The choice travels to the server as X-Active-Branches (lib/api.ts
+// getAuthHeaders). The server only ever narrows to it, within the user's access
+// (utils/scope.mjs narrowToSelection). It also decides the theme: exactly one
+// branch shows that branch's theme, several show the account's (lib/theme.ts).
+
+export interface ViewableBranch {
+  id: string
+  name: string
+  theme: { skin: string; mode: 'dark' | 'light' } | null
+}
+
+/**
+ * Pages whose data follows the branch selector. Every other page shows all
+ * branches, and says so while a narrower selection is active (BranchBar).
+ * Add a page here once its queries go through scopeFilter.
+ */
+export const BRANCH_AWARE_PATHS: string[] = []
+
+export const BRANCH_VIEW_EVENT = 'branch-view-change'
+
+function userData(): any {
+  try { return JSON.parse(localStorage.getItem('userData') || 'null') } catch { return null }
+}
+
+export function getViewableBranches(): ViewableBranch[] {
+  const b = userData()?.branches
+  return Array.isArray(b) ? b : []
+}
+
+function storageKey(): string | null {
+  const u = userData()
+  if (!u?.tenantId) return null
+  return `branch-view:${u.tenantId}:${u.impersonatingUser?.id ?? u.id}`
+}
+
+/**
+ * The selected branches, or null for all the user may view. A stored choice is
+ * re-checked against the current list, so a branch the user lost access to, or a
+ * deleted one, simply drops out.
+ */
+export function getSelectedBranchIds(): string[] | null {
+  const key = storageKey()
+  if (!key) return null
+  const viewable = getViewableBranches().map(b => b.id)
+  let stored: unknown = null
+  try { stored = JSON.parse(localStorage.getItem(key) || 'null') } catch {}
+  if (!Array.isArray(stored)) return null
+  const picked = viewable.filter(id => stored.includes(id))
+  if (picked.length === 0 || picked.length === viewable.length) return null
+  return picked
+}
+
+export function setSelectedBranchIds(ids: string[] | null) {
+  const key = storageKey()
+  if (!key) return
+  try {
+    const viewable = getViewableBranches().map(b => b.id)
+    const picked = ids ? viewable.filter(id => ids.includes(id)) : []
+    if (picked.length === 0 || picked.length === viewable.length) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(picked))
+  } catch {}
+  window.dispatchEvent(new Event(BRANCH_VIEW_EVENT))
+}
+
+/**
+ * The one branch in view, when there is exactly one: one picked in the selector,
+ * or the only branch the user may view at all. null when looking at several.
+ */
+export function getSingleViewedBranch(): ViewableBranch | null {
+  const viewable = getViewableBranches()
+  const sel = getSelectedBranchIds()
+  if (sel?.length === 1) return viewable.find(b => b.id === sel[0]) ?? null
+  if (!sel && viewable.length === 1) return viewable[0]
+  return null
+}

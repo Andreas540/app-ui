@@ -74,6 +74,7 @@ import { useIdleTimeout, clearIdleActivity } from './hooks/useIdleTimeout'
 import { useIdleLock, clearIdleLockActivity } from './hooks/useIdleLock'
 import LockOverlay from './components/LockOverlay'
 import TenantSwitcher from './components/TenantSwitcher'
+import BranchBar from './components/BranchBar'
 import ProductDetailModal from './components/ProductDetailModal'
 import Contact from './pages/Contact'
 import Messages from './pages/Messages'
@@ -494,9 +495,10 @@ function MainApp() {
   // page load — e.g. a previous tenant's vintage skin bleeding into a new
   // tenant's session. Logout/tenant-switch already force a full reload
   // elsewhere, but this keeps every transition correct regardless.
+  // user.branches: a branch's new theme or name arrives with the next verify.
   useEffect(() => {
     applyTheme(getMode(), getSkin())
-  }, [user?.tenantId, user?.id, isLoggedIn])
+  }, [user?.tenantId, user?.id, JSON.stringify(user?.branches ?? []), isLoggedIn])
 
   // Business-type front page — shown once per browser session right after
   // login, before the dashboard. Cleared on logout so it reappears next login.
@@ -926,7 +928,8 @@ function MainApp() {
   }
 
   const currentTenant = availableTenants.find(t => t.id === activeTenantId)
-  const currentTenantName = currentTenant?.display_name || currentTenant?.name || user?.tenantName || 'My Biz'
+  // A SuperAdmin has no membership, so no currentTenant: tenantDisplayName carries the app name.
+  const currentTenantName = currentTenant?.display_name || currentTenant?.name || user?.tenantDisplayName || user?.tenantName || 'My Biz'
 
   return (
     <div className="app">
@@ -1189,6 +1192,8 @@ function MainApp() {
 
         <main className="content">
           <TenantSwitcher />
+          {/* A new selection remounts the page so it refetches with the new branches. */}
+          <BranchBar onChange={() => setRoutesKey(k => k + 1)} />
           {(() => {
             const cfg = getTenantConfig(activeTenantId)
             return <PageTopRow

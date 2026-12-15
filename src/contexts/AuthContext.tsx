@@ -1,4 +1,5 @@
 // src/contexts/AuthContext.tsx
+import type { ViewableBranch } from '../lib/branchView'
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { clearIdleActivity } from '../hooks/useIdleTimeout'
 import { clearIdleLockActivity } from '../hooks/useIdleLock'
@@ -13,6 +14,8 @@ interface User {
   accessLevel: 'admin' | 'inventory'
   tenantId: string | null
   tenantName: string | null
+  /** App name, else account name: what the header shows (SuperAdmin views). */
+  tenantDisplayName?: string | null
   businessType: string
   businessTypeConfig: Record<string, unknown>
   features: FeatureId[]
@@ -26,6 +29,8 @@ interface User {
   tenant_default_currency?: string | null
   tenant_default_timezone?: string | null
   impersonatingUser?: { id: string; name: string; email: string; role: string } | null
+  /** Branches this user may view (the branch selector's options). */
+  branches?: ViewableBranch[]
 }
 
 export interface PinLockConfig {

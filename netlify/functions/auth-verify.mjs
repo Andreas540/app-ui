@@ -2,6 +2,7 @@
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { signToken, verifyToken } from './utils/jwt.mjs'
 import { logActivity } from './utils/activity-logger.mjs'
+import { loadViewableBranches } from './utils/branch-settings.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -69,7 +70,7 @@ async function handleVerify(event) {
             u.id, u.email, u.name, u.access_level, u.active,
             u.preferred_language, u.preferred_locale, u.preferred_currency, u.preferred_timezone,
             tm.role, tm.features as user_features,
-            t.id::text as tenant_id, t.name as tenant_name, t.business_type,
+            t.id::text as tenant_id, t.name as tenant_name, t.app_name as tenant_app_name, t.business_type,
             t.features as tenant_features,
             t.default_language as tenant_default_language,
             t.default_locale as tenant_default_locale,
@@ -110,6 +111,8 @@ async function handleVerify(event) {
           FROM users WHERE id = ${decoded.userId} LIMIT 1
         `
         const admin = admins[0]
+        // The impersonated user's branches, so the SuperAdmin sees what they see.
+        const branches = await loadViewableBranches(sql, { tenantId: r.tenant_id, userId: r.id })
 
         await logActivity({ sql, event, action: 'verify_token', success: true, userId: admin.id, tenantId: r.tenant_id })
 
@@ -124,6 +127,8 @@ async function handleVerify(event) {
             accessLevel: r.access_level,
             tenantId: r.tenant_id,
             tenantName: r.tenant_name,
+            // The header shows the app name, as members see it via user-tenants.
+            tenantDisplayName: r.tenant_app_name || r.tenant_name,
             businessType: r.business_type,
             businessTypeConfig: r.business_type_config || {},
             features: effectiveFeatures,
@@ -137,6 +142,7 @@ async function handleVerify(event) {
             tenant_default_currency: r.tenant_default_currency,
             tenant_default_timezone: r.tenant_default_timezone,
             uiConfig: r.ui_config || {},
+            branches,
             impersonatingUser: { id: r.id, name: r.name, email: r.email, role: r.role },
           },
           // The impersonated tenant's real policy, not a placeholder — Tenant Admin reads
@@ -159,6 +165,7 @@ async function handleVerify(event) {
           SELECT
             t.id::text as tenant_id,
             t.name as tenant_name,
+            t.app_name as tenant_app_name,
             t.business_type,
             t.features as tenant_features,
             t.default_language as tenant_default_language,
@@ -199,6 +206,7 @@ async function handleVerify(event) {
         const tenant = tenantRows[0]
 
         console.log('🟢 SuperAdmin impersonating:', tenant.tenant_name)
+        const branches = await loadViewableBranches(sql, { tenantId: tenant.tenant_id, all: true })
 
         await logActivity({
           sql,
@@ -220,6 +228,7 @@ async function handleVerify(event) {
             accessLevel: 'admin',
             tenantId: tenant.tenant_id,
             tenantName: tenant.tenant_name,
+            tenantDisplayName: tenant.tenant_app_name || tenant.tenant_name,
             businessType: tenant.business_type,
             businessTypeConfig: tenant.business_type_config || {},
             features: tenant.tenant_features || [],
@@ -229,6 +238,7 @@ async function handleVerify(event) {
             tenant_default_currency: tenant.tenant_default_currency,
             tenant_default_timezone: tenant.tenant_default_timezone,
             uiConfig: tenant.ui_config || {},
+            branches,
           },
           // The viewed tenant's real policy, not a placeholder. Returning false here is
           // what made the PIN Lock setting in Tenant Admin appear to save and then revert:
@@ -362,6 +372,8 @@ async function handleVerify(event) {
         ? userFeatures.filter(f => tenantFeatures.includes(f))
         : tenantFeatures
 
+      const branches = await loadViewableBranches(sql, { tenantId: membership[0].tenant_id, userId: user.id })
+
       await logActivity({ 
         sql, 
         event, 
@@ -395,6 +407,7 @@ async function handleVerify(event) {
           tenant_default_currency: membership[0].tenant_default_currency,
           tenant_default_timezone: membership[0].tenant_default_timezone,
           uiConfig: membership[0].ui_config || {},
+          branches,
         },
         pinLock: {
           enabled: !!membership[0].pin_lock_enabled,
@@ -468,6 +481,8 @@ async function handleVerify(event) {
       ? userFeatures.filter(f => tenantFeatures.includes(f))
       : tenantFeatures
 
+    const branches = await loadViewableBranches(sql, { tenantId: user.tenant_id, userId: user.id })
+
     await logActivity({ 
       sql, 
       event, 
@@ -501,6 +516,7 @@ async function handleVerify(event) {
         tenant_default_currency: user.tenant_default_currency,
         tenant_default_timezone: user.tenant_default_timezone,
         uiConfig: user.ui_config || {},
+        branches,
       },
       pinLock: {
         enabled: !!user.pin_lock_enabled,

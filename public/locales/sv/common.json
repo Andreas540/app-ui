@@ -1849,7 +1849,9 @@
       "adminAllBranches": "Kontoadministratörer ser alltid alla filialer",
       "settingFor": "Inställning för",
       "wholeBusiness": "Hela verksamheten",
-      "sameAsWholeBusiness": "Samma som hela verksamheten"
+      "sameAsWholeBusiness": "Samma som hela verksamheten",
+      "themeTitle": "Tema",
+      "themeDesc": "Visas när någon tittar på bara den här filialen. Tittar man på flera filialer visas hela verksamhetens tema."
     }
   },
   "customerOffers": {
@@ -2591,5 +2593,13 @@
   "statsLogs": {
     "timesInAccountTz": "Tider visas i kontots tidszon ({{tz}}).",
     "timesInBrowserTz": "Tider visas i din webbläsares tidszon ({{tz}}), eftersom vyn omfattar alla konton."
+  },
+  "branchView": {
+    "label": "Filialer",
+    "all": "Alla filialer",
+    "count": "{{count}} filialer",
+    "only": "Bara",
+    "pageNotFiltered": "Den här sidan visar alla filialer",
+    "pageNotFilteredHint": "Den här sidan filtrerar inte på filial ännu, så den visar fortfarande alla filialers data."
   }
 }

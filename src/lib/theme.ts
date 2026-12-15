@@ -17,8 +17,14 @@
 // — see skinSupportedModes(). That narrowing is per-skin on purpose: restricting
 // selectableModes globally would hide light mode for every other skin too.
 //
+// Branch model: business type → account (uiConfig.theme override) → branch →
+// the user's own choice. The branch layer applies when exactly one branch is in
+// view (lib/branchView.ts getSingleViewedBranch) and that branch has its own
+// theme; looking at several branches shows the account's theme.
+//
 // Stored preferences are scoped to the logged-in tenant (or user, for
-// tenant-less accounts like SuperAdmin) — see getScope(). Without this, one
+// tenant-less accounts like SuperAdmin), and to the branch in view when that
+// branch has its own theme — see getScope(). Without this, one
 // browser switching between different tenants/business types would leak one
 // tenant's manually-chosen theme into another's session. Logged-out (no
 // userData) has no scope at all, so the login screen always shows the
@@ -30,6 +36,7 @@
 
 import { useState } from 'react'
 import { getTenantConfig } from './tenantConfig'
+import { getSingleViewedBranch } from './branchView'
 
 export type Mode = 'dark' | 'light'
 
@@ -59,7 +66,12 @@ function getScope(): string | null {
     const raw = localStorage.getItem('userData')
     if (!raw) return null
     const userData = JSON.parse(raw)
-    if (userData.tenantId) return `tenant:${userData.tenantId}`
+    if (userData.tenantId) {
+      const branch = getSingleViewedBranch()
+      return branch?.theme
+        ? `tenant:${userData.tenantId}:branch:${branch.id}`
+        : `tenant:${userData.tenantId}`
+    }
     if (userData.id) return `user:${userData.id}`
     return null
   } catch {
@@ -71,8 +83,10 @@ function getThemePolicy(): ThemePolicy {
   try {
     const userData = JSON.parse(localStorage.getItem('userData') || '{}')
     const policy = { ...getTenantConfig(userData.tenantId).theme }
-    const overrideSkin = userData.uiConfig?.theme?.overrideSkin as Skin | undefined
-    const overrideMode = userData.uiConfig?.theme?.overrideMode as Mode | undefined
+    const branchTheme = getSingleViewedBranch()?.theme
+    const validBranchSkin = branchTheme && (ALL_SKINS as readonly string[]).includes(branchTheme.skin)
+    const overrideSkin = (validBranchSkin ? branchTheme.skin : userData.uiConfig?.theme?.overrideSkin) as Skin | undefined
+    const overrideMode = (validBranchSkin ? branchTheme.mode : userData.uiConfig?.theme?.overrideMode) as Mode | undefined
     if (overrideSkin) {
       policy.defaultSkin = overrideSkin
       if (!policy.selectableSkins.includes(overrideSkin)) {

@@ -1849,7 +1849,9 @@
       "adminAllBranches": "Los administradores de la cuenta siempre ven todas las sucursales",
       "settingFor": "Ajuste para",
       "wholeBusiness": "Todo el negocio",
-      "sameAsWholeBusiness": "Igual que todo el negocio"
+      "sameAsWholeBusiness": "Igual que todo el negocio",
+      "themeTitle": "Tema",
+      "themeDesc": "Se muestra cuando alguien ve solo esta sucursal. Al ver varias sucursales se muestra el tema de todo el negocio."
     }
   },
   "customerOffers": {
@@ -2591,5 +2593,13 @@
   "statsLogs": {
     "timesInAccountTz": "Horas en la zona horaria de la cuenta ({{tz}}).",
     "timesInBrowserTz": "Horas en la zona horaria de tu navegador ({{tz}}), porque esta vista abarca todas las cuentas."
+  },
+  "branchView": {
+    "label": "Sucursales",
+    "all": "Todas las sucursales",
+    "count": "{{count}} sucursales",
+    "only": "Solo",
+    "pageNotFiltered": "Esta página muestra todas las sucursales",
+    "pageNotFilteredHint": "Esta página aún no filtra por sucursal, así que sigue mostrando los datos de todas las sucursales."
   }
 }

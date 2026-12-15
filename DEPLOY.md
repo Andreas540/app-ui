@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/96_timezone_per_account.sql` — payroll, supply-order dates and POS use each account's timezone via `tz_for()` (was hardcoded New York); moves non-NY salary start dates to their own midnight. Must run BEFORE the code (employees.mjs and pos-sales-stats call `tz_for`). Applied to staging 2026-12-14 (checks: no New York left; every account resolves its own timezone).
+- `db/97_branch_theme.sql` — `branches.theme_skin` / `theme_mode` (NULL = same as whole business). Additive; without it the code fails soft (no branch list at login, so no branch selector), but run it before the code anyway. Applied to staging 2026-12-15 (check: columns 2, branch_themes 0).
 
 **Applied to production:**
-- Believed current through `db/95_user_branches.sql`.
+- Believed current through `db/96_timezone_per_account.sql`.
+- `db/96_timezone_per_account.sql` — applied 2026-12-15 before merge (PR #59); Andreas pasted the checks: no New York in any function, view or default; all 23 accounts resolve their own timezone (BLV MIAMI and BLV JERSEY on New York).
 - `db/95_user_branches.sql` — applied 2026-12-14 before merge (PR #58); Andreas pasted the check: 0 access rows, 0 break overrides, 23 branches = 23 accounts.
 - `db/93_branch_backfill.sql`, `db/94_branch_not_null.sql` — applied 2026-12-14 before merge (PR #57); Andreas pasted both checks: 0 rows without a branch, `branch_id` NOT NULL on all but `contact_messages`.
 - `db/92_branches.sql` — applied 2026-12-14 before merge (PR #55); Andreas pasted the check result: `branch_id` on all 57 tables.
