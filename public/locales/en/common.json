@@ -1851,7 +1851,7 @@
       "wholeBusiness": "Whole business",
       "sameAsWholeBusiness": "Same as whole business",
       "themeTitle": "Theme",
-      "themeDesc": "The look for people limited to this branch. Account admins, and anyone with access to several branches, see the whole business's theme."
+      "themeDesc": "Shown when someone is looking at only this branch. Looking at several branches shows the whole business's theme."
     }
   },
   "customerOffers": {
@@ -2582,5 +2582,13 @@
   "statsLogs": {
     "timesInAccountTz": "Times shown in the account's timezone ({{tz}}).",
     "timesInBrowserTz": "Times shown in your browser's timezone ({{tz}}), since this view covers every account."
+  },
+  "branchView": {
+    "label": "Branches",
+    "all": "All branches",
+    "count": "{{count}} branches",
+    "only": "Only",
+    "pageNotFiltered": "This page shows all branches",
+    "pageNotFilteredHint": "This page doesn't filter by branch yet, so it still shows every branch's data."
   }
 }

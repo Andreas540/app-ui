@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/97_branch_theme.sql` — `branches.theme_skin` / `theme_mode` (NULL = same as whole business). Additive; the code fails soft without it, but run it before the code anyway.
+- `db/97_branch_theme.sql` — `branches.theme_skin` / `theme_mode` (NULL = same as whole business). Additive; without it the code fails soft (no branch list at login, so no branch selector), but run it before the code anyway.
 
 **Applied to production:**
 - Believed current through `db/96_timezone_per_account.sql`.

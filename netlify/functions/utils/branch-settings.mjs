@@ -37,35 +37,39 @@ export function validTheme(skin, mode) {
 }
 
 /**
- * The user's home branch: the one branch they are limited to. null when they span
- * the account (account admins, no access rows, or several branches); their view
- * then follows the whole business's settings.
+ * The branches this user may view, for the branch selector: every branch of the
+ * account for account admins (and for `all`, the SuperAdmin's account view) or
+ * users with no access rows; otherwise the branches they are limited to.
+ * Each carries its own theme (null = same as the whole business).
  *
- * Fails soft (null) so a database without db/97 still logs everyone in.
+ * The browser decides from the selection which theme applies (src/lib/theme.ts).
+ * The server never trusts the selection for access: utils/scope.mjs narrows to it
+ * only within these same rules.
+ *
+ * Fails soft ([]) so a database without db/97 still logs everyone in.
  */
-export async function loadHomeBranch(sql, { tenantId, userId }) {
-  if (!tenantId || !userId) return null
+export async function loadViewableBranches(sql, { tenantId, userId, all = false }) {
+  if (!tenantId) return []
   const rows = await sql`
-    SELECT b.id::text AS id, b.theme_skin, b.theme_mode
-      FROM user_branches ub
-      JOIN tenant_memberships tm ON tm.tenant_id = ub.tenant_id AND tm.user_id = ub.user_id
-      JOIN branches b ON b.tenant_id = ub.tenant_id AND b.id = ub.branch_id
-     WHERE ub.tenant_id = ${tenantId}::uuid AND ub.user_id = ${userId}::uuid
-       AND tm.role NOT IN ('tenant_admin', 'super_admin')
+    SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode
+      FROM branches b
+     WHERE b.tenant_id = ${tenantId}::uuid
+       AND (
+         ${all}
+         OR EXISTS (SELECT 1 FROM tenant_memberships tm
+                     WHERE tm.tenant_id = b.tenant_id AND tm.user_id = ${userId}::uuid
+                       AND tm.role IN ('tenant_admin', 'super_admin'))
+         OR NOT EXISTS (SELECT 1 FROM user_branches ub
+                         WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid)
+         OR EXISTS (SELECT 1 FROM user_branches ub
+                     WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid
+                       AND ub.branch_id = b.id)
+       )
+     ORDER BY b.created_at, b.name
   `.catch(() => [])
-  return rows.length === 1 ? rows[0] : null
-}
-
-/**
- * The account's ui_config with the home branch's theme in place of the account's.
- * Theme resolution in src/lib/theme.ts then works unchanged: business type →
- * account → branch → the user's own choice.
- */
-export function withBranchTheme(uiConfig, branch) {
-  const cfg = uiConfig || {}
-  if (!branch?.theme_skin) return cfg
-  return {
-    ...cfg,
-    theme: { ...(cfg.theme || {}), overrideSkin: branch.theme_skin, overrideMode: branch.theme_mode },
-  }
+  return rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
+  }))
 }

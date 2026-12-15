@@ -3,7 +3,7 @@ import { checkMaintenance } from './utils/maintenance.mjs'
 import bcrypt from 'bcryptjs'
 import { signToken } from './utils/jwt.mjs'
 import { logActivity } from './utils/activity-logger.mjs'
-import { loadHomeBranch, withBranchTheme } from './utils/branch-settings.mjs'
+import { loadViewableBranches } from './utils/branch-settings.mjs'
 
 const BLOCKED_EMAILS = new Set(['blvpcnd@gmail.com'])
 
@@ -254,7 +254,7 @@ async function handleLogin(event) {
 
     console.log('Primary tenant:', primaryMembership.tenant_name)
 
-    const home = await loadHomeBranch(sql, { tenantId: primaryMembership.tenant_id, userId: user.id })
+    const branches = await loadViewableBranches(sql, { tenantId: primaryMembership.tenant_id, userId: user.id })
 
     // Generate JWT token (identity only - tenant comes from DB memberships)
     const token = signToken({ userId: user.id, email: user.email })
@@ -279,8 +279,8 @@ async function handleLogin(event) {
         tenant_default_language: primaryMembership.tenant_default_language,
         tenant_default_currency: primaryMembership.tenant_default_currency,
         tenant_default_timezone: primaryMembership.tenant_default_timezone,
-        uiConfig: withBranchTheme(primaryMembership.ui_config, home),
-        branchId: home?.id ?? null,
+        uiConfig: primaryMembership.ui_config || {},
+        branches,
       },
       pinLock: {
         enabled: !!primaryMembership.pin_lock_enabled,

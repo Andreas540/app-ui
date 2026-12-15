@@ -3,6 +3,7 @@
 
 // ---- Core types ----
 import { API_BASE } from './apiBase'
+import { getSelectedBranchIds } from './branchView'
 
 export type Person = { id: string; name: string; type?: 'Customer' | 'Partner'; customer_type?: 'BLV' | 'Partner' }
 export type Product = { id: string; name: string; category?: 'product' | 'service' | 'material'; product_kind?: 'standard' | 'addon'; price_amount?: number | null; unit_tracking?: 'none' | 'on_promote' | 'serialized_intake'; variant?: string | null; sku?: string | null; barcode?: string | null; product_category?: string | null }
@@ -69,12 +70,14 @@ export function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('authToken')
   const activeTenant = localStorage.getItem('activeTenantId')
   const activeUser = localStorage.getItem('activeUserId')
+  const branches = getSelectedBranchIds()
 
   return {
     'content-type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(activeTenant ? { 'X-Active-Tenant': activeTenant } : {}),
     ...(activeUser ? { 'X-Active-User': activeUser } : {}),
+    ...(branches ? { 'X-Active-Branches': branches.join(',') } : {}),
   }
 }
 

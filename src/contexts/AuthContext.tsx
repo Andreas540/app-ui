@@ -1,4 +1,5 @@
 // src/contexts/AuthContext.tsx
+import type { ViewableBranch } from '../lib/branchView'
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { clearIdleActivity } from '../hooks/useIdleTimeout'
 import { clearIdleLockActivity } from '../hooks/useIdleLock'
@@ -26,8 +27,8 @@ interface User {
   tenant_default_currency?: string | null
   tenant_default_timezone?: string | null
   impersonatingUser?: { id: string; name: string; email: string; role: string } | null
-  /** The one branch the user is limited to; null/absent = the whole account. */
-  branchId?: string | null
+  /** Branches this user may view (the branch selector's options). */
+  branches?: ViewableBranch[]
 }
 
 export interface PinLockConfig {

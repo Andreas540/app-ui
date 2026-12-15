@@ -1851,7 +1851,7 @@
       "wholeBusiness": "Hela verksamheten",
       "sameAsWholeBusiness": "Samma som hela verksamheten",
       "themeTitle": "Tema",
-      "themeDesc": "Utseendet för personer som bara har tillgång till den här filialen. Kontots administratörer och den som har tillgång till flera filialer ser hela verksamhetens tema."
+      "themeDesc": "Visas när någon tittar på bara den här filialen. Tittar man på flera filialer visas hela verksamhetens tema."
     }
   },
   "customerOffers": {
@@ -2593,5 +2593,13 @@
   "statsLogs": {
     "timesInAccountTz": "Tider visas i kontots tidszon ({{tz}}).",
     "timesInBrowserTz": "Tider visas i din webbläsares tidszon ({{tz}}), eftersom vyn omfattar alla konton."
+  },
+  "branchView": {
+    "label": "Filialer",
+    "all": "Alla filialer",
+    "count": "{{count}} filialer",
+    "only": "Bara",
+    "pageNotFiltered": "Den här sidan visar alla filialer",
+    "pageNotFilteredHint": "Den här sidan filtrerar inte på filial ännu, så den visar fortfarande alla filialers data."
   }
 }
