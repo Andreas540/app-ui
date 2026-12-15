@@ -217,9 +217,26 @@ export default function SortingSettings({ entity, branchOnly = false }: { entity
           </span>
         </label>
 
-        {branchOnly ? (
-          <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.sorting.orderAccountOnly')}</p>
-        ) : (<>
+        {branchOnly ? (<>
+          {/* Read-only: the list is the account's, set by an account admin. */}
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{t('tenantAdmin.sorting.orderedTitle')}</div>
+          <p className="helper" style={{ margin: '0 0 10px' }}>{t('tenantAdmin.sorting.orderAccountOnly')}</p>
+          {pinnedRows.length === 0 ? (
+            <p style={{ fontSize: 14, color: 'var(--muted)', margin: 0 }}>{t('tenantAdmin.sorting.noPinned')}</p>
+          ) : (
+            <div style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+              {pinnedRows.map((r, i) => (
+                <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderTop: i === 0 ? 'none' : '1px solid var(--border)', opacity: r.hidden ? 0.45 : 1 }}>
+                  <span style={{ width: 28, flexShrink: 0, fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>{i + 1}</span>
+                  <span style={{ flex: 1, fontSize: 14, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {r.name}
+                    {r.hidden && <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--muted)' }}>({t('tenantAdmin.sorting.hidden')})</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>) : (<>
         {/* Ordered list */}
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{t('tenantAdmin.sorting.orderedTitle')}</div>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
