@@ -36,12 +36,18 @@ interface EmployeeRow {
 
 function apiBase() { return API_BASE }
 
-export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubTab?: EmployeeSubTab }) {
+// branchOnly: a branch admin's view (pages/BranchAdmin.tsx). Only the settings a
+// branch can override, for their own branches: breaks and the Time Approval sort.
+export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = false }: { initialSubTab?: EmployeeSubTab; branchOnly?: boolean }) {
   const { t } = useTranslation()
   const { refreshConfig } = useAuth()
-  const [subTab, setSubTab] = useState<EmployeeSubTab>(initialSubTab ?? 'time-approval')
+  const [subTab, setSubTab] = useState<EmployeeSubTab>(
+    branchOnly ? (initialSubTab === 'other' ? 'other' : 'breaks') : (initialSubTab ?? 'time-approval'))
 
-  const SUB_TABS: { id: EmployeeSubTab; label: string }[] = [
+  const SUB_TABS: { id: EmployeeSubTab; label: string }[] = branchOnly ? [
+    { id: 'breaks', label: t('tenantAdmin.employees.breaksTitle') },
+    { id: 'other', label: t('tenantAdmin.employees.approvalSortTitle') },
+  ] : [
     { id: 'time-approval', label: t('tenantAdmin.employees.timeApprovalTitle') },
     { id: 'breaks', label: t('tenantAdmin.employees.breaksTitle') },
     { id: 'other', label: t('tenantAdmin.employees.otherTitle') },
@@ -125,13 +131,23 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const pendingViewsChanged = !!pendingViewsLoaded
     && (pendingViewsLoaded.byCustomer !== pendingViews.byCustomer || pendingViewsLoaded.byProduct !== pendingViews.byProduct)
 
-  useEffect(() => { loadUsers() }, [])
-  useEffect(() => { if (subTab === 'other') loadSortSettings(sortScope) }, [subTab, sortScope])
-  useEffect(() => { if (subTab === 'other') { loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
+  // A branch admin has no whole business: nothing loads until their branch is picked.
+  useEffect(() => { if (!branchOnly) loadUsers() }, [branchOnly])
+  useEffect(() => { if (subTab === 'other' && !(branchOnly && !sortScope)) loadSortSettings(sortScope) }, [subTab, sortScope])
+  useEffect(() => { if (subTab === 'other' && !branchOnly) { loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
-  useEffect(() => { if (subTab === 'breaks') loadBreakSettings(breakScope) }, [subTab, breakScope])
-  useEffect(() => { if (subTab === 'breaks' || subTab === 'other') fetchBranches().then(setBranches) }, [subTab])
+  useEffect(() => { if (subTab === 'breaks' && !(branchOnly && !breakScope)) loadBreakSettings(breakScope) }, [subTab, breakScope])
+  useEffect(() => {
+    if (subTab !== 'breaks' && subTab !== 'other') return
+    fetchBranches().then(list => {
+      setBranches(list)
+      if (branchOnly && list.length) {
+        setBreakScope(s => s || list[0].id)
+        setSortScope(s => s || list[0].id)
+      }
+    })
+  }, [subTab])
   useEffect(() => { if (selectedUserId) loadEmployees(selectedUserId) }, [selectedUserId])
   useEffect(() => { setDone('') }, [excludedIds])
 
@@ -579,7 +595,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
         {/* Per-branch breaks: hidden while the account has one branch */}
         <BranchSettingPicker
           branches={branches} scope={breakScope} onScope={setBreakScope}
-          inherit={breakInherit} onInherit={toggleBreakInherit}
+          inherit={breakInherit} onInherit={toggleBreakInherit} branchOnly={branchOnly}
         />
 
         <div style={{ display: 'grid', gap: 2, marginBottom: 16 }}>
@@ -654,7 +670,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
 
         <BranchSettingPicker
           branches={branches} scope={sortScope} onScope={setSortScope}
-          inherit={sortInherit} onInherit={toggleSortInherit}
+          inherit={sortInherit} onInherit={toggleSortInherit} branchOnly={branchOnly}
         />
 
         <div style={{ display: 'grid', gap: 12, marginBottom: 16, maxWidth: 360 }}>
@@ -710,6 +726,8 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           {sortDone && <span style={{ color: 'var(--color-success)', fontSize: 13 }}>{sortDone}</span>}
         </div>
 
+        {/* The rest is account-wide: not for a branch admin. */}
+        {!branchOnly && (<>
         <h4 style={{ marginTop: 32, marginBottom: 6 }}>{t('tenantAdmin.employees.timePagesTitle')}</h4>
         <p style={{ marginTop: 0, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
           {t('tenantAdmin.employees.timePagesDesc')}
@@ -887,6 +905,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
             </div>
           </div>
         )}
+        </>)}
       </>)}
 
       {subTab === 'time-approval' && (<>

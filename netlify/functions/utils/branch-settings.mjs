@@ -53,7 +53,8 @@ export function validTimezone(tz) {
  * The branches this user may view, for the branch selector: every branch of the
  * account for account admins (and for `all`, the SuperAdmin's account view) or
  * users with no access rows; otherwise the branches they are limited to.
- * Each carries its own theme and timezone (null = same as the whole business).
+ * Each carries its own theme and timezone (null = same as the whole business),
+ * and whether this user is its branch admin.
  *
  * The browser decides from the selection which theme and timezone apply
  * (src/lib/theme.ts, src/contexts/LocaleContext.tsx).
@@ -65,7 +66,10 @@ export function validTimezone(tz) {
 export async function loadViewableBranches(sql, { tenantId, userId, all = false }) {
   if (!tenantId) return []
   const rows = await sql`
-    SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode, b.default_timezone
+    SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode, b.default_timezone,
+           EXISTS (SELECT 1 FROM user_branches ub
+                    WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid
+                      AND ub.branch_id = b.id AND ub.role = 'admin') AS is_admin
       FROM branches b
      WHERE b.tenant_id = ${tenantId}::uuid
        AND (
@@ -86,5 +90,30 @@ export async function loadViewableBranches(sql, { tenantId, userId, all = false 
     name: r.name,
     theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
     timezone: r.default_timezone || null,
+    // This user is that branch's admin (user_branches role 'admin'). Account
+    // admins are not marked: they administer everything anyway.
+    admin: r.is_admin === true,
   }))
+}
+
+/**
+ * A branch admin: a user with role 'admin' on a branch (user_branches) who is not an
+ * account admin. In Tenant Admin they may only read and save their own branch's
+ * values of the settings on the registry, through these actions, each naming a
+ * branch_id they administer. Everything account-wide stays with account admins.
+ * Decided 2026-12-15: no branch access management for them yet.
+ */
+export const BRANCH_ADMIN_ACTIONS = {
+  GET: new Set(['getBranches', 'getCustomerSorting', 'getPartnerSorting', 'getTimeApprovalSort', 'getBreakSettings']),
+  POST: new Set(['saveCustomerSorting', 'savePartnerSorting', 'saveTimeApprovalSort', 'saveBreakSettings']),
+}
+
+/** The branches this user administers ([] = none, or db/95 missing). */
+export async function loadAdminBranchIds(sql, { tenantId, userId }) {
+  if (!tenantId || !userId) return []
+  const rows = await sql`
+    SELECT branch_id::text AS id FROM user_branches
+     WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid AND role = 'admin'
+  `.catch(() => [])
+  return rows.map(r => r.id)
 }

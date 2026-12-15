@@ -19,6 +19,8 @@ export interface ViewableBranch {
   theme: { skin: string; mode: 'dark' | 'light' } | null
   /** IANA zone, or null = same as the whole business. */
   timezone?: string | null
+  /** This user is the branch's admin (not set for account admins). */
+  admin?: boolean
 }
 
 /**

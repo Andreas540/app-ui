@@ -104,6 +104,8 @@ A user with no rows in `user_branches`, or an account-level role, spans all bran
 
 This works and falls out of the model: one row in `user_branches` with `role = 'admin'`. That person administers their own branch and sees only their own branch's data. It does require the admin settings to be split into two tiers, which the next section covers — without that split there is nothing for a branch admin to administer.
 
+**Built 2026-12-15.** Decided: a branch admin's Tenant Admin shows only what their branch can set for itself: customer and partner sorting (not the shared custom order list), breaks, and the Time Approval sort. There is no "Whole business" option, and every other tab is hidden. Branch access stays with account admins for now. The server allows a branch admin only those actions, each for a branch they administer. With one branch, account admins see the branch picker as soon as a branch has values of its own, so they can always see and clear them.
+
 The table shape is deliberately the same as the existing `time_approval_exclusions` table: account, user, a scoped entity, enforced server-side. The admin UI pattern, the save behaviour and the enforcement point all carry over.
 
 ### Enforce it in the query, not the dropdown

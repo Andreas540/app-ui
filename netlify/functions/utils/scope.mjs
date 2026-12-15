@@ -57,9 +57,11 @@ export function narrowToSelection(branchIds, event) {
 }
 
 /**
- * The one branch in view, or null when the request spans several (or the whole
- * account). Per-branch settings (sort defaults, ...) apply only for a single
- * branch: one picked in the branch selector, or the only branch the user may see.
+ * The one branch in view, or null when the request spans several. Per-branch
+ * settings (sort defaults, timezone, ...) apply only for a single branch: one
+ * picked in the branch selector, the only branch the user may see, or the
+ * account's only branch. The last is the browser's rule too (lib/branchView.ts
+ * getSingleViewedBranch): with one branch, its values are everyone's.
  */
 export async function branchInView(sql, authz, event) {
   if (!authz?.tenantId) return null
@@ -69,7 +71,12 @@ export async function branchInView(sql, authz, event) {
     role: authz.role,
   })
   const ids = narrowToSelection(access, event)
-  return ids?.length === 1 ? ids[0] : null
+  if (ids) return ids.length === 1 ? ids[0] : null
+  // Every branch: in view as one only if the account has just one.
+  const only = await sql`
+    SELECT id::text AS id FROM branches WHERE tenant_id = ${authz.tenantId}::uuid LIMIT 2
+  `.catch(() => [])
+  return only.length === 1 ? only[0].id : null
 }
 
 /**

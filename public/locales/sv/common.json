@@ -1779,7 +1779,8 @@
       "saveChanges": "Spara ändringar",
       "saved": "Sortering sparad.",
       "hidden": "dold",
-      "orderShared": "Bara standardsorteringen och valet av egen ordning gäller per filial. Själva listan med egen ordning delas av alla filialer; varje filial ser sina egna poster i den."
+      "orderShared": "Bara standardsorteringen och valet av egen ordning gäller per filial. Själva listan med egen ordning delas av alla filialer; varje filial ser sina egna poster i den.",
+      "orderAccountOnly": "Den egna sorteringslistan delas av alla filialer och ställs in av en kontoadministratör. Här väljer du om din filial använder den."
     },
     "tabEmployees": "Anställda",
     "employees": {
@@ -1855,6 +1856,9 @@
       "themeDesc": "Visas när någon tittar på bara den här filialen. Tittar man på flera filialer visas hela verksamhetens tema.",
       "timezoneTitle": "Tidszon",
       "timezoneDesc": "Avgör \"i dag\" för den här filialens ordrar, tidrapporter och leverantörsordrar, och för den som tittar på bara den här filialen. Tittar man på flera filialer används hela verksamhetens tidszon."
+    },
+    "branchAdmin": {
+      "intro": "Du administrerar din egen filial: det här är inställningarna den kan ha för sig själv. Allt annat ställs in för hela verksamheten av en kontoadministratör."
     }
   },
   "customerOffers": {
