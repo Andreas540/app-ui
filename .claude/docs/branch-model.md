@@ -173,6 +173,18 @@ Two things to get right:
 
 **Hardcoded timezone in the database comes first.** About eight database objects are believed to still use `America/New_York` instead of the account timezone: the payroll triggers on time entries and salary history, order date-stamping and the POS views. Product cost and shipping cost were already fixed. Per-branch timezones cannot work until these read the branch's zone. This list comes from earlier notes, so it needs a live read-only check (`pg_proc`, `pg_views`) before the timezone step, not a reading of `db/`.
 
+### Branch selector
+
+Decided 2026-12-15: one selector above every page chooses all branches, some, or one. It is built (step 3) and hidden until a user can view two branches.
+
+- **Options.** Only the branches the user may view: every branch for account admins and for users without branch rows, otherwise their own. A user with one branch gets no selector.
+- **Memory.** The choice is kept per account and per person, and starts on all branches.
+- **Theme.** Exactly one branch in view shows that branch's theme, if it has one. Several branches show the account's theme. Personal theme choices are stored per branch when that branch has its own theme.
+- **Server.** The choice travels as the `X-Active-Branches` header. `scope.mjs` narrows to it within the user's access and never widens it.
+- **Pages not yet branch-aware (option A).** While a narrower selection is active, a page that does not filter by branch shows a tag saying it shows all branches. A page joins `BRANCH_AWARE_PATHS` once its queries use `scopeFilter`.
+- **Timezone.** The same rule is planned: one branch uses its timezone, several use the account's. Not built yet; no branch has its own timezone.
+- **Later, per page.** Group views can split totals by branch, or tag each row with its branch's colour or label. Every row already carries its branch, so this is presentation only.
+
 ## Customer visibility across branches
 
 Whether one branch can see another branch's customers is an explicit account setting, not a consequence of the model. It has two values:
