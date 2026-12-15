@@ -1874,7 +1874,8 @@
       "confirmDelete": "Delete \"{{name}}\"?",
       "inUse_one": "Used by {{count}} product. Move it to another value first.",
       "inUse_other": "Used by {{count}} products. Move them to another value first.",
-      "nameTaken": "That name already exists."
+      "nameTaken": "That name already exists.",
+      "loadFailed": "Could not load the lists. Reload the page to try again."
     }
   },
   "customerOffers": {

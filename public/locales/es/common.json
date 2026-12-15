@@ -1874,7 +1874,8 @@
       "confirmDelete": "¿Eliminar \"{{name}}\"?",
       "inUse_one": "Lo usa {{count}} producto. Muévelo primero a otro valor.",
       "inUse_other": "Lo usan {{count}} productos. Muévelos primero a otro valor.",
-      "nameTaken": "Ese nombre ya existe."
+      "nameTaken": "Ese nombre ya existe.",
+      "loadFailed": "No se pudieron cargar las listas. Recarga la página para intentarlo de nuevo."
     }
   },
   "customerOffers": {

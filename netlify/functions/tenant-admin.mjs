@@ -444,7 +444,7 @@ async function handleGet(event) {
       const rows = await sql`
         SELECT pc.category_type AS type, pc.name,
                (SELECT count(*)::int FROM products p
-                 WHERE p.tenant_id = pc.tenant_id
+                 WHERE p.tenant_id::text = pc.tenant_id
                    AND CASE pc.category_type
                          WHEN 'category'    THEN p.product_category
                          WHEN 'subcategory' THEN p.product_subcategory
@@ -452,7 +452,7 @@ async function handleGet(event) {
                          WHEN 'variant_2'   THEN p.variant_2
                        END = pc.name) AS products
           FROM product_categories pc
-         WHERE pc.tenant_id = ${tenantId}::uuid
+         WHERE pc.tenant_id = ${tenantId}::text  -- text in this table, unlike products
            AND pc.category_type IN ('category', 'subcategory', 'variant', 'variant_2')
          ORDER BY pc.category_type, lower(pc.name)
       `
@@ -1026,11 +1026,11 @@ if (action === 'toggleUserStatus') {
       if (name === from) return cors(200, { ok: true, products: 0 })
       const [clash] = await sql`
         SELECT 1 FROM product_categories
-         WHERE tenant_id = ${tenantId}::uuid AND category_type = ${type} AND name = ${name}`
+         WHERE tenant_id = ${tenantId}::text AND category_type = ${type} AND name = ${name}`
       if (clash) return cors(409, { error: 'NAME_TAKEN' })
       const [, updated] = await sql.transaction([
         sql`UPDATE product_categories SET name = ${name}
-             WHERE tenant_id = ${tenantId}::uuid AND category_type = ${type} AND name = ${from}`,
+             WHERE tenant_id = ${tenantId}::text AND category_type = ${type} AND name = ${from}`,
         sql.query(`UPDATE products SET ${col} = $1 WHERE tenant_id = $2::uuid AND ${col} = $3 RETURNING id`,
           [name, tenantId, from]),
       ])
@@ -1048,7 +1048,7 @@ if (action === 'toggleUserStatus') {
       if (n > 0) return cors(409, { error: 'IN_USE', products: n })
       await sql`
         DELETE FROM product_categories
-         WHERE tenant_id = ${tenantId}::uuid AND category_type = ${type} AND name = ${name}`
+         WHERE tenant_id = ${tenantId}::text AND category_type = ${type} AND name = ${name}`
       return cors(200, { ok: true })
     }
 
