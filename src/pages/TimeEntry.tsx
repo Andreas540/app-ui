@@ -160,9 +160,6 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
   // Guards the two per-day loads below against an earlier response landing after a
   // later one and putting the wrong day's shift in the form.
   const dayRequestRef = useRef(0)
-  // Set while the fields hold a stored shift, so picking a date with no shift
-  // resets them to 08:00-17:00 instead of carrying that shift over.
-  const prefilledRef = useRef(false)
   // Set by Clear, consumed by the effect: clearing must not immediately re-load
   // today's stored shift over the blank form.
   const skipDayPrefillRef = useRef(false)
@@ -258,9 +255,7 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
    * Load the stored shift for the selected employee and date into the form, so
    * picking a date does the same thing as clicking that day in the list below.
    *
-   * A date with no entry leaves typed fields alone: the form is then being used to
-   * create one, and blanking what was typed would be the wrong move. Fields that
-   * hold another date's stored shift are reset to 08:00-17:00 instead.
+   * A date with no entry resets the fields to 08:00-17:00.
    */
   async function loadDayEntry(token: number) {
     try {
@@ -271,13 +266,10 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
       const rows: TimeEntry[] = await res.json()
       if (token !== dayRequestRef.current) return
       if (rows.length === 0) {
-        if (prefilledRef.current) {
-          prefilledRef.current = false
-          setStartTime('08:00'); setEndTime('17:00'); setEndNextDay(false); setNotes('')
-        }
+        // A date with no shift starts fresh (Andreas, 2026-12-15).
+        setStartTime('08:00'); setEndTime('17:00'); setEndNextDay(false); setNotes('')
         return
       }
-      prefilledRef.current = true
       const entry = rows[0]
       setStartTime(entry.start_time || '')
       setEndTime(entry.end_time || '')
@@ -569,7 +561,6 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
     setEndTime(entry.end_time || '')
     setEndNextDay(isOvernight(entry.start_time, entry.end_time))
     setNotes(entry.notes || '')
-    prefilledRef.current = true
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -582,7 +573,6 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
     setEndTime('17:00')
     setEndNextDay(false)
     setNotes('')
-    prefilledRef.current = false
     setDraftBreaks(freshDraftRows())
   }
 

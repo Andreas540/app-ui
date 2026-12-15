@@ -2,7 +2,8 @@
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
 import {
-  BRANCH_ADMIN_ACTIONS, BRANCH_SETTING_KEYS, loadAdminBranchIds, overriddenSettings, validTheme, validTimezone,
+  BRANCH_ADMIN_ACTIONS, BRANCH_SETTING_KEYS, BRANCH_VALUE_SAVES, hasSeveralBranches, loadAdminBranchIds,
+  overriddenSettings, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
 
@@ -96,9 +97,12 @@ async function handleGet(event) {
     const action = params.get('action')
 
     // A branch admin: only their own branch's settings (utils/branch-settings.mjs).
+    // With one branch there is one set of values, the account's, which are theirs.
     if (branchAdminOf) {
       if (!BRANCH_ADMIN_ACTIONS.GET.has(action)) return cors(403, { error: 'Tenant admin access required' })
-      if (action !== 'getBranches' && !branchAdminOf.includes(params.get('branch_id'))) {
+      const single = !(await hasSeveralBranches(sql, tenantId))
+      if (action !== 'getBranches' && !(single && !params.get('branch_id'))
+          && !branchAdminOf.includes(params.get('branch_id'))) {
         return cors(403, { error: 'Only your own branch' })
       }
     }
@@ -630,11 +634,16 @@ async function handlePost(event) {
     const body = JSON.parse(rawBody || '{}')
     const { action } = body
 
+    // With one branch there is one set of values, the account's: a branch value is
+    // saved as the account's instead (Andreas, 2026-12-15).
+    const single = BRANCH_VALUE_SAVES.has(action) && !(await hasSeveralBranches(sql, tenantId))
+    if (single) { delete body.branch_id; delete body.inherit }
+
     // A branch admin: only their own branch's settings, never the account's custom
     // order list (positions), which is shared by every branch.
     if (branchAdminOf) {
       if (!BRANCH_ADMIN_ACTIONS.POST.has(action)) return cors(403, { error: 'Tenant admin access required' })
-      if (!branchAdminOf.includes(body.branch_id)) return cors(403, { error: 'Only your own branch' })
+      if (!single && !branchAdminOf.includes(body.branch_id)) return cors(403, { error: 'Only your own branch' })
       delete body.positions
     }
 
