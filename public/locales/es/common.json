@@ -1734,7 +1734,8 @@
       "paymentAmp": "AMP",
       "saveSettings": "Guardar configuración",
       "smsUsageTab": "Uso",
-      "remindersTab": "Recordatorios"
+      "remindersTab": "Recordatorios",
+      "perBranch": "Cada sucursal tiene su propia página de reservas: enlace y horarios de los servicios."
     },
     "tabPartnerSettings": "Ajustes de socios",
     "partnerSettings": {

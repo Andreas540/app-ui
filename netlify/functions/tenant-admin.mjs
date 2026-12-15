@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
 import {
   BRANCH_ADMIN_ACTIONS, BRANCH_SETTING_KEYS, BRANCH_VALUE_SAVES, hasSeveralBranches, loadAdminBranchIds,
-  overriddenSettings, validTheme, validTimezone,
+  overriddenSettings, resolvePageBranch, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
 
@@ -43,21 +43,6 @@ const PRODUCT_LIST_COLUMNS = {
   subcategory: 'product_subcategory',
   variant: 'variant',
   variant_2: 'variant_2',
-}
-
-/**
- * The branch whose public order page is being edited (db/99): the one named, if it
- * is this account's, else the account's only branch. null when the account has
- * several and none was named, or a foreign id was given.
- */
-async function orderPageBranch(sql, tenantId, given) {
-  const named = given ? String(given) : null
-  const rows = await sql`
-    SELECT id::text AS id FROM branches
-     WHERE tenant_id = ${tenantId}::uuid AND (${named}::uuid IS NULL OR id = ${named}::uuid)
-     ORDER BY created_at LIMIT 2`
-  if (named) return rows[0]?.id ?? null
-  return rows.length === 1 ? rows[0].id : null
 }
 
 export async function handler(event) {
@@ -157,8 +142,11 @@ async function handleGet(event) {
     }
 
     if (action === 'getBookingConfig') {
+      // The booking link belongs to a branch (db/101).
+      const branchId = await resolvePageBranch(sql, tenantId, params.get('branch_id'))
+      if (!branchId) return cors(400, { error: 'branch_id is required' })
       const tenant = await sql`
-        SELECT booking_slug FROM tenants WHERE id = ${tenantId} LIMIT 1
+        SELECT booking_slug FROM branches WHERE id = ${branchId}::uuid AND tenant_id = ${tenantId}::uuid LIMIT 1
       `
       // Derive active payment provider from actual credentials, not the stale column
       const providerRow = await sql`
@@ -535,7 +523,7 @@ async function handleGet(event) {
         sql`ALTER TABLE order_page_config ADD COLUMN IF NOT EXISTS available_wording TEXT NOT NULL DEFAULT 'available'`.catch(() => {}),
       ])
       // One order page per branch (db/99).
-      const branchId = await orderPageBranch(sql, tenantId, params.get('branch_id'))
+      const branchId = await resolvePageBranch(sql, tenantId, params.get('branch_id'))
       if (!branchId) return cors(400, { error: 'branch_id is required' })
       const rows = await sql`
         SELECT slug, is_active, password_hash IS NOT NULL AS has_password, session_minutes, geo_countries, geo_states,
@@ -560,7 +548,7 @@ async function handleGet(event) {
         sql`ALTER TABLE order_page_products ADD COLUMN IF NOT EXISTS label_text_style TEXT NOT NULL DEFAULT 'plain'`.catch(() => {}),
         sql`ALTER TABLE order_page_products ADD COLUMN IF NOT EXISTS label_text_color TEXT NOT NULL DEFAULT 'orange'`.catch(() => {}),
       ])
-      const branchId = await orderPageBranch(sql, tenantId, params.get('branch_id'))
+      const branchId = await resolvePageBranch(sql, tenantId, params.get('branch_id'))
       if (!branchId) return cors(400, { error: 'branch_id is required' })
       const products = await sql`
         WITH
@@ -828,10 +816,15 @@ if (action === 'toggleUserStatus') {
         .replace(/^-+|-+$/g, '')
         .slice(0, 60)
 
-      // Check uniqueness (skip if empty — null is always allowed)
+      // The booking link belongs to a branch (db/101).
+      const branchId = await resolvePageBranch(sql, tenantId, body.branch_id)
+      if (!branchId) return cors(400, { error: 'branch_id is required' })
+
+      // Check uniqueness (skip if empty — null is always allowed), across every
+      // branch of every account
       if (cleanSlug) {
         const existing = await sql`
-          SELECT id FROM tenants WHERE booking_slug = ${cleanSlug} AND id != ${tenantId} LIMIT 1
+          SELECT id FROM branches WHERE booking_slug = ${cleanSlug} AND id != ${branchId}::uuid LIMIT 1
         `
         if (existing.length) {
           return cors(400, { error: 'That booking URL is already taken. Please choose another.' })
@@ -841,11 +834,14 @@ if (action === 'toggleUserStatus') {
       const validProviders = ['none', 'stripe', 'amp']
       const provider = validProviders.includes(paymentProvider) ? paymentProvider : 'none'
 
+      // The link is the branch's; the payment provider stays the account's
+      // (one set of payment credentials for the business, decided 2026-12-15).
       await sql`
-        UPDATE tenants
-        SET booking_slug             = ${cleanSlug || null},
-            booking_payment_provider = ${provider}
-        WHERE id = ${tenantId}
+        UPDATE branches SET booking_slug = ${cleanSlug || null}
+         WHERE id = ${branchId}::uuid AND tenant_id = ${tenantId}::uuid
+      `
+      await sql`
+        UPDATE tenants SET booking_payment_provider = ${provider} WHERE id = ${tenantId}
       `
 
       return cors(200, { ok: true, slug: cleanSlug, paymentProvider: provider })
@@ -1454,7 +1450,7 @@ if (action === 'toggleUserStatus') {
       )`.catch(() => {})
 
       // One order page per branch (db/99).
-      const branchId = await orderPageBranch(sql, tenantId, body.branch_id)
+      const branchId = await resolvePageBranch(sql, tenantId, body.branch_id)
       if (!branchId) return cors(400, { error: 'branch_id is required' })
 
       const cleanSlug = (slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '').slice(0, 60)
@@ -1522,7 +1518,7 @@ if (action === 'toggleUserStatus') {
       const { productId, displayPrice, displayQty, isVisible, labelText, labelImageData, sortOrder,
         labelTextStyle, labelTextColor } = body
       if (!productId) return cors(400, { error: 'productId required' })
-      const branchId = await orderPageBranch(sql, tenantId, body.branch_id)
+      const branchId = await resolvePageBranch(sql, tenantId, body.branch_id)
       if (!branchId) return cors(400, { error: 'branch_id is required' })
 
       await sql`CREATE TABLE IF NOT EXISTS order_page_products (

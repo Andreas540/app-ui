@@ -80,17 +80,19 @@ async function getBookingData(event) {
       const rows = await sql`
         SELECT b.id, b.booking_status, b.payment_status,
                b.total_amount, b.currency, b.service_id, b.customer_id,
-               b.checkout_session_id,
-               to_char(b.start_at AT TIME ZONE COALESCE(t.default_timezone, 'UTC'), 'YYYY-MM-DD') AS booking_date,
-               to_char(b.start_at AT TIME ZONE COALESCE(t.default_timezone, 'UTC'), 'HH24:MI')    AS booking_time,
+               b.checkout_session_id, b.branch_id,
+               to_char(b.start_at AT TIME ZONE tz_for(b.tenant_id, b.branch_id), 'YYYY-MM-DD') AS booking_date,
+               to_char(b.start_at AT TIME ZONE tz_for(b.tenant_id, b.branch_id), 'HH24:MI')    AS booking_time,
                p.name AS service_name, p.duration_minutes,
                t.name AS tenant_name, t.id AS tenant_id,
-               COALESCE(t.default_timezone, 'UTC') AS tenant_tz
+               tz_for(b.tenant_id, b.branch_id) AS tenant_tz
         FROM bookings b
         JOIN products p  ON p.id = b.service_id
         JOIN tenants  t  ON t.id = b.tenant_id
-        WHERE b.id           = ${booking_id}::uuid
-          AND t.booking_slug = ${slug}
+        -- The booking link belongs to a branch (db/101)
+        JOIN branches br ON br.id = b.branch_id
+        WHERE b.id            = ${booking_id}::uuid
+          AND br.booking_slug = ${slug}
         LIMIT 1
       `
       if (!rows.length) return cors(404, { error: 'Booking not found' })
@@ -135,8 +137,8 @@ async function getBookingData(event) {
                 RETURNING last_order_no
               `
               const orderRow = await sql`
-                INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
-                VALUES (${bk.tenant_id}, ${bk.customer_id}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: bk.tenant_tz }).slice(0, 10)}, FALSE, ${booking_id})
+                INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, booking_id)
+                VALUES (${bk.tenant_id}, ${bk.branch_id}, ${bk.customer_id}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: bk.tenant_tz }).slice(0, 10)}, FALSE, ${booking_id})
                 RETURNING id
               `
               const orderId = orderRow[0].id
@@ -176,16 +178,19 @@ async function getBookingData(event) {
 
     if (!slug) return cors(400, { error: 'slug is required' })
 
-    // Look up tenant by booking slug
+    // The booking link belongs to a branch (db/101): its account, hours and timezone
     const tenantRows = await sql`
-      SELECT id, name, default_timezone, default_language, app_icon_192
-      FROM tenants
-      WHERE booking_slug = ${slug}
+      SELECT t.id, t.name, tz_for(t.id, br.id) AS default_timezone, t.default_language, t.app_icon_192,
+             br.id AS branch_id
+      FROM branches br
+      JOIN tenants t ON t.id = br.tenant_id
+      WHERE br.booking_slug = ${slug}
       LIMIT 1
     `
     if (!tenantRows.length) return cors(404, { error: 'Booking page not found' })
     const tenant   = tenantRows[0]
     const tenantId = tenant.id
+    const branchId = tenant.branch_id
     const tenantTz = tenant.default_timezone || 'UTC'
 
     // ── Slots request ──────────────────────────────────────────────────────
@@ -223,7 +228,8 @@ async function getBookingData(event) {
         availRows = await sql`
           SELECT start_time, end_time
           FROM service_availability
-          WHERE tenant_id = ${tenantId} AND service_id = ${service_id} AND day_of_week = ${dow}
+          WHERE tenant_id = ${tenantId} AND branch_id = ${branchId}::uuid
+            AND service_id = ${service_id} AND day_of_week = ${dow}
           LIMIT 1
         `
       }
@@ -324,7 +330,7 @@ async function getBookingData(event) {
         const defaultForRest = await sql`
           SELECT service_id, day_of_week
           FROM service_availability
-          WHERE tenant_id  = ${tenantId}
+          WHERE tenant_id  = ${tenantId} AND branch_id = ${branchId}::uuid
             AND service_id NOT IN (SELECT UNNEST(${[...custServiceIds]}::uuid[]))
           ORDER BY service_id, day_of_week
         `.catch(() => [])
@@ -333,7 +339,7 @@ async function getBookingData(event) {
         availRows = await sql`
           SELECT service_id, day_of_week
           FROM service_availability
-          WHERE tenant_id = ${tenantId}
+          WHERE tenant_id = ${tenantId} AND branch_id = ${branchId}::uuid
           ORDER BY service_id, day_of_week
         `
       }
@@ -341,7 +347,7 @@ async function getBookingData(event) {
       availRows = await sql`
         SELECT service_id, day_of_week
         FROM service_availability
-        WHERE tenant_id = ${tenantId}
+        WHERE tenant_id = ${tenantId} AND branch_id = ${branchId}::uuid
         ORDER BY service_id, day_of_week
       `
     }
@@ -409,14 +415,16 @@ async function createBooking(event) {
       if (!email?.trim()) return cors(400, { error: 'email is required' })
     }
 
-    // Look up tenant
+    // The booking link belongs to a branch (db/101): everything created here is its
     const tenantRows = await sql`
-      SELECT id, name, default_timezone
-      FROM tenants WHERE booking_slug = ${slug.toLowerCase()} LIMIT 1
+      SELECT t.id, t.name, tz_for(t.id, br.id) AS default_timezone, br.id AS branch_id
+      FROM branches br JOIN tenants t ON t.id = br.tenant_id
+      WHERE br.booking_slug = ${slug.toLowerCase()} LIMIT 1
     `
     if (!tenantRows.length) return cors(404, { error: 'Booking page not found' })
     const tenant   = tenantRows[0]
     const tenantId = tenant.id
+    const branchId = tenant.branch_id
     const tenantTz = tenant.default_timezone || 'UTC'
 
     // Validate service
@@ -438,7 +446,8 @@ async function createBooking(event) {
 
     const availRows = await sql`
       SELECT start_time, end_time FROM service_availability
-      WHERE tenant_id = ${tenantId} AND service_id = ${service_id} AND day_of_week = ${dow}
+      WHERE tenant_id = ${tenantId} AND branch_id = ${branchId}::uuid
+        AND service_id = ${service_id} AND day_of_week = ${dow}
       LIMIT 1
     `
     if (!availRows.length) return cors(400, { error: 'This service is not available on that day' })
@@ -494,8 +503,8 @@ async function createBooking(event) {
         `
       } else {
         const newCust = await sql`
-          INSERT INTO customers (tenant_id, name, email, phone, customer_type, sms_consent)
-          VALUES (${tenantId}, ${cleanName}, ${cleanEmail}, ${cleanPhone}, 'Direct', ${!!sms_consent})
+          INSERT INTO customers (tenant_id, branch_id, name, email, phone, customer_type, sms_consent)
+          VALUES (${tenantId}, ${branchId}::uuid, ${cleanName}, ${cleanEmail}, ${cleanPhone}, 'Direct', ${!!sms_consent})
           RETURNING id
         `
         customerId = newCust[0].id
@@ -535,11 +544,11 @@ async function createBooking(event) {
     // Create booking
     const bkRow = await sql`
       INSERT INTO bookings (
-        tenant_id, customer_id, service_id,
+        tenant_id, branch_id, customer_id, service_id,
         booking_status, payment_status,
         start_at, end_at, participant_count, total_amount, currency
       ) VALUES (
-        ${tenantId}, ${customerId}, ${service_id},
+        ${tenantId}, ${branchId}::uuid, ${customerId}, ${service_id},
         ${bookingStatus}, ${paymentStatus},
         ${startAt.toISOString()}, ${endAt.toISOString()},
         1, ${price}, ${currency}
@@ -562,8 +571,8 @@ async function createBooking(event) {
         RETURNING last_order_no
       `
       const orderRow = await sql`
-        INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
-        VALUES (${tenantId}, ${customerId}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: tenantTz }).slice(0, 10)}, FALSE, ${bookingId})
+        INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, booking_id)
+        VALUES (${tenantId}, ${branchId}::uuid, ${customerId}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: tenantTz }).slice(0, 10)}, FALSE, ${bookingId})
         RETURNING id
       `
       const orderId = orderRow[0].id

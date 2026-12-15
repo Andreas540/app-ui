@@ -12,6 +12,7 @@ import BookingSmsUsagePage from './BookingSmsUsagePage'
 import BookingRemindersPage from './BookingRemindersPage'
 import BookingIntegrationPage from './BookingIntegrationPage'
 import { API_BASE } from '../lib/apiBase'
+import { fetchBranches, type Branch } from './TenantAdminBranchesTab'
 
 const DOWS = [1, 2, 3, 4, 5, 6, 0] // Mon–Sun
 
@@ -61,6 +62,20 @@ export default function TenantAdminBookingTab({ initialSubTab, initialCustomerId
   const [week, setWeek]                 = useState<WeekState>(defaultWeek())
   const [loadingAvail, setLoadingAvail] = useState(false)
   const [savingAvail, setSavingAvail]   = useState(false)
+  // The booking link and service hours are per branch (db/101). '' = the account's
+  // only branch, which the server picks; with several, one is always chosen here.
+  const [branches, setBranches]         = useState<Branch[]>([])
+  const [branchId, setBranchId]         = useState('')
+  const [branchesLoaded, setBranchesLoaded] = useState(false)
+  const branchQ = branchId ? `&branch_id=${encodeURIComponent(branchId)}` : ''
+
+  useEffect(() => {
+    fetchBranches().then(list => {
+      setBranches(list)
+      if (list.length > 1) setBranchId(id => id || list[0].id)
+      setBranchesLoaded(true)
+    })
+  }, [])
 
   useEffect(() => {
     fetchBootstrap()
@@ -72,16 +87,20 @@ export default function TenantAdminBookingTab({ initialSubTab, initialCustomerId
       .catch(() => {})
   }, [])
 
-  // Load booking config + services on mount
+  // The branch's booking link
   useEffect(() => {
-    fetch(`${apiBase()}/api/tenant-admin?action=getBookingConfig`, { headers: getAuthHeaders() })
+    if (!branchesLoaded) return
+    fetch(`${apiBase()}/api/tenant-admin?action=getBookingConfig${branchQ}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => {
         setSlug(data.slug || '')
         setConfigLoaded(true)
       })
       .catch(console.error)
+  }, [branchesLoaded, branchId])
 
+  // Services on mount
+  useEffect(() => {
     listProducts().then(({ products }) => {
       const svcs = products.filter(p => p.category === 'service')
       setServices(svcs)
@@ -91,9 +110,9 @@ export default function TenantAdminBookingTab({ initialSubTab, initialCustomerId
 
   // Load availability when service selection changes
   useEffect(() => {
-    if (!selectedId) return
+    if (!selectedId || !branchesLoaded) return
     setLoadingAvail(true)
-    fetch(`${apiBase()}/api/booking-availability?service_id=${selectedId}`, { headers: getAuthHeaders() })
+    fetch(`${apiBase()}/api/booking-availability?service_id=${selectedId}${branchQ}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => {
         const w = defaultWeek()
@@ -108,7 +127,7 @@ export default function TenantAdminBookingTab({ initialSubTab, initialCustomerId
       })
       .catch(console.error)
       .finally(() => setLoadingAvail(false))
-  }, [selectedId])
+  }, [selectedId, branchesLoaded, branchId])
 
   function setDay(dow: number, patch: Partial<DayState>) {
     setWeek(prev => ({ ...prev, [dow]: { ...prev[dow], ...patch } }))
@@ -120,7 +139,7 @@ export default function TenantAdminBookingTab({ initialSubTab, initialCustomerId
       const res = await fetch(`${apiBase()}/api/tenant-admin`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ action: 'updateBookingConfig', slug }),
+        body: JSON.stringify({ action: 'updateBookingConfig', slug, branch_id: branchId || undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || t('tenantAdmin.booking.failedSave'))
@@ -144,7 +163,7 @@ export default function TenantAdminBookingTab({ initialSubTab, initialCustomerId
       const res = await fetch(`${apiBase()}/api/booking-availability`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ service_id: selectedId, availability }),
+        body: JSON.stringify({ service_id: selectedId, availability, branch_id: branchId || undefined }),
       })
       if (!res.ok) throw new Error(`Save failed (${res.status})`)
       alert(t('tenantAdmin.booking.availabilitySaved'))
@@ -222,6 +241,16 @@ ${entries}
 
   return (
     <div>
+      {/* Which branch's booking page: each branch has its own link and service hours. */}
+      {branches.length > 1 && (
+        <div className="branch-setting-picker" style={{ marginBottom: 16 }}>
+          <select value={branchId} onChange={e => setBranchId(e.target.value)} aria-label={t('tenantAdmin.branches.settingFor')}>
+            {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <span className="helper">{t('tenantAdmin.booking.perBranch')}</span>
+        </div>
+      )}
+
       {/* Sub-tab bar — dropdown on mobile, tabs on desktop */}
       <div className="booking-subtab-bar" style={{ marginBottom: 24 }}>
         {/* Mobile dropdown */}

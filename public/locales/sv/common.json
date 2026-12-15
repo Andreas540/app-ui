@@ -1734,7 +1734,8 @@
       "paymentAmp": "AMP",
       "saveSettings": "Spara inställningar",
       "smsUsageTab": "Användning",
-      "remindersTab": "Påminnelser"
+      "remindersTab": "Påminnelser",
+      "perBranch": "Varje filial har sin egen bokningssida: länk och tider för tjänsterna."
     },
     "tabPartnerSettings": "Partnerinställningar",
     "partnerSettings": {
