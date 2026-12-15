@@ -174,11 +174,12 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/99_order_page_per_branch.sql` — per-branch keys on `order_page_config` (branch_id) and `order_page_products` (branch_id, product_id), next to the old per-account keys. Additive; the code live today keeps working after it. The new code needs it (its saves use `ON CONFLICT (branch_id, …)`), so run it before merging. Applied to staging 2026-12-15 (check: new_keys 2, config_without_branch 0, products_without_branch 0).
-- `db/100_clear_single_branch_values.sql` — clears branch values (breaks, sorts, theme, timezone) on accounts with one branch; with one branch there is one set of values, the account's. Data only, safe to re-run. Applied to staging 2026-12-15 (check: single_branch_values 0).
+- None.
 
 **Applied to production:**
-- Believed current through `db/98_branch_sort_defaults.sql`.
+- Believed current through `db/100_clear_single_branch_values.sql`.
+- `db/100_clear_single_branch_values.sql` — applied 2026-12-15 before merge (PR #66); Andreas pasted the check: single_branch_values 0.
+- `db/99_order_page_per_branch.sql` — applied 2026-12-15 before merge (PR #66); Andreas pasted the check: new_keys 2, config_without_branch 0, products_without_branch 0. The old per-account keys stay until the pass before a second branch.
 - `db/98_branch_sort_defaults.sql` — applied 2026-12-15 before merge (PR #61); Andreas pasted the check: columns 6, constraints 3, overrides 0.
 - `db/97_branch_theme.sql` — applied 2026-12-15 before merge (PR #60); Andreas pasted the check: columns 2, branch_themes 0.
 - `db/96_timezone_per_account.sql` — applied 2026-12-15 before merge (PR #59); Andreas pasted the checks: no New York in any function, view or default; all 23 accounts resolve their own timezone (BLV MIAMI and BLV JERSEY on New York).
