@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/101_booking_page_per_branch.sql` — `branches.booking_slug` (copied from each account onto its only branch) and a per-branch key on `service_availability`, next to the old one. Additive; the code live today keeps working after it. The new code reads the link from branches, so run it before merging. Applied to staging 2026-12-15 (check: account_links 4, branch_links 4, links_not_copied 0, new_keys 2).
+- None.
 
 **Applied to production:**
-- Believed current through `db/100_clear_single_branch_values.sql`.
+- Believed current through `db/101_booking_page_per_branch.sql`.
+- `db/101_booking_page_per_branch.sql` — applied 2026-12-15 before merge (PR #67); Andreas pasted the check: account_links 5, branch_links 5, links_not_copied 0, new_keys 2. `tenants.booking_slug` and the old per-account key stay until the pass before a second branch.
 - `db/100_clear_single_branch_values.sql` — applied 2026-12-15 before merge (PR #66); Andreas pasted the check: single_branch_values 0.
 - `db/99_order_page_per_branch.sql` — applied 2026-12-15 before merge (PR #66); Andreas pasted the check: new_keys 2, config_without_branch 0, products_without_branch 0. The old per-account keys stay until the pass before a second branch.
 - `db/98_branch_sort_defaults.sql` — applied 2026-12-15 before merge (PR #61); Andreas pasted the check: columns 6, constraints 3, overrides 0.
