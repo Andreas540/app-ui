@@ -255,8 +255,7 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
    * Load the stored shift for the selected employee and date into the form, so
    * picking a date does the same thing as clicking that day in the list below.
    *
-   * A date with no entry leaves the fields alone: the form is then being used to
-   * create one, and blanking what was typed would be the wrong move.
+   * A date with no entry resets the fields to 08:00-17:00.
    */
   async function loadDayEntry(token: number) {
     try {
@@ -265,7 +264,12 @@ export default function TimeEntry({ section = false, onChanged }: { section?: bo
       })
       if (!res.ok) throw new Error(String(res.status))
       const rows: TimeEntry[] = await res.json()
-      if (token !== dayRequestRef.current || rows.length === 0) return
+      if (token !== dayRequestRef.current) return
+      if (rows.length === 0) {
+        // A date with no shift starts fresh (Andreas, 2026-12-15).
+        setStartTime('08:00'); setEndTime('17:00'); setEndNextDay(false); setNotes('')
+        return
+      }
       const entry = rows[0]
       setStartTime(entry.start_time || '')
       setEndTime(entry.end_time || '')

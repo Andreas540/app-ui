@@ -38,19 +38,21 @@ export default function SortingSettings({ entity, branchOnly = false }: { entity
   const [branches, setBranches] = useState<Branch[]>([])
   const [scope, setScope] = useState('')
   const [inherit, setInherit] = useState(false)
+  const [branchesLoaded, setBranchesLoaded] = useState(false)
   const [accountDefaults, setAccountDefaults] = useState<{ baseSort: BaseSort; useCustom: boolean }>({ baseSort: 'name', useCustom: false })
 
   useEffect(() => {
     fetchBranches().then(list => {
       setBranches(list)
-      // A branch admin starts on their (first) branch: they have no whole business.
-      if (branchOnly && list.length) setScope(s => s || list[0].id)
-      else if (branchOnly) setLoading(false)
+      // A branch admin with several branches starts on their first: they have no
+      // whole business. With one branch its values are the account's: no scope.
+      if (branchOnly && list.length > 1) setScope(s => s || list[0].id)
+      setBranchesLoaded(true)
     })
   }, [branchOnly])
 
   useEffect(() => {
-    if (branchOnly && !scope) return
+    if (branchOnly && (!branchesLoaded || (branches.length > 1 && !scope))) return
     setLoading(true)
     const q = scope ? `&branch_id=${encodeURIComponent(scope)}` : ''
     fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=${isPartner ? 'getPartnerSorting' : 'getCustomerSorting'}${q}`, { headers: getAuthHeaders() })
@@ -73,7 +75,7 @@ export default function SortingSettings({ entity, branchOnly = false }: { entity
         setLoaded({ ...shown, pinnedIds: pinned, inherit: inh })
       })
       .finally(() => setLoading(false))
-  }, [entity, scope])
+  }, [entity, scope, branchesLoaded])
 
   function toggleInherit(next: boolean) {
     setInherit(next)
@@ -177,7 +179,7 @@ export default function SortingSettings({ entity, branchOnly = false }: { entity
 
   return (
     <div style={{ display: 'grid', gap: 28 }}>
-      {showBranchPicker(branches, branchOnly) && (
+      {showBranchPicker(branches) && (
         <div>
           <BranchSettingPicker branches={branches} scope={scope} onScope={setScope} inherit={inherit} onInherit={toggleInherit} branchOnly={branchOnly} />
           {scope && !branchOnly && <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.sorting.orderShared')}</p>}

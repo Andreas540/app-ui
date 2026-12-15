@@ -79,6 +79,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
   // Per-branch breaks (branch model step 3). '' = the whole business. A branch
   // either follows the whole business (inherit) or keeps its own options.
   const [branches, setBranches] = useState<Branch[]>([])
+  const [branchesLoaded, setBranchesLoaded] = useState(false)
   const [breakScope, setBreakScope] = useState('')
   const [breakInherit, setBreakInherit] = useState(false)
   const [breakInheritLoaded, setBreakInheritLoaded] = useState(false)
@@ -133,19 +134,23 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
 
   // A branch admin has no whole business: nothing loads until their branch is picked.
   useEffect(() => { if (!branchOnly) loadUsers() }, [branchOnly])
-  useEffect(() => { if (subTab === 'other' && !(branchOnly && !sortScope)) loadSortSettings(sortScope) }, [subTab, sortScope])
+  // A branch admin waits for their branch list: with several branches a branch is
+  // picked first; with one, its values are the account's (no scope).
+  const waitForBranch = (scope: string) => branchOnly && (!branchesLoaded || (branches.length > 1 && !scope))
+  useEffect(() => { if (subTab === 'other' && !waitForBranch(sortScope)) loadSortSettings(sortScope) }, [subTab, sortScope, branchesLoaded])
   useEffect(() => { if (subTab === 'other' && !branchOnly) { loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
-  useEffect(() => { if (subTab === 'breaks' && !(branchOnly && !breakScope)) loadBreakSettings(breakScope) }, [subTab, breakScope])
+  useEffect(() => { if (subTab === 'breaks' && !waitForBranch(breakScope)) loadBreakSettings(breakScope) }, [subTab, breakScope, branchesLoaded])
   useEffect(() => {
     if (subTab !== 'breaks' && subTab !== 'other') return
     fetchBranches().then(list => {
       setBranches(list)
-      if (branchOnly && list.length) {
+      if (branchOnly && list.length > 1) {
         setBreakScope(s => s || list[0].id)
         setSortScope(s => s || list[0].id)
       }
+      setBranchesLoaded(true)
     })
   }, [subTab])
   useEffect(() => { if (selectedUserId) loadEmployees(selectedUserId) }, [selectedUserId])

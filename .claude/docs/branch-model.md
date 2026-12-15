@@ -152,6 +152,10 @@ Every setting a branch can change works the same way: the account value, with an
 - **Tenant Admin.** Tabs with overridable settings get a branch picker. "Whole business" edits the account values, as today. Picking a branch shows each overridable setting with a "Same as whole business" tick; untick it to set that branch's own value. Settings not on the registry show read-only with a note. A branch admin sees only their own branch and cannot change the whole-business values. With one branch the picker is hidden.
 - **Server check.** Saving a branch override is allowed only for an admin of that branch or an account admin, resolved from `user_branches` server-side.
 
+**Decided 2026-12-15 (Andreas): one branch, one set of values.** While an account has one branch there are no branch values: saves go to the account's values (a branch admin's too), no branch picker shows, and db/100 cleared leftovers. What Tenant Admin shows is what applies.
+
+**Later, with the first real second branch:** turn the per-branch settings screens around. List each branch first with the value that actually applies to it, marked own or default. Show the whole-business value below as "Default for branches without their own", marked "not used right now" when every branch has its own. No starting view showing values nobody gets. Presentation only, in the shared picker, for breaks, customer sort, partner sort and the Time Approval sort.
+
 This is built in step 3 (the settings split), with breaks first; theme, sort orders and the order page then follow the same pattern.
 
 ### Theme
@@ -203,6 +207,10 @@ Whether one branch can see another branch's customers is an explicit account set
 **Default: branch-scoped.** It is the restrictive choice, and it matches the reason for having branches at all — if every branch should see everything, the branch dimension is doing reporting work only. Loosening this later is easy; tightening it after people have spent months working in each other's customer lists is not.
 
 The setting has a knock-on that is easy to miss: **in branch-scoped mode the cross-branch order cannot arise.** A user in one branch has no way to reach another branch's customer, so a new order simply takes the active branch and there is nothing to override. The "which branch earns this order" question only exists in shared mode, where the answer is the branch doing the work — default to the active branch, show it on the form, allow an override.
+
+**Decided 2026-12-15 (Andreas), replacing the two modes above.** A branch sees its own customers, plus another branch's customers once they have ordered from it. On such a customer it sees only its own orders and what follows from them (payments, what is owed). Example: a Miami customer orders on Jersey's order page; the order is Jersey's, the customer stays Miami's, and a Jersey user sees that customer with Jersey's orders only. The group view sees everything. So cross-branch orders do arise (the public order page reuses a customer by email or phone across the account), and the filtering is per order, done when Customers and the customer detail page become branch-aware (step 6).
+
+**Decided 2026-12-15:** an order from a customer's personal order form (`/order-form/<token>`) goes to the customer's own branch. Built in the pass that makes every create path name its branch.
 
 ### The rule that makes moves safe
 

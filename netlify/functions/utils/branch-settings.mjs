@@ -108,6 +108,22 @@ export const BRANCH_ADMIN_ACTIONS = {
   POST: new Set(['saveCustomerSorting', 'savePartnerSorting', 'saveTimeApprovalSort', 'saveBreakSettings']),
 }
 
+/**
+ * Does the account have two or more branches? Only then do branch values exist:
+ * with one branch there is one set of values, the account's (Andreas, 2026-12-15).
+ * Saves are redirected to the account and db/100 cleared leftovers, so every read
+ * of a setting can keep using branch-else-account unchanged.
+ */
+export async function hasSeveralBranches(sql, tenantId) {
+  const rows = await sql`SELECT 1 FROM branches WHERE tenant_id = ${tenantId}::uuid LIMIT 2`.catch(() => [])
+  return rows.length > 1
+}
+
+/** Saves that may carry a branch_id for a branch's own value (the registry). */
+export const BRANCH_VALUE_SAVES = new Set([
+  'saveBreakSettings', 'saveCustomerSorting', 'savePartnerSorting', 'saveTimeApprovalSort',
+])
+
 /** The branches this user administers ([] = none, or db/95 missing). */
 export async function loadAdminBranchIds(sql, { tenantId, userId }) {
   if (!tenantId || !userId) return []

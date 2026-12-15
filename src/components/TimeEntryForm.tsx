@@ -128,13 +128,18 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
     }
   }
 
-  /** A date with no shift leaves the fields alone: the form is creating one. */
+  /** A date with a shift shows it; a date with none resets to 08:00-17:00. */
   async function loadDayEntry(token: number) {
     try {
       const res = await fetch(`${apiBase()}/api/time-entries?${dayQuery()}`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(String(res.status))
       const rows: EditableEntry[] = await res.json()
-      if (token !== dayRequestRef.current || rows.length === 0 || touchedRef.current) return
+      if (token !== dayRequestRef.current || touchedRef.current) return
+      if (rows.length === 0) {
+        // A date with no shift starts fresh (Andreas, 2026-12-15).
+        setStartTime('08:00'); setEndTime('17:00'); setEndNextDay(false); setNotes('')
+        return
+      }
       setStartTime(rows[0].start_time || '')
       setEndTime(rows[0].end_time || '')
       setEndNextDay(isOvernight(rows[0].start_time, rows[0].end_time))

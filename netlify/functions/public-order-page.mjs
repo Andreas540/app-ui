@@ -110,7 +110,8 @@ async function loadConfig(sql, slug) {
   return cfg
 }
 
-async function loadProducts(sql, tenantId) {
+// The page's own branch's product list (db/99): each branch has its own order page.
+async function loadProducts(sql, tenantId, branchId) {
   return sql`
     WITH
     wd AS (
@@ -143,7 +144,7 @@ async function loadProducts(sql, tenantId) {
       EXTRACT(EPOCH FROM p.image_updated_at)::bigint      AS image_version
     FROM products p
     LEFT JOIN order_page_products op
-      ON op.product_id = p.id AND op.tenant_id = p.tenant_id
+      ON op.product_id = p.id AND op.tenant_id = p.tenant_id AND op.branch_id = ${branchId}::uuid
     LEFT JOIN wd ON wd.product_id = p.id
     LEFT JOIN lp ON lp.product_id = p.id
     WHERE p.tenant_id   = ${tenantId}::uuid
@@ -197,7 +198,7 @@ async function handleGet(event) {
     }
 
     const [products, stripeRows] = await Promise.all([
-      loadProducts(sql, cfg.tenant_id),
+      loadProducts(sql, cfg.tenant_id, cfg.branch_id),
       sql`SELECT 1 FROM tenant_payment_providers WHERE tenant_id = ${cfg.tenant_id}::uuid AND provider = 'stripe' AND enabled = true AND publishable_key IS NOT NULL AND secret_key IS NOT NULL LIMIT 1`.catch(() => []),
     ])
     const has_payment = stripeRows.length > 0
@@ -265,6 +266,8 @@ async function handlePost(event) {
       if (!email) return cors(400, { error: 'email required' })
 
       const tenantId = cfg.tenant_id
+      // Everything this page creates belongs to the page's branch (db/99).
+      const branchId = cfg.branch_id
 
       // Match existing customer by email first, then phone; otherwise create new
       let customerId
@@ -285,8 +288,8 @@ async function handlePost(event) {
         if (phone && !existing[0].phone) await sql`UPDATE customers SET phone = ${phone} WHERE id = ${customerId}`.catch(() => {})
       } else {
         const [newCustomer] = await sql`
-          INSERT INTO customers (tenant_id, name, email, phone, customer_type)
-          VALUES (${tenantId}::uuid, ${name}, ${email || null}, ${phone || null}, 'Direct')
+          INSERT INTO customers (tenant_id, branch_id, name, email, phone, customer_type)
+          VALUES (${tenantId}::uuid, ${branchId}::uuid, ${name}, ${email || null}, ${phone || null}, 'Direct')
           RETURNING id
         `
         customerId = newCustomer.id
@@ -296,14 +299,15 @@ async function handlePost(event) {
       const nextNo = await sql`SELECT COALESCE(MAX(order_no), 0) + 1 AS n FROM orders WHERE tenant_id = ${tenantId}::uuid`
       const orderNo = Number(nextNo[0].n) || 1
 
-      const tzRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${tenantId}::uuid LIMIT 1`.catch(() => [])
-      const tz     = tzRows[0]?.default_timezone || 'UTC'
+      // The branch's timezone, else the account's (tz_for, db/96).
+      const tzRows = await sql`SELECT tz_for(${tenantId}::uuid, ${branchId}::uuid) AS tz`.catch(() => [])
+      const tz     = tzRows[0]?.tz || 'UTC'
       const today  = new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)
       const notes  = body.notes ? `From order page: ${String(body.notes).trim()}` : null
 
       const [hdr] = await sql`
-        INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
-        VALUES (${tenantId}::uuid, ${customerId}::uuid, ${orderNo}, ${today}, false, 0, ${notes})
+        INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
+        VALUES (${tenantId}::uuid, ${branchId}::uuid, ${customerId}::uuid, ${orderNo}, ${today}, false, 0, ${notes})
         RETURNING id
       `
       const orderId = hdr.id
@@ -318,7 +322,7 @@ async function handlePost(event) {
             p.cost
           FROM products p
           LEFT JOIN order_page_products op
-            ON op.product_id = p.id AND op.tenant_id = p.tenant_id
+            ON op.product_id = p.id AND op.tenant_id = p.tenant_id AND op.branch_id = ${branchId}::uuid
           WHERE p.id        = ${productId}::uuid
             AND p.tenant_id = ${tenantId}::uuid
             AND p.category  = 'product'

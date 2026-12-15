@@ -253,8 +253,14 @@ export default function TimeReporting() {
     loadEmployees()
     loadMyExclusions()
     loadDefaultSort()
-    loadBreakOptions()
   }, [])
+
+  // Break options are the employee's branch's (branch model step 3), so they are
+  // read for the employee whose time is being entered, when the form opens.
+  const formEmployeeId = formTarget?.employeeId ?? null
+  useEffect(() => {
+    if (formEmployeeId) loadBreakOptions(formEmployeeId)
+  }, [formEmployeeId])
 
   useEffect(() => {
     loadTimeEntries()
@@ -280,9 +286,10 @@ export default function TimeReporting() {
     } catch { /* approve calls are refused server-side */ }
   }
 
-  async function loadBreakOptions() {
+  async function loadBreakOptions(employeeId: string) {
     try {
-      const res = await fetch(`${apiBase()}/api/time-entry-breaks?config=1`, { headers: getAuthHeaders() })
+      setBreakOptions(null)
+      const res = await fetch(`${apiBase()}/api/time-entry-breaks?config=1&employee_id=${encodeURIComponent(employeeId)}`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(String(res.status))
       setBreakOptions(await res.json())
     } catch (e) {

@@ -9,6 +9,7 @@ import { OrderFormTab } from './TenantAdminCustomerOffersTab'
 import type { CustomerOption } from './TenantAdminCustomerOffersTab'
 import '../TenantAdmin.css'
 import { API_BASE } from '../lib/apiBase'
+import { fetchBranches, type Branch } from './TenantAdminBranchesTab'
 
 function apiBase() {
   return API_BASE
@@ -191,6 +192,12 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
   const { t } = useTranslation()
   const { fmtInput, parseAmount } = useCurrency()
   const [subTab, setSubTab] = useState<SubTab>(initialSubTab ?? 'content')
+  // Each branch has its own order page (db/99). '' = the account's only branch,
+  // which the server picks; with several branches one is always chosen here.
+  const [branches, setBranches] = useState<Branch[]>([])
+  const [branchId, setBranchId] = useState('')
+  const [branchesLoaded, setBranchesLoaded] = useState(false)
+  const branchQ = branchId ? `&branch_id=${encodeURIComponent(branchId)}` : ''
   const [customers, setCustomers] = useState<CustomerOption[]>([])
   const [customerId, setCustomerId] = useState(initialCustomerId ?? '')
 
@@ -229,7 +236,14 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
   const publicUrl  = config.slug ? `${siteOrigin}/order/${config.slug}` : ''
   const [copiedUrl, setCopiedUrl] = useState(false)
 
-  useEffect(() => { loadConfig(); loadProducts() }, [])
+  useEffect(() => {
+    fetchBranches().then(list => {
+      setBranches(list)
+      if (list.length > 1) setBranchId(id => id || list[0].id)
+      setBranchesLoaded(true)
+    })
+  }, [])
+  useEffect(() => { if (branchesLoaded) { loadConfig(); loadProducts() } }, [branchesLoaded, branchId])
 
   useEffect(() => {
     fetchBootstrap()
@@ -265,7 +279,7 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
 
   async function loadConfig() {
     try {
-      const res = await fetch(`${apiBase()}/api/tenant-admin?action=getOrderPageConfig`, { headers: getAuthHeaders() })
+      const res = await fetch(`${apiBase()}/api/tenant-admin?action=getOrderPageConfig${branchQ}`, { headers: getAuthHeaders() })
       const data = await res.json()
       if (data.config) {
         setConfig({
@@ -293,7 +307,7 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
   async function loadProducts() {
     setProductsLoading(true)
     try {
-      const res = await fetch(`${apiBase()}/api/tenant-admin?action=getOrderPageProducts`, { headers: getAuthHeaders() })
+      const res = await fetch(`${apiBase()}/api/tenant-admin?action=getOrderPageProducts${branchQ}`, { headers: getAuthHeaders() })
       const data = await res.json()
       setProducts(data.products || [])
       const initial: Record<string, Partial<OrderProduct>> = {}
@@ -329,6 +343,7 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
         headers: getAuthHeaders(),
         body: JSON.stringify({
           action:         'saveOrderPageProduct',
+          branch_id:      branchId || undefined,
           productId:      product.id,
           displayPrice:   e.display_price != null ? e.display_price : null,
           displayQty:     e.display_qty != null ? e.display_qty : null,
@@ -361,6 +376,7 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
     try {
       const body: any = {
         action:              'saveOrderPageConfig',
+        branch_id:           branchId || undefined,
         slug:                config.slug,
         isActive:            config.is_active,
         sessionMinutes:      Math.max(1, parseInt(sessionMinutesStr, 10) || 60),
@@ -461,6 +477,16 @@ export default function TenantAdminOrderPageTab({ initialSubTab, initialCustomer
 
   return (
     <div>
+      {/* Which branch's order page: each branch has its own link and products. */}
+      {branches.length > 1 && (
+        <div className="branch-setting-picker" style={{ marginBottom: 16 }}>
+          <select value={branchId} onChange={e => setBranchId(e.target.value)} aria-label={t('tenantAdmin.branches.settingFor')}>
+            {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <span className="helper">{t('tenantAdmin.orderPage.perBranch')}</span>
+        </div>
+      )}
+
       {/* Sub-tab bar */}
       <div className="booking-subtab-bar" style={{ marginBottom: 24 }}>
         <select

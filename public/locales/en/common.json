@@ -1445,7 +1445,8 @@
       "capQtyHelp": "Prevents customers from ordering more than what's available.",
       "availableWording": "Wording for availability",
       "wordingAvailable": "# Available",
-      "wordingInStock": "In Stock"
+      "wordingInStock": "In Stock",
+      "perBranch": "Each branch has its own order page: link, settings and products."
     },
     "dataImport": {
       "title": "Data Import",
