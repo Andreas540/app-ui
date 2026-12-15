@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/98_branch_sort_defaults.sql` — per-branch default sorts on `branches` (customers, partners, Time Approval; NULL = same as whole business). Additive; the code falls back to the account's values without it, but run it before the code anyway. Applied to staging 2026-12-15 (check: columns 6, constraints 3, overrides 0).
+- None.
 
 **Applied to production:**
-- Believed current through `db/97_branch_theme.sql`.
+- Believed current through `db/98_branch_sort_defaults.sql`.
+- `db/98_branch_sort_defaults.sql` — applied 2026-12-15 before merge (PR #61); Andreas pasted the check: columns 6, constraints 3, overrides 0.
 - `db/97_branch_theme.sql` — applied 2026-12-15 before merge (PR #60); Andreas pasted the check: columns 2, branch_themes 0.
 - `db/96_timezone_per_account.sql` — applied 2026-12-15 before merge (PR #59); Andreas pasted the checks: no New York in any function, view or default; all 23 accounts resolve their own timezone (BLV MIAMI and BLV JERSEY on New York).
 - `db/95_user_branches.sql` — applied 2026-12-14 before merge (PR #58); Andreas pasted the check: 0 access rows, 0 break overrides, 23 branches = 23 accounts.
