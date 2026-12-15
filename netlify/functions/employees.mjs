@@ -111,21 +111,27 @@ async function getEmployees(event) {
     let rows
     if (active === 'true') {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, external_pages, created_at, updated_at
+        SELECT id, name, email, employee_code,
+               NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
+               hour_salary, active, notes, language, external_pages, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = TRUE
         ORDER BY name
       `
     } else if (active === 'false') {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, external_pages, created_at, updated_at
+        SELECT id, name, email, employee_code,
+               NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
+               hour_salary, active, notes, language, external_pages, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = FALSE
         ORDER BY name
       `
     } else {
       rows = await sql`
-        SELECT id, name, email, employee_code, job_title, hour_salary, active, notes, language, external_pages, created_at, updated_at
+        SELECT id, name, email, employee_code,
+               NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
+               hour_salary, active, notes, language, external_pages, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID}
         ORDER BY active DESC, name
