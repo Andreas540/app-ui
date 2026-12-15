@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import TenantAdminRecipesTab from './TenantAdminRecipesTab'
+import ProductListsSettings from '../components/ProductListsSettings'
 import { API_BASE } from '../lib/apiBase'
 
 interface ProductRow {
@@ -15,7 +16,7 @@ function apiBase() { return API_BASE }
 
 export default function TenantAdminProductSettingsTab() {
   const { t } = useTranslation()
-  const [subTab, setSubTab] = useState<'products' | 'recipes'>('products')
+  const [subTab, setSubTab] = useState<'products' | 'lists' | 'recipes'>('products')
 
   const [rows, setRows] = useState<ProductRow[]>([])
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set())
@@ -83,6 +84,7 @@ export default function TenantAdminProductSettingsTab() {
 
   const SUB_TABS: { id: typeof subTab; label: string }[] = [
     { id: 'products', label: t('tenantAdmin.tabHideProducts') },
+    { id: 'lists',    label: t('tenantAdmin.tabProductLists') },
     { id: 'recipes',  label: t('tenantAdmin.tabRecipes') },
   ]
 
@@ -175,6 +177,7 @@ export default function TenantAdminProductSettingsTab() {
       )}
 
       {/* ── Recipes sub-tab ── */}
+      {subTab === 'lists' && <ProductListsSettings />}
       {subTab === 'recipes' && <TenantAdminRecipesTab />}
 
     </div>

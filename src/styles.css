@@ -1711,3 +1711,17 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 
 /* A supply order line's delivery symbol before its name (supply order modal) */
 .line-status-icon { display: inline-flex; justify-content: center; width: 12px; margin-right: 6px; font-size: 11px; line-height: 1; vertical-align: 1px; }
+
+/* Tenant Admin → Product settings → Categories & variants */
+.product-list { margin-bottom: 24px; }
+.product-list__title { margin: 0 0 8px; }
+.product-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.product-list__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.product-list__row button { height: 30px; padding: 0 10px; font-size: 13px; }

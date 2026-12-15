@@ -34,6 +34,16 @@ async function ensureSortingSchema(sql) {
   ])
 }
 
+// Product categories, subcategories and variants (product_categories), and the
+// products column that holds each type's value. Products store the name itself,
+// so a rename rewrites both, and a value in use cannot be deleted.
+const PRODUCT_LIST_COLUMNS = {
+  category: 'product_category',
+  subcategory: 'product_subcategory',
+  variant: 'variant',
+  variant_2: 'variant_2',
+}
+
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(200, {})
   if (event.httpMethod === 'GET') return handleGet(event)
@@ -427,6 +437,26 @@ async function handleGet(event) {
       if (b.length === 0) return cors(404, { error: 'Branch not found' })
       const own = b[0].break_flexible_enabled == null ? null : normalizeBreakConfig(b[0])
       return cors(200, { breaks, branch: own })
+    }
+
+    // Each type's values with how many products use them.
+    if (action === 'getProductLists') {
+      const rows = await sql`
+        SELECT pc.category_type AS type, pc.name,
+               (SELECT count(*)::int FROM products p
+                 WHERE p.tenant_id = pc.tenant_id
+                   AND CASE pc.category_type
+                         WHEN 'category'    THEN p.product_category
+                         WHEN 'subcategory' THEN p.product_subcategory
+                         WHEN 'variant'     THEN p.variant
+                         WHEN 'variant_2'   THEN p.variant_2
+                       END = pc.name) AS products
+          FROM product_categories pc
+         WHERE pc.tenant_id = ${tenantId}::uuid
+           AND pc.category_type IN ('category', 'subcategory', 'variant', 'variant_2')
+         ORDER BY pc.category_type, lower(pc.name)
+      `
+      return cors(200, { values: rows })
     }
 
     // ── Branches (branch model step 3) ────────────────────────────────────
@@ -983,6 +1013,43 @@ if (action === 'toggleUserStatus') {
         if (e?.code === '23505') return cors(409, { error: 'BRANCH_NAME_TAKEN' })
         throw e
       }
+    }
+
+    // Rename a category/subcategory/variant value: the list entry and every product
+    // holding it, in one transaction.
+    if (action === 'renameProductListValue') {
+      const { type, from, to } = body
+      const col = PRODUCT_LIST_COLUMNS[type]
+      const name = String(to ?? '').trim()
+      if (!col) return cors(400, { error: 'invalid type' })
+      if (!from || !name) return cors(400, { error: 'from and to are required' })
+      if (name === from) return cors(200, { ok: true, products: 0 })
+      const [clash] = await sql`
+        SELECT 1 FROM product_categories
+         WHERE tenant_id = ${tenantId}::uuid AND category_type = ${type} AND name = ${name}`
+      if (clash) return cors(409, { error: 'NAME_TAKEN' })
+      const [, updated] = await sql.transaction([
+        sql`UPDATE product_categories SET name = ${name}
+             WHERE tenant_id = ${tenantId}::uuid AND category_type = ${type} AND name = ${from}`,
+        sql.query(`UPDATE products SET ${col} = $1 WHERE tenant_id = $2::uuid AND ${col} = $3 RETURNING id`,
+          [name, tenantId, from]),
+      ])
+      return cors(200, { ok: true, products: updated.length })
+    }
+
+    // Delete a value from the list. Refused while any product uses it: move those
+    // products to another value first.
+    if (action === 'deleteProductListValue') {
+      const { type, name } = body
+      const col = PRODUCT_LIST_COLUMNS[type]
+      if (!col || !name) return cors(400, { error: 'type and name are required' })
+      const [{ n }] = await sql.query(
+        `SELECT count(*)::int AS n FROM products WHERE tenant_id = $1::uuid AND ${col} = $2`, [tenantId, name])
+      if (n > 0) return cors(409, { error: 'IN_USE', products: n })
+      await sql`
+        DELETE FROM product_categories
+         WHERE tenant_id = ${tenantId}::uuid AND category_type = ${type} AND name = ${name}`
+      return cors(200, { ok: true })
     }
 
     // A branch's own theme, or null = same as the whole business. SuperAdmin only,
