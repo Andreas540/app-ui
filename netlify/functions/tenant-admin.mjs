@@ -330,6 +330,7 @@ async function handleGet(event) {
         FROM users u
         JOIN tenant_memberships tm ON tm.user_id = u.id
         WHERE tm.tenant_id = ${tenantId}::uuid
+          AND u.active IS NOT FALSE  -- deactivated users are not listed
         ORDER BY u.name
       `
       return cors(200, { users })
@@ -344,6 +345,7 @@ async function handleGet(event) {
         FROM users u
         JOIN tenant_memberships tm ON tm.user_id = u.id
         WHERE tm.tenant_id = ${tenantId}::uuid
+          AND u.active IS NOT FALSE  -- deactivated users are not listed
           AND (
             tm.role IN ('tenant_admin', 'super_admin')
             OR tm.features IS NULL
@@ -458,6 +460,7 @@ async function handleGet(event) {
           JOIN tenant_memberships tm ON tm.user_id = u.id
           LEFT JOIN user_branches ub ON ub.tenant_id = tm.tenant_id AND ub.user_id = u.id
          WHERE tm.tenant_id = ${tenantId}::uuid
+           AND u.active IS NOT FALSE  -- deactivated users are not listed; their rows stay
          GROUP BY u.id, u.name, tm.role
          ORDER BY u.name
       `
@@ -1310,11 +1313,14 @@ if (action === 'toggleUserStatus') {
       if (editorIds !== undefined && !Array.isArray(editorIds)) return cors(400, { error: 'editorIds must be an array' })
       if (earlierIds !== undefined && !Array.isArray(earlierIds)) return cors(400, { error: 'earlierIds must be an array' })
       await sql`ALTER TABLE tenant_memberships ADD COLUMN IF NOT EXISTS can_report_cash BOOLEAN NOT NULL DEFAULT TRUE`.catch(() => {})
-      // Set true for listed users, false for all others in this tenant
+      // Set true for listed users, false for the other ACTIVE users in this tenant.
+      // Deactivated users are not on the page, so their ticks are left as they
+      // were, ready if they are reactivated.
       await sql`
         UPDATE tenant_memberships
         SET can_report_cash = (user_id = ANY(${userIds}::uuid[]))
         WHERE tenant_id = ${tenantId}::uuid
+            AND user_id IN (SELECT id FROM users WHERE active IS NOT FALSE)
       `
       // Who may edit and delete their own entries (db/84). Admins always may.
       if (editorIds) {
@@ -1322,6 +1328,7 @@ if (action === 'toggleUserStatus') {
           UPDATE tenant_memberships
           SET can_edit_cash = (user_id = ANY(${editorIds}::uuid[]))
           WHERE tenant_id = ${tenantId}::uuid
+            AND user_id IN (SELECT id FROM users WHERE active IS NOT FALSE)
         `
       }
       // Who may look back at earlier weeks of their own entries (db/90). Admins always may.
@@ -1330,6 +1337,7 @@ if (action === 'toggleUserStatus') {
           UPDATE tenant_memberships
           SET can_view_earlier_cash = (user_id = ANY(${earlierIds}::uuid[]))
           WHERE tenant_id = ${tenantId}::uuid
+            AND user_id IN (SELECT id FROM users WHERE active IS NOT FALSE)
         `
       }
       return cors(200, { success: true })
