@@ -80,6 +80,44 @@ export async function branchInView(sql, authz, event) {
 }
 
 /**
+ * The branch a new record with no parent goes to (orders, customers, employees,
+ * costs, ...). Records with a parent take the parent's branch in the database
+ * (db/102) and need no call.
+ *
+ *   1. The branch the form names, if the user may see it.
+ *   2. Otherwise the branch in view: the account's only branch, the one picked in
+ *      the selector, or the user's only branch.
+ *   3. Otherwise refuse. With several branches in view the form shows a Branch
+ *      field, so reaching this means a create path that does not send one yet;
+ *      an error says so instead of guessing a branch.
+ *
+ * Returns { branchId } or { error, status }. branchId is null only for an account
+ * with no branch at all, which inserts as before (the database leaves it empty).
+ */
+export async function branchForCreate(sql, authz, event, given) {
+  if (!authz?.tenantId) return { error: 'No tenant selected', status: 400 }
+  const named = given == null || given === '' ? null : String(given)
+  if (named) {
+    if (!UUID_RE.test(named)) return { error: 'BRANCH_NOT_ALLOWED', status: 400 }
+    const [b] = await sql`
+      SELECT id::text AS id FROM branches
+       WHERE id = ${named}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+    const access = await loadBranchIds(sql, {
+      tenantId: authz.tenantId,
+      userId: authz.actingUserId || authz.userId,
+      role: authz.role,
+    })
+    if (!b || (access && !access.includes(b.id))) return { error: 'BRANCH_NOT_ALLOWED', status: 403 }
+    return { branchId: b.id }
+  }
+  const inView = await branchInView(sql, authz, event)
+  if (inView) return { branchId: inView }
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM branches WHERE tenant_id = ${authz.tenantId}::uuid`
+  if (n === 0) return { branchId: null }
+  return { error: 'BRANCH_REQUIRED', status: 400 }
+}
+
+/**
  * The timezone of what the user is looking at, for "today" on a screen: the branch
  * in view's own zone if it has one, else the account's (several branches in view
  * use the account's). Records carry their own branch, so a query about one record

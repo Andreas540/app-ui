@@ -243,6 +243,8 @@ Three ways that can go, and only one is safe:
 2. **Block creation while no branch is selected.** Safe, but irritating for an owner who works mostly in the group view.
 3. **Show a required Branch field on the create form.** Pre-filled and read-only when a branch is active; required with no default when it isn't. This is the one to build.
 
+**Built 2026-12-15: the server rule** (`branchForCreate` in `scope.mjs`). A new record with no parent goes to the branch the form names, if the user may see it; otherwise the branch in view (the account's only branch, the one picked in the selector, or the user's only branch); otherwise the save is refused with `BRANCH_REQUIRED`. There is no home branch per user (Andreas, 2026-12-15), so nothing falls back to one. The Branch field shows exactly when several branches are in view, so a refusal means a create path that does not send the field yet.
+
 ### `branch_id` must be NOT NULL
 
 This is what makes option 1 impossible by accident rather than merely discouraged. A nullable `branch_id` eventually produces records that appear in the group total but in no branch view at all — rows that are invisible in exactly the place someone would look for them, and that no branch report will ever surface. Nullable during the backfill, `NOT NULL` immediately after it completes.
