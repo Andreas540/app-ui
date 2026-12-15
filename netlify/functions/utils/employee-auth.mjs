@@ -163,5 +163,6 @@ async function resolveAuthContext({ sql, event }) {
   // 3) App mode (normal login)
   const authz = await resolveAuthz({ sql, event })
   if (authz.error) return { error: authz.error }
-  return { mode: 'app', tenantId: authz.tenantId, userId: authz.actingUserId }
+  // authz: for helpers that need the role, such as scope.mjs branchInView.
+  return { mode: 'app', tenantId: authz.tenantId, userId: authz.actingUserId, authz }
 }

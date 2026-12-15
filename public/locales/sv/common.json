@@ -1778,7 +1778,8 @@
       "noMatch": "Inget matchar din sökning.",
       "saveChanges": "Spara ändringar",
       "saved": "Sortering sparad.",
-      "hidden": "dold"
+      "hidden": "dold",
+      "orderShared": "Bara standardsorteringen och valet av egen ordning gäller per filial. Själva listan med egen ordning delas av alla filialer; varje filial ser sina egna poster i den."
     },
     "tabEmployees": "Anställda",
     "employees": {

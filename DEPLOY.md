@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/98_branch_sort_defaults.sql` — per-branch default sorts on `branches` (customers, partners, Time Approval; NULL = same as whole business). Additive; the code falls back to the account's values without it, but run it before the code anyway.
 
 **Applied to production:**
 - Believed current through `db/97_branch_theme.sql`.

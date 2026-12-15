@@ -1,5 +1,6 @@
 // netlify/functions/partners.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -62,7 +63,15 @@ async function listPartners(event) {
     `;
 
     // Returned on every fetch so admin changes apply without the user re-logging in.
-    const [s] = await sql`SELECT default_partner_sort, partner_sort_use_custom FROM tenants WHERE id = ${TENANT_ID}`;
+    // The branch in view's own defaults when it has them (db/98), else the account's.
+    const branchId = await branchInView(sql, authz, event);
+    const [s] = await sql`
+      SELECT COALESCE(b.default_partner_sort, t.default_partner_sort) AS default_partner_sort,
+             COALESCE(b.partner_sort_use_custom, t.partner_sort_use_custom) AS partner_sort_use_custom
+        FROM tenants t
+        LEFT JOIN branches b ON b.tenant_id = t.id AND b.id = ${branchId}::uuid
+       WHERE t.id = ${TENANT_ID}`
+      .catch(() => sql`SELECT default_partner_sort, partner_sort_use_custom FROM tenants WHERE id = ${TENANT_ID}`);
     const [u] = await sql`
       SELECT EXISTS (SELECT 1 FROM user_list_sort
                       WHERE user_id = ${USER_ID}::uuid AND tenant_id = ${TENANT_ID}

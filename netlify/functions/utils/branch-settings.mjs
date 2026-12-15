@@ -9,12 +9,16 @@
 // and the server never disagree on what is overridable. Account-only settings
 // (currency, locale, invoice config, security) are simply not on it.
 //
-// Breaks were the pilot; theme followed. Sort orders and the order page come next.
+// Breaks were the pilot; theme and the default sort orders followed. The order page
+// comes next.
 
 export const BRANCH_SETTINGS = {
   breaks: { columns: ['break_flexible_enabled', 'break_fixed_minutes'] },
   // The account's value is tenants.ui_config.theme.overrideSkin / overrideMode.
   theme: { columns: ['theme_skin', 'theme_mode'] },
+  customerSort: { columns: ['default_customer_sort', 'customer_sort_use_custom'] },
+  partnerSort: { columns: ['default_partner_sort', 'partner_sort_use_custom'] },
+  timeApprovalSort: { columns: ['time_approval_sort', 'time_approval_sort_desc'] },
 }
 
 export const BRANCH_SETTING_KEYS = Object.keys(BRANCH_SETTINGS)

@@ -2,6 +2,7 @@
 
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { getAuthContext } from './utils/employee-auth.mjs'
+import { branchInView } from './utils/scope.mjs'
 import { nowInTz } from './utils/tz.mjs'
 import { findCurrentShift } from './utils/current-shift.mjs'
 
@@ -65,10 +66,18 @@ async function getTimeEntries(event) {
     // Before db/80 is applied the columns are missing: fall back to name, ascending.
     if (params.get('approval_sort') === 'true') {
       if (ctx.mode !== 'app') return cors(200, { sort: 'name', desc: false }, event)
+      // The branch in view's own default when it has one (db/98), else the account's.
+      const branchId = await branchInView(sql, ctx.authz, event)
       const rows = await sql`
+        SELECT COALESCE(b.time_approval_sort, t.time_approval_sort) AS sort,
+               COALESCE(b.time_approval_sort_desc, t.time_approval_sort_desc) AS desc
+          FROM tenants t
+          LEFT JOIN branches b ON b.tenant_id = t.id AND b.id = ${branchId}::uuid
+         WHERE t.id = ${TENANT_ID}::uuid LIMIT 1
+      `.catch(() => sql`
         SELECT time_approval_sort AS sort, time_approval_sort_desc AS desc
         FROM tenants WHERE id = ${TENANT_ID}::uuid LIMIT 1
-      `.catch(() => [])
+      `.catch(() => []))
       return cors(200, { sort: rows[0]?.sort || 'name', desc: rows[0]?.desc === true }, event)
     }
 

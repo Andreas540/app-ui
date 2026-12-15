@@ -272,10 +272,22 @@ async function handleGet(event) {
               LEFT JOIN tenant_hidden_customers thc ON thc.customer_id = c.id AND thc.tenant_id = ${tenantId}::uuid
              WHERE c.tenant_id = ${tenantId}::uuid
              ORDER BY COALESCE(ts.sort_order, 2147483647) ASC, c.name ASC`
+      // ?branch_id=: that branch's own defaults too (null = same as the whole
+      // business). The custom order itself (rows) is the account's either way.
+      let branch = null
+      if (params.get('branch_id')) {
+        const [b] = await sql`
+          SELECT default_customer_sort, default_partner_sort, customer_sort_use_custom, partner_sort_use_custom
+            FROM branches WHERE id = ${params.get('branch_id')}::uuid AND tenant_id = ${tenantId}::uuid`
+        if (!b) return cors(404, { error: 'Branch not found' })
+        const sort = isPartner ? b.default_partner_sort : b.default_customer_sort
+        if (sort) branch = { defaultSort: sort, useCustom: isPartner ? b.partner_sort_use_custom : b.customer_sort_use_custom }
+      }
       return cors(200, {
         rows,
         defaultSort: isPartner ? settings.default_partner_sort : settings.default_customer_sort,
         useCustom:   isPartner ? settings.partner_sort_use_custom : settings.customer_sort_use_custom,
+        branch,
       })
     }
 
@@ -366,7 +378,16 @@ async function handleGet(event) {
         SELECT time_approval_sort AS sort, time_approval_sort_desc AS desc
         FROM tenants WHERE id = ${tenantId}::uuid LIMIT 1
       `.catch(() => [])
-      return cors(200, { sort: rows[0]?.sort || 'name', desc: rows[0]?.desc === true })
+      // ?branch_id=: that branch's own default too (null = same as the whole business).
+      let branch = null
+      if (params.get('branch_id')) {
+        const [b] = await sql`
+          SELECT time_approval_sort AS sort, time_approval_sort_desc AS desc
+            FROM branches WHERE id = ${params.get('branch_id')}::uuid AND tenant_id = ${tenantId}::uuid`
+        if (!b) return cors(404, { error: 'Branch not found' })
+        if (b.sort) branch = { sort: b.sort, desc: b.desc === true }
+      }
+      return cors(200, { sort: rows[0]?.sort || 'name', desc: rows[0]?.desc === true, branch })
     }
 
     // breaks: the whole business's options. With ?branch_id=, also that branch's
@@ -885,11 +906,26 @@ if (action === 'toggleUserStatus') {
     }
 
     if (action === 'saveTimeApprovalSort') {
-      const { sort, desc } = body
+      const { sort, desc, branch_id, inherit } = body
+      // A branch back to "same as the whole business".
+      if (branch_id && inherit === true) {
+        const rows = await sql`
+          UPDATE branches SET time_approval_sort = NULL, time_approval_sort_desc = NULL
+           WHERE id = ${branch_id}::uuid AND tenant_id = ${tenantId}::uuid RETURNING id`
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+        return cors(200, { ok: true, inherit: true })
+      }
       if (!['name', 'code', 'salary', 'role', 'recent'].includes(sort)) {
         return cors(400, { error: 'sort must be one of name, code, salary, role, recent' })
       }
       if (typeof desc !== 'boolean') return cors(400, { error: 'desc must be boolean' })
+      if (branch_id) {
+        const rows = await sql`
+          UPDATE branches SET time_approval_sort = ${sort}, time_approval_sort_desc = ${desc}
+           WHERE id = ${branch_id}::uuid AND tenant_id = ${tenantId}::uuid RETURNING id`
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+        return cors(200, { ok: true, sort, desc })
+      }
       await sql`
         UPDATE tenants
         SET time_approval_sort = ${sort}, time_approval_sort_desc = ${desc}
@@ -1070,11 +1106,25 @@ if (action === 'toggleUserStatus') {
 
     if (action === 'saveCustomerSorting' || action === 'savePartnerSorting') {
       const isPartner = action === 'savePartnerSorting'
-      const { defaultSort, useCustom, positions } = body
-      if (!['name', 'owed'].includes(defaultSort)) return cors(400, { error: 'Invalid defaultSort' })
+      const { defaultSort, useCustom, positions, branch_id, inherit } = body
       await ensureSortingSchema(sql)
 
-      if (isPartner) {
+      // With branch_id the defaults go on that branch (inherit: back to the whole
+      // business's); the custom order below stays the account's.
+      if (branch_id) {
+        const keep = inherit === true
+        if (!keep && !['name', 'owed'].includes(defaultSort)) return cors(400, { error: 'Invalid defaultSort' })
+        const ds = keep ? null : defaultSort
+        const uc = keep ? null : useCustom === true
+        const rows = isPartner
+          ? await sql`UPDATE branches SET default_partner_sort = ${ds}, partner_sort_use_custom = ${uc}
+                       WHERE id = ${branch_id}::uuid AND tenant_id = ${tenantId}::uuid RETURNING id`
+          : await sql`UPDATE branches SET default_customer_sort = ${ds}, customer_sort_use_custom = ${uc}
+                       WHERE id = ${branch_id}::uuid AND tenant_id = ${tenantId}::uuid RETURNING id`
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+      } else if (!['name', 'owed'].includes(defaultSort)) {
+        return cors(400, { error: 'Invalid defaultSort' })
+      } else if (isPartner) {
         await sql`UPDATE tenants SET default_partner_sort = ${defaultSort}, partner_sort_use_custom = ${useCustom === true} WHERE id = ${tenantId}::uuid`
       } else {
         await sql`UPDATE tenants SET default_customer_sort = ${defaultSort}, customer_sort_use_custom = ${useCustom === true} WHERE id = ${tenantId}::uuid`

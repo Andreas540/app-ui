@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_PAGES, employeePageDefaultsFrom, type TimePagesLayout, type EmployeeLanguageSetting, type EmployeePages } from '../lib/tenantConfig'
 import { API_BASE } from '../lib/apiBase'
 import { fetchBranches, type Branch } from './TenantAdminBranchesTab'
+import BranchSettingPicker from '../components/BranchSettingPicker'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
 
@@ -81,9 +82,14 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
   const [sortBy, setSortBy] = useState<ApprovalSort>('name')
   const [sortDesc, setSortDesc] = useState(false)
   const [sortLoaded, setSortLoaded] = useState<{ sort: ApprovalSort; desc: boolean } | null>(null)
+  // Per-branch Time Approval sort ('' = whole business), as for breaks.
+  const [sortScope, setSortScope] = useState('')
+  const [sortInherit, setSortInherit] = useState(false)
+  const [sortInheritLoaded, setSortInheritLoaded] = useState(false)
+  const [accountSort, setAccountSort] = useState<{ sort: ApprovalSort; desc: boolean } | null>(null)
   const [sortSaving, setSortSaving] = useState(false)
   const [sortDone, setSortDone] = useState('')
-  const sortChanged = !!sortLoaded && (sortLoaded.sort !== sortBy || sortLoaded.desc !== sortDesc)
+  const sortChanged = !!sortLoaded && (sortLoaded.sort !== sortBy || sortLoaded.desc !== sortDesc || sortInherit !== sortInheritLoaded)
 
   // Time Approval and Time Entry as one page or two. Stored in tenants.ui_config.
   const [combined, setCombined] = useState<TimePagesLayout>('separate')
@@ -120,11 +126,12 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
     && (pendingViewsLoaded.byCustomer !== pendingViews.byCustomer || pendingViewsLoaded.byProduct !== pendingViews.byProduct)
 
   useEffect(() => { loadUsers() }, [])
-  useEffect(() => { if (subTab === 'other') { loadSortSettings(); loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
+  useEffect(() => { if (subTab === 'other') loadSortSettings(sortScope) }, [subTab, sortScope])
+  useEffect(() => { if (subTab === 'other') { loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
   // another admin saved in the meantime.
   useEffect(() => { if (subTab === 'breaks') loadBreakSettings(breakScope) }, [subTab, breakScope])
-  useEffect(() => { if (subTab === 'breaks') fetchBranches().then(setBranches) }, [subTab])
+  useEffect(() => { if (subTab === 'breaks' || subTab === 'other') fetchBranches().then(setBranches) }, [subTab])
   useEffect(() => { if (selectedUserId) loadEmployees(selectedUserId) }, [selectedUserId])
   useEffect(() => { setDone('') }, [excludedIds])
 
@@ -165,18 +172,34 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
     return breaksLoaded.fixed.some(m => !breakFixed.includes(m))
   }, [breaksLoaded, breakFlexible, breakFixed, breakInherit, breakInheritLoaded])
 
-  async function loadSortSettings() {
+  async function loadSortSettings(scope: string) {
     try {
       setSortDone('')
-      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getTimeApprovalSort`, { headers: getAuthHeaders() })
+      const q = scope ? `&branch_id=${encodeURIComponent(scope)}` : ''
+      const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getTimeApprovalSort${q}`, { headers: getAuthHeaders() })
       if (!res.ok) return
       const data = await res.json()
-      const sort: ApprovalSort = APPROVAL_SORTS.includes(data.sort) ? data.sort : 'name'
-      const desc = data.desc === true
-      setSortBy(sort)
-      setSortDesc(desc)
-      setSortLoaded({ sort, desc })
+      const read = (d: any) => ({
+        sort: (APPROVAL_SORTS.includes(d?.sort) ? d.sort : 'name') as ApprovalSort,
+        desc: d?.desc === true,
+      })
+      const account = read(data)
+      // A branch with no default of its own shows the whole business's, read-only.
+      const inherit = !!scope && data?.branch == null
+      const shown = scope && !inherit ? read(data.branch) : account
+      setAccountSort(account)
+      setSortInherit(inherit)
+      setSortInheritLoaded(inherit)
+      setSortBy(shown.sort)
+      setSortDesc(shown.desc)
+      setSortLoaded(shown)
     } catch { /* leaves the defaults showing; nothing is saved without a click */ }
+  }
+
+  function toggleSortInherit(inherit: boolean) {
+    setSortDone('')
+    setSortInherit(inherit)
+    if (inherit && accountSort) { setSortBy(accountSort.sort); setSortDesc(accountSort.desc) }
   }
 
   async function saveSortSettings() {
@@ -186,13 +209,16 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
       const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'saveTimeApprovalSort', sort: sortBy, desc: sortDesc }),
+        body: JSON.stringify(sortScope && sortInherit
+          ? { action: 'saveTimeApprovalSort', branch_id: sortScope, inherit: true }
+          : { action: 'saveTimeApprovalSort', branch_id: sortScope || undefined, sort: sortBy, desc: sortDesc }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
         throw new Error(d.error || t('tenantAdmin.employees.saveFailed'))
       }
       setSortLoaded({ sort: sortBy, desc: sortDesc })
+      setSortInheritLoaded(sortInherit)
       setSortDone(t('saved'))
     } catch (e) {
       alert(e instanceof Error ? e.message : t('tenantAdmin.employees.saveFailed'))
@@ -551,20 +577,10 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
         </p>
 
         {/* Per-branch breaks: hidden while the account has one branch */}
-        {branches.length > 1 && (
-          <div className="branch-setting-picker">
-            <select value={breakScope} onChange={e => setBreakScope(e.target.value)} aria-label={t('tenantAdmin.branches.settingFor')}>
-              <option value="">{t('tenantAdmin.branches.wholeBusiness')}</option>
-              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-            {breakScope && (
-              <label className="branch-inherit">
-                <input type="checkbox" checked={breakInherit} onChange={e => toggleBreakInherit(e.target.checked)} />
-                <span>{t('tenantAdmin.branches.sameAsWholeBusiness')}</span>
-              </label>
-            )}
-          </div>
-        )}
+        <BranchSettingPicker
+          branches={branches} scope={breakScope} onScope={setBreakScope}
+          inherit={breakInherit} onInherit={toggleBreakInherit}
+        />
 
         <div style={{ display: 'grid', gap: 2, marginBottom: 16 }}>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 10px', borderRadius: 6, cursor: 'pointer' }}>
@@ -636,12 +652,18 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
           {t('tenantAdmin.employees.approvalSortDesc')}
         </p>
 
+        <BranchSettingPicker
+          branches={branches} scope={sortScope} onScope={setSortScope}
+          inherit={sortInherit} onInherit={toggleSortInherit}
+        />
+
         <div style={{ display: 'grid', gap: 12, marginBottom: 16, maxWidth: 360 }}>
           <div>
             <label>{t('tenantAdmin.employees.approvalSortBy')}</label>
             <select
               value={sortBy}
               onChange={e => { setSortDone(''); setSortBy(e.target.value as ApprovalSort) }}
+              disabled={!!sortScope && sortInherit}
               style={{ width: '100%' }}
             >
               {APPROVAL_SORTS.map(key => (
@@ -655,6 +677,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
               <button
                 type="button"
                 className={`seg${!sortDesc ? ' active' : ''}`}
+                disabled={!!sortScope && sortInherit}
                 onClick={() => { setSortDone(''); setSortDesc(false) }}
               >
                 ↑ {t('timeApproval.sortAscending')}
@@ -662,6 +685,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab }: { initialSubT
               <button
                 type="button"
                 className={`seg${sortDesc ? ' active' : ''}`}
+                disabled={!!sortScope && sortInherit}
                 onClick={() => { setSortDone(''); setSortDesc(true) }}
               >
                 ↓ {t('timeApproval.sortDescending')}

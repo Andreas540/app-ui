@@ -56,6 +56,22 @@ export function narrowToSelection(branchIds, event) {
   return allowed.length ? allowed : branchIds
 }
 
+/**
+ * The one branch in view, or null when the request spans several (or the whole
+ * account). Per-branch settings (sort defaults, ...) apply only for a single
+ * branch: one picked in the branch selector, or the only branch the user may see.
+ */
+export async function branchInView(sql, authz, event) {
+  if (!authz?.tenantId) return null
+  const access = await loadBranchIds(sql, {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+  })
+  const ids = narrowToSelection(access, event)
+  return ids?.length === 1 ? ids[0] : null
+}
+
 /** Table aliases and column names that may be interpolated raw. */
 const IDENT_RE = /^[a-z_][a-z0-9_]*$/
 
