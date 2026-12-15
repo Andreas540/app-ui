@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/102_branch_from_parent.sql` — 28 tables take a new row's branch from its parent (payment from its order, time entry from its employee, …) before falling back to the account's only branch. Database only; no code depends on it yet, and with one branch nothing changes. Not yet applied to staging.
 
 **Applied to production:**
 - Believed current through `db/101_booking_page_per_branch.sql`.
