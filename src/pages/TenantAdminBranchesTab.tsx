@@ -54,6 +54,9 @@ export default function TenantAdminBranchesTab() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  // Branch ids whose name or theme was just saved, for the green "Saved" note.
+  const [savedName, setSavedName] = useState<string | null>(null)
+  const [savedTheme, setSavedTheme] = useState<string | null>(null)
 
   async function load() {
     try {
@@ -82,6 +85,7 @@ export default function TenantAdminBranchesTab() {
     try {
       await post({ action: 'renameBranch', branch_id: b.id, name })
       setBranches(prev => prev.map(x => x.id === b.id ? { ...x, name } : x))
+      setSavedName(b.id)
     } catch (e) {
       alert(e instanceof Error && e.message === 'BRANCH_NAME_TAKEN' ? t('tenantAdmin.branches.nameTaken') : t('tenantAdmin.employees.saveFailed'))
     }
@@ -93,6 +97,7 @@ export default function TenantAdminBranchesTab() {
     try {
       await post({ action: 'setBranchTheme', branch_id: b.id, theme })
       setBranches(prev => prev.map(x => x.id === b.id ? { ...x, theme } : x))
+      setSavedTheme(b.id)
     } catch {
       alert(t('tenantAdmin.employees.saveFailed'))
     }
@@ -144,11 +149,12 @@ export default function TenantAdminBranchesTab() {
                 value={names[b.id] ?? ''}
                 maxLength={100}
                 aria-label={t('tenantAdmin.branches.name')}
-                onChange={e => setNames(prev => ({ ...prev, [b.id]: e.target.value }))}
+                onChange={e => { setSavedName(null); setNames(prev => ({ ...prev, [b.id]: e.target.value })) }}
               />
               <button className={changed ? 'primary' : ''} disabled={!changed} onClick={() => rename(b)}>
                 {t('save')}
               </button>
+              {savedName === b.id && <span className="branch-saved">{t('saved')}</span>}
             </div>
           )
         })}
@@ -167,11 +173,12 @@ export default function TenantAdminBranchesTab() {
                 <span>{b.name}</span>
                 <select
                   value={b.theme ? `${b.theme.skin}:${b.theme.mode}` : ''}
-                  onChange={e => setTheme(b, e.target.value)}
+                  onChange={e => { setSavedTheme(null); setTheme(b, e.target.value) }}
                 >
                   <option value="">{t('tenantAdmin.branches.sameAsWholeBusiness')}</option>
                   {THEME_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
+                {savedTheme === b.id && <span className="branch-saved">{t('saved')}</span>}
               </label>
             ))}
           </div>
@@ -211,14 +218,17 @@ export default function TenantAdminBranchesTab() {
         ))}
       </div>
 
-      <button
-        className={changedUsers.length ? 'primary' : ''}
-        onClick={saveAccess}
-        disabled={saving || changedUsers.length === 0}
-        style={{ height: 36, padding: '0 20px', fontSize: 14 }}
-      >
-        {saved && changedUsers.length === 0 ? t('saved') : saving ? t('saving') : t('save')}
-      </button>
+      <div className="branch-save-row">
+        <button
+          className={changedUsers.length ? 'primary' : ''}
+          onClick={saveAccess}
+          disabled={saving || changedUsers.length === 0}
+          style={{ height: 36, padding: '0 20px', fontSize: 14 }}
+        >
+          {saving ? t('saving') : t('save')}
+        </button>
+        {saved && changedUsers.length === 0 && <span className="branch-saved">{t('saved')}</span>}
+      </div>
     </div>
   )
 }

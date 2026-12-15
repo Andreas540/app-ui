@@ -1479,7 +1479,7 @@ input.time-field--invalid { border-color: var(--color-error); }
 /* Tenant Admin → Branches: rename rows, and the user × branch access grid
    (columns set inline: one per branch). */
 .branch-list { display: grid; gap: 8px; max-width: 420px; }
-.branch-list__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.branch-list__row { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 8px; align-items: center; }
 .branch-list__row input { min-width: 0; }
 .branch-list__row button { height: 36px; padding: 0 16px; }
 .branch-access { display: grid; gap: 8px; margin-bottom: 20px; max-width: 640px; font-size: 14px; overflow-x: auto; }
@@ -1508,7 +1508,10 @@ input.time-field--invalid { border-color: var(--color-error); }
 
 /* Branches → Theme: one row per branch, name + skin/mode select */
 .branch-theme { display: grid; gap: 8px; max-width: 420px; font-size: 14px; }
-.branch-theme__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.branch-theme__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
+/* Green "Saved" note beside a Branches save (same look as the other Tenant Admin tabs) */
+.branch-saved { color: var(--color-success); font-size: 13px; }
+.branch-save-row { display: flex; align-items: center; gap: 12px; }
 .branch-theme__row span { min-width: 0; overflow-wrap: anywhere; }
 .branch-theme__row select { min-width: 0; width: 100%; }
 

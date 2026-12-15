@@ -70,7 +70,7 @@ async function handleVerify(event) {
             u.id, u.email, u.name, u.access_level, u.active,
             u.preferred_language, u.preferred_locale, u.preferred_currency, u.preferred_timezone,
             tm.role, tm.features as user_features,
-            t.id::text as tenant_id, t.name as tenant_name, t.business_type,
+            t.id::text as tenant_id, t.name as tenant_name, t.app_name as tenant_app_name, t.business_type,
             t.features as tenant_features,
             t.default_language as tenant_default_language,
             t.default_locale as tenant_default_locale,
@@ -127,6 +127,8 @@ async function handleVerify(event) {
             accessLevel: r.access_level,
             tenantId: r.tenant_id,
             tenantName: r.tenant_name,
+            // The header shows the app name, as members see it via user-tenants.
+            tenantDisplayName: r.tenant_app_name || r.tenant_name,
             businessType: r.business_type,
             businessTypeConfig: r.business_type_config || {},
             features: effectiveFeatures,
@@ -163,6 +165,7 @@ async function handleVerify(event) {
           SELECT
             t.id::text as tenant_id,
             t.name as tenant_name,
+            t.app_name as tenant_app_name,
             t.business_type,
             t.features as tenant_features,
             t.default_language as tenant_default_language,
@@ -225,6 +228,7 @@ async function handleVerify(event) {
             accessLevel: 'admin',
             tenantId: tenant.tenant_id,
             tenantName: tenant.tenant_name,
+            tenantDisplayName: tenant.tenant_app_name || tenant.tenant_name,
             businessType: tenant.business_type,
             businessTypeConfig: tenant.business_type_config || {},
             features: tenant.tenant_features || [],

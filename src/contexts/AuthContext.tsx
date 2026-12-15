@@ -14,6 +14,8 @@ interface User {
   accessLevel: 'admin' | 'inventory'
   tenantId: string | null
   tenantName: string | null
+  /** App name, else account name: what the header shows (SuperAdmin views). */
+  tenantDisplayName?: string | null
   businessType: string
   businessTypeConfig: Record<string, unknown>
   features: FeatureId[]

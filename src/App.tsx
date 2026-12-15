@@ -928,7 +928,8 @@ function MainApp() {
   }
 
   const currentTenant = availableTenants.find(t => t.id === activeTenantId)
-  const currentTenantName = currentTenant?.display_name || currentTenant?.name || user?.tenantName || 'My Biz'
+  // A SuperAdmin has no membership, so no currentTenant: tenantDisplayName carries the app name.
+  const currentTenantName = currentTenant?.display_name || currentTenant?.name || user?.tenantDisplayName || user?.tenantName || 'My Biz'
 
   return (
     <div className="app">
