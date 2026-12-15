@@ -3,8 +3,8 @@
 --
 -- The account's theme stays where it is (tenants.ui_config.theme.overrideSkin /
 -- overrideMode, set by SuperAdmin). A branch may override it with these two
--- columns; NULL means "same as the whole business". The user's branch theme is
--- resolved at login (auth-login / auth-verify) for users limited to one branch.
+-- columns; NULL means "same as the whole business". The browser applies a
+-- branch's theme when exactly that one branch is in view (src/lib/branchView.ts).
 --
 -- Additive and safe to re-run. The old code never reads these columns.
 
