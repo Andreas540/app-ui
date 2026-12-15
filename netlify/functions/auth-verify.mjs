@@ -2,6 +2,7 @@
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { signToken, verifyToken } from './utils/jwt.mjs'
 import { logActivity } from './utils/activity-logger.mjs'
+import { loadHomeBranch, withBranchTheme } from './utils/branch-settings.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -110,6 +111,8 @@ async function handleVerify(event) {
           FROM users WHERE id = ${decoded.userId} LIMIT 1
         `
         const admin = admins[0]
+        // The impersonated user's branch, so the SuperAdmin sees what they see.
+        const home = await loadHomeBranch(sql, { tenantId: r.tenant_id, userId: r.id })
 
         await logActivity({ sql, event, action: 'verify_token', success: true, userId: admin.id, tenantId: r.tenant_id })
 
@@ -136,7 +139,8 @@ async function handleVerify(event) {
             tenant_available_languages: r.tenant_available_languages,
             tenant_default_currency: r.tenant_default_currency,
             tenant_default_timezone: r.tenant_default_timezone,
-            uiConfig: r.ui_config || {},
+            uiConfig: withBranchTheme(r.ui_config, home),
+            branchId: home?.id ?? null,
             impersonatingUser: { id: r.id, name: r.name, email: r.email, role: r.role },
           },
           // The impersonated tenant's real policy, not a placeholder — Tenant Admin reads
@@ -362,6 +366,8 @@ async function handleVerify(event) {
         ? userFeatures.filter(f => tenantFeatures.includes(f))
         : tenantFeatures
 
+      const home = await loadHomeBranch(sql, { tenantId: membership[0].tenant_id, userId: user.id })
+
       await logActivity({ 
         sql, 
         event, 
@@ -394,7 +400,8 @@ async function handleVerify(event) {
           tenant_available_languages: membership[0].tenant_available_languages,
           tenant_default_currency: membership[0].tenant_default_currency,
           tenant_default_timezone: membership[0].tenant_default_timezone,
-          uiConfig: membership[0].ui_config || {},
+          uiConfig: withBranchTheme(membership[0].ui_config, home),
+          branchId: home?.id ?? null,
         },
         pinLock: {
           enabled: !!membership[0].pin_lock_enabled,
@@ -468,6 +475,8 @@ async function handleVerify(event) {
       ? userFeatures.filter(f => tenantFeatures.includes(f))
       : tenantFeatures
 
+    const home = await loadHomeBranch(sql, { tenantId: user.tenant_id, userId: user.id })
+
     await logActivity({ 
       sql, 
       event, 
@@ -500,7 +509,8 @@ async function handleVerify(event) {
         tenant_available_languages: user.tenant_available_languages,
         tenant_default_currency: user.tenant_default_currency,
         tenant_default_timezone: user.tenant_default_timezone,
-        uiConfig: user.ui_config || {},
+        uiConfig: withBranchTheme(user.ui_config, home),
+        branchId: home?.id ?? null,
       },
       pinLock: {
         enabled: !!user.pin_lock_enabled,

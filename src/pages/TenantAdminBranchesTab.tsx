@@ -2,13 +2,23 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
+import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
 
 // Branch model step 3: the account's branches and who works in which.
 // No access rows = every branch; account admins always span every branch.
 // Adding a branch is not offered here yet: with two branches every save would have
 // to name its branch, and the app does not send one until the later steps.
 
-export interface Branch { id: string; name: string; overrides: string[] }
+export interface Branch {
+  id: string; name: string; overrides: string[]
+  theme?: { skin: string; mode: 'dark' | 'light' } | null
+}
+
+// Every skin + mode the app can show, as "skin:mode" select values.
+const THEME_OPTIONS = ALL_SKINS.flatMap(skin => skinSupportedModes(skin).map(mode => ({
+  value: `${skin}:${mode}`,
+  label: `${SKIN_LABELS[skin]} (${mode})`,
+})))
 type Role = '' | 'member' | 'admin'
 interface AccessUser { id: string; name: string; is_admin: boolean; branches: { branch_id: string; role: 'member' | 'admin' }[] }
 
@@ -77,6 +87,17 @@ export default function TenantAdminBranchesTab() {
     }
   }
 
+  async function setTheme(b: Branch, value: string) {
+    const [skin, mode] = value.split(':')
+    const theme = value ? { skin, mode: mode as 'dark' | 'light' } : null
+    try {
+      await post({ action: 'setBranchTheme', branch_id: b.id, theme })
+      setBranches(prev => prev.map(x => x.id === b.id ? { ...x, theme } : x))
+    } catch {
+      alert(t('tenantAdmin.employees.saveFailed'))
+    }
+  }
+
   function setRole(userId: string, branchId: string, role: Role) {
     setSaved(false)
     setAccess(prev => ({ ...prev, [userId]: { ...prev[userId], [branchId]: role } }))
@@ -132,6 +153,30 @@ export default function TenantAdminBranchesTab() {
           )
         })}
       </div>
+
+      {/* A branch theme only matters once there is a second branch to differ from. */}
+      {branches.length > 1 && (
+        <>
+          <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.themeTitle')}</h4>
+          <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {t('tenantAdmin.branches.themeDesc')}
+          </p>
+          <div className="branch-theme">
+            {branches.map(b => (
+              <label key={b.id} className="branch-theme__row">
+                <span>{b.name}</span>
+                <select
+                  value={b.theme ? `${b.theme.skin}:${b.theme.mode}` : ''}
+                  onChange={e => setTheme(b, e.target.value)}
+                >
+                  <option value="">{t('tenantAdmin.branches.sameAsWholeBusiness')}</option>
+                  {THEME_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
 
       <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.accessTitle')}</h4>
       <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>

@@ -17,8 +17,10 @@
 // — see skinSupportedModes(). That narrowing is per-skin on purpose: restricting
 // selectableModes globally would hide light mode for every other skin too.
 //
-// Stored preferences are scoped to the logged-in tenant (or user, for
-// tenant-less accounts like SuperAdmin) — see getScope(). Without this, one
+// Stored preferences are scoped to the logged-in tenant and, for a user limited to
+// one branch, that branch (or user, for tenant-less accounts like SuperAdmin) — see
+// getScope(). The branch's own theme arrives already resolved in
+// userData.uiConfig.theme (server side, utils/branch-settings.mjs withBranchTheme). Without this, one
 // browser switching between different tenants/business types would leak one
 // tenant's manually-chosen theme into another's session. Logged-out (no
 // userData) has no scope at all, so the login screen always shows the
@@ -59,7 +61,11 @@ function getScope(): string | null {
     const raw = localStorage.getItem('userData')
     if (!raw) return null
     const userData = JSON.parse(raw)
-    if (userData.tenantId) return `tenant:${userData.tenantId}`
+    if (userData.tenantId) {
+      return userData.branchId
+        ? `tenant:${userData.tenantId}:branch:${userData.branchId}`
+        : `tenant:${userData.tenantId}`
+    }
     if (userData.id) return `user:${userData.id}`
     return null
   } catch {

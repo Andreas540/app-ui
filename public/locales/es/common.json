@@ -1849,7 +1849,9 @@
       "adminAllBranches": "Los administradores de la cuenta siempre ven todas las sucursales",
       "settingFor": "Ajuste para",
       "wholeBusiness": "Todo el negocio",
-      "sameAsWholeBusiness": "Igual que todo el negocio"
+      "sameAsWholeBusiness": "Igual que todo el negocio",
+      "themeTitle": "Tema",
+      "themeDesc": "El aspecto para las personas limitadas a esta sucursal. Los administradores de la cuenta, y quien tenga acceso a varias sucursales, ven el tema de todo el negocio."
     }
   },
   "customerOffers": {

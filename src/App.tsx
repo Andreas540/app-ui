@@ -494,9 +494,11 @@ function MainApp() {
   // page load — e.g. a previous tenant's vintage skin bleeding into a new
   // tenant's session. Logout/tenant-switch already force a full reload
   // elsewhere, but this keeps every transition correct regardless.
+  // branchId: a user moved to another branch gets that branch's theme on the next
+  // verify, without a reload.
   useEffect(() => {
     applyTheme(getMode(), getSkin())
-  }, [user?.tenantId, user?.id, isLoggedIn])
+  }, [user?.tenantId, user?.id, user?.branchId, isLoggedIn])
 
   // Business-type front page — shown once per browser session right after
   // login, before the dashboard. Cleared on logout so it reappears next login.

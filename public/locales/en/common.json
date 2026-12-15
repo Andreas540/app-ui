@@ -1849,7 +1849,9 @@
       "adminAllBranches": "Account admins always see every branch",
       "settingFor": "Setting for",
       "wholeBusiness": "Whole business",
-      "sameAsWholeBusiness": "Same as whole business"
+      "sameAsWholeBusiness": "Same as whole business",
+      "themeTitle": "Theme",
+      "themeDesc": "The look for people limited to this branch. Account admins, and anyone with access to several branches, see the whole business's theme."
     }
   },
   "customerOffers": {

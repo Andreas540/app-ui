@@ -1488,6 +1488,12 @@ input.time-field--invalid { border-color: var(--color-error); }
 .branch-access__head span, .branch-access__row span { min-width: 0; overflow-wrap: anywhere; }
 .branch-access__row select { min-width: 0; width: 100%; }
 
+/* Branches → Theme: one row per branch, name + skin/mode select */
+.branch-theme { display: grid; gap: 8px; max-width: 420px; font-size: 14px; }
+.branch-theme__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.branch-theme__row span { min-width: 0; overflow-wrap: anywhere; }
+.branch-theme__row select { min-width: 0; width: 100%; }
+
 /* "Whole business / branch" picker above a per-branch setting */
 .branch-setting-picker { display: grid; gap: 8px; max-width: 360px; margin-bottom: 16px; }
 .branch-setting-picker label.branch-inherit { display: flex; align-items: center; gap: 10px; cursor: pointer; }

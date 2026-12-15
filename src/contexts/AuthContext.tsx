@@ -26,6 +26,8 @@ interface User {
   tenant_default_currency?: string | null
   tenant_default_timezone?: string | null
   impersonatingUser?: { id: string; name: string; email: string; role: string } | null
+  /** The one branch the user is limited to; null/absent = the whole account. */
+  branchId?: string | null
 }
 
 export interface PinLockConfig {
