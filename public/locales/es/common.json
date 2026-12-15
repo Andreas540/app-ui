@@ -1779,7 +1779,8 @@
       "saveChanges": "Guardar cambios",
       "saved": "Ordenación guardada.",
       "hidden": "oculto",
-      "orderShared": "Solo el orden predeterminado y la opción de orden personalizado son por sucursal. La lista de orden personalizado la comparten todas las sucursales; cada sucursal ve sus propias entradas en ella."
+      "orderShared": "Solo el orden predeterminado y la opción de orden personalizado son por sucursal. La lista de orden personalizado la comparten todas las sucursales; cada sucursal ve sus propias entradas en ella.",
+      "orderAccountOnly": "La lista de orden personalizado es compartida por todas las sucursales y la configura un administrador de la cuenta. Aquí eliges si tu sucursal la usa."
     },
     "tabEmployees": "Empleados",
     "employees": {
@@ -1855,6 +1856,9 @@
       "themeDesc": "Se muestra cuando alguien ve solo esta sucursal. Al ver varias sucursales se muestra el tema de todo el negocio.",
       "timezoneTitle": "Zona horaria",
       "timezoneDesc": "Define \"hoy\" para los pedidos, registros de horas y pedidos a proveedores de esta sucursal, y para quien vea solo esta sucursal. Al ver varias sucursales se usa la zona horaria de todo el negocio."
+    },
+    "branchAdmin": {
+      "intro": "Administras tu propia sucursal: estos son los ajustes que puede tener por su cuenta. Todo lo demás lo configura para todo el negocio un administrador de la cuenta."
     }
   },
   "customerOffers": {

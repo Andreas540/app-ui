@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import { fetchBranches, type Branch } from '../pages/TenantAdminBranchesTab'
-import BranchSettingPicker from './BranchSettingPicker'
+import BranchSettingPicker, { showBranchPicker } from './BranchSettingPicker'
 
 type Entity = 'customer' | 'partner'
 type BaseSort = 'name' | 'owed'
@@ -12,7 +12,10 @@ interface Row { id: string; name: string; sort_order?: number | null; hidden?: b
 
 function apiBase() { return API_BASE }
 
-export default function SortingSettings({ entity }: { entity: Entity }) {
+// branchOnly: a branch admin's view (pages/BranchAdmin.tsx). Only their branches'
+// defaults, never the whole business's, and not the custom order list, which every
+// branch shares and only an account admin sets.
+export default function SortingSettings({ entity, branchOnly = false }: { entity: Entity; branchOnly?: boolean }) {
   const { t } = useTranslation()
   const isPartner = entity === 'partner'
 
@@ -37,9 +40,17 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
   const [inherit, setInherit] = useState(false)
   const [accountDefaults, setAccountDefaults] = useState<{ baseSort: BaseSort; useCustom: boolean }>({ baseSort: 'name', useCustom: false })
 
-  useEffect(() => { fetchBranches().then(setBranches) }, [])
+  useEffect(() => {
+    fetchBranches().then(list => {
+      setBranches(list)
+      // A branch admin starts on their (first) branch: they have no whole business.
+      if (branchOnly && list.length) setScope(s => s || list[0].id)
+      else if (branchOnly) setLoading(false)
+    })
+  }, [branchOnly])
 
   useEffect(() => {
+    if (branchOnly && !scope) return
     setLoading(true)
     const q = scope ? `&branch_id=${encodeURIComponent(scope)}` : ''
     fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=${isPartner ? 'getPartnerSorting' : 'getCustomerSorting'}${q}`, { headers: getAuthHeaders() })
@@ -139,7 +150,7 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
           action: isPartner ? 'savePartnerSorting' : 'saveCustomerSorting',
           defaultSort: baseSort,
           useCustom,
-          positions,
+          ...(branchOnly ? {} : { positions }),
           ...(scope ? { branch_id: scope, inherit } : {}),
         }),
       })
@@ -166,10 +177,10 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
 
   return (
     <div style={{ display: 'grid', gap: 28 }}>
-      {branches.length > 1 && (
+      {showBranchPicker(branches, branchOnly) && (
         <div>
-          <BranchSettingPicker branches={branches} scope={scope} onScope={setScope} inherit={inherit} onInherit={toggleInherit} />
-          {scope && <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.sorting.orderShared')}</p>}
+          <BranchSettingPicker branches={branches} scope={scope} onScope={setScope} inherit={inherit} onInherit={toggleInherit} branchOnly={branchOnly} />
+          {scope && !branchOnly && <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.sorting.orderShared')}</p>}
         </div>
       )}
 
@@ -206,6 +217,9 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
           </span>
         </label>
 
+        {branchOnly ? (
+          <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.sorting.orderAccountOnly')}</p>
+        ) : (<>
         {/* Ordered list */}
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{t('tenantAdmin.sorting.orderedTitle')}</div>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -261,6 +275,7 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
             ))}
           </div>
         )}
+        </>)}
       </div>
 
       {done && (

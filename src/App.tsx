@@ -51,6 +51,7 @@ import SupplyChainOverview from './pages/SupplyChainOverview'
 import NotDelivered from './pages/NotDelivered'
 import SupplyTracking from './pages/SupplyTracking'
 import TenantAdmin from './pages/TenantAdmin'
+import BranchAdmin, { isBranchAdminOnly } from './pages/BranchAdmin'
 import CustomerImportPage from './pages/CustomerImportPage'
 import CustomerConversationPage from './pages/CustomerConversationPage'
 import ConversationPortalPage from './pages/ConversationPortalPage'
@@ -482,6 +483,9 @@ function MainApp() {
   // When impersonating a specific tenant user, use their role for nav/route guards
   // so we see exactly what they see. user.role stays 'super_admin' so TenantSwitcher stays visible.
   const effectiveRole = user?.impersonatingUser?.role ?? user?.role
+  // A branch admin who is not an account admin gets Tenant Admin with only their
+  // branch's settings (pages/BranchAdmin.tsx).
+  const branchAdminOnly = isBranchAdminOnly(effectiveRole)
 
   const [legacyUserLevel, setLegacyUserLevel] = useState<'admin' | 'inventory' | null>(
     (localStorage.getItem('userLevel') as 'admin' | 'inventory') || null
@@ -1150,7 +1154,7 @@ function MainApp() {
                   {!hiddenNav.has('contact') && (
                     <NavLink to="/contact" onClick={() => setNavOpen(false)}>{t('contact')}</NavLink>
                   )}
-                  {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || canAccess('tenant-admin')) && (
+                  {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || canAccess('tenant-admin') || branchAdminOnly) && (
                     <NavLink to="/admin" onClick={() => setNavOpen(false)}>{t('accountAdmin')}</NavLink>
                   )}
                   {canAccess('settings') && (
@@ -1284,7 +1288,9 @@ function MainApp() {
                 {hasFeature('supply-chain') && <Route path="/supply-chain" element={<SupplyChainOverview />} />}
                 {hasFeature('not-delivered') && <Route path="/not-delivered" element={<NotDelivered />} />}
                 {hasFeature('supply-tracking') && <Route path="/supply-tracking" element={<SupplyTracking />} />}
-                {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (
+                {branchAdminOnly ? (
+                  <Route path="/admin" element={<BranchAdmin />} />
+                ) : (effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (
                   <Route path="/admin" element={<TenantAdmin />} />
                 )}
                 {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (

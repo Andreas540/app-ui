@@ -1,7 +1,9 @@
 // netlify/functions/tenant-admin.mjs
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
-import { BRANCH_SETTING_KEYS, overriddenSettings, validTheme, validTimezone } from './utils/branch-settings.mjs'
+import {
+  BRANCH_ADMIN_ACTIONS, BRANCH_SETTING_KEYS, loadAdminBranchIds, overriddenSettings, validTheme, validTimezone,
+} from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
@@ -57,12 +59,24 @@ async function handleGet(event) {
     const isSuperAdmin = await checkSuperAdmin(sql, userId)
     const isTenantAdmin = await checkTenantAdmin(sql, userId, tenantId)
     
-    if (!isSuperAdmin && !isTenantAdmin) {
+    // Not an account admin: a branch admin may still use their branch's settings (below).
+    const branchAdminOf = (!isSuperAdmin && !isTenantAdmin)
+      ? await loadAdminBranchIds(sql, { tenantId, userId })
+      : null
+    if (branchAdminOf && branchAdminOf.length === 0) {
       return cors(403, { error: 'Tenant admin access required' })
     }
 
     const params = new URL(event.rawUrl || `http://x${event.path}`).searchParams
     const action = params.get('action')
+
+    // A branch admin: only their own branch's settings (utils/branch-settings.mjs).
+    if (branchAdminOf) {
+      if (!BRANCH_ADMIN_ACTIONS.GET.has(action)) return cors(403, { error: 'Tenant admin access required' })
+      if (action !== 'getBranches' && !branchAdminOf.includes(params.get('branch_id'))) {
+        return cors(403, { error: 'Only your own branch' })
+      }
+    }
 
     // Get all users in the tenant with their permissions
     if (action === 'getTenantUsers') {
@@ -417,10 +431,13 @@ async function handleGet(event) {
     // The account's branches, which settings each overrides, and the list of
     // settings a branch may override (utils/branch-settings.mjs).
     if (action === 'getBranches') {
-      const rows = await sql`
+      const all = await sql`
         SELECT * FROM branches WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at, name
       `.catch(() => [])
+      // A branch admin sees only the branches they administer.
+      const rows = branchAdminOf ? all.filter(r => branchAdminOf.includes(String(r.id))) : all
       return cors(200, {
+        branchAdmin: !!branchAdminOf,
         branches: rows.map(r => ({
           id: r.id, name: r.name, overrides: overriddenSettings(r),
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
@@ -545,7 +562,11 @@ async function handlePost(event) {
     const isSuperAdmin = await checkSuperAdmin(sql, userId)
     const isTenantAdmin = await checkTenantAdmin(sql, userId, tenantId)
     
-    if (!isSuperAdmin && !isTenantAdmin) {
+    // Not an account admin: a branch admin may still use their branch's settings (below).
+    const branchAdminOf = (!isSuperAdmin && !isTenantAdmin)
+      ? await loadAdminBranchIds(sql, { tenantId, userId })
+      : null
+    if (branchAdminOf && branchAdminOf.length === 0) {
       return cors(403, { error: 'Tenant admin access required' })
     }
 
@@ -554,6 +575,14 @@ async function handlePost(event) {
       : event.body
     const body = JSON.parse(rawBody || '{}')
     const { action } = body
+
+    // A branch admin: only their own branch's settings, never the account's custom
+    // order list (positions), which is shared by every branch.
+    if (branchAdminOf) {
+      if (!BRANCH_ADMIN_ACTIONS.POST.has(action)) return cors(403, { error: 'Tenant admin access required' })
+      if (!branchAdminOf.includes(body.branch_id)) return cors(403, { error: 'Only your own branch' })
+      delete body.positions
+    }
 
     // Update user's features
     if (action === 'updateUserFeatures') {
