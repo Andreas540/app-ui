@@ -189,7 +189,7 @@ interface StatsData   {
   window_start: string
   bucket_count: number
   bucket_sec: number
-  tz: string
+  tz: string | null
   entities: Entity[]
 }
 type SortOrder = 'activity' | 'name'
@@ -552,7 +552,8 @@ export default function StatsLogs() {
     : []
 
   const windowStart = effectiveData ? new Date(effectiveData.window_start) : new Date()
-  const tz          = effectiveData?.tz ?? 'UTC'
+  // null = the global view: label in the viewer's own timezone
+  const tz          = effectiveData?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone
 
   const errorActions = allActions.filter(a => isErrorAction(a))
   const errorEntities: Entity[] = effectiveData
@@ -605,6 +606,13 @@ export default function StatsLogs() {
             sliderVal={sliderVal} onSliderChange={setSliderVal}
             loading={loading} data={data} lastRefresh={lastRefresh} onRefresh={loadData}
           />
+          {effectiveData && (
+            <p className="helper" style={{ margin: '0 0 8px', fontSize: 12 }}>
+              {effectiveData.tz
+                ? t('statsLogs.timesInAccountTz', { tz })
+                : t('statsLogs.timesInBrowserTz', { tz })}
+            </p>
+          )}
           {err && <div className="card"><p style={{ color: 'var(--color-error)' }}>{t('error')}: {err}</p></div>}
           {loading && !effectiveData && <div className="card"><p>{t('loading')}</p></div>}
           {effectiveData && sortedEntities.length === 0 && (

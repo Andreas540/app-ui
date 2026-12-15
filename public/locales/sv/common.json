@@ -2587,5 +2587,9 @@
     "ordered": "Beställt",
     "delivered": "Levererat",
     "tracking": "Spårning"
+  },
+  "statsLogs": {
+    "timesInAccountTz": "Tider visas i kontots tidszon ({{tz}}).",
+    "timesInBrowserTz": "Tider visas i din webbläsares tidszon ({{tz}}), eftersom vyn omfattar alla konton."
   }
 }

@@ -15,8 +15,7 @@ export async function handler(event) {
     if (authz.error) return cors(403, { error: authz.error })
 
     // Get sales aggregated by time periods
-    // Use America/New_York timezone (EST/EDT)
-    // Week starts Sunday (US convention)
+    // Days in the account's timezone (tz_for, db/96). Week starts Sunday.
     const results = await sql`
       WITH sales_data AS (
         SELECT 
@@ -26,35 +25,37 @@ export async function handler(event) {
         WHERE tenant_id = ${authz.tenantId}::uuid
         GROUP BY sale_date_local::date
       ),
+      tz AS (SELECT tz_for(${authz.tenantId}::uuid) AS zone),
       current_dates AS (
-        SELECT 
-          (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date as today_est,
-          (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York' - INTERVAL '1 day')::date as yesterday_est,
-          -- Calculate Sunday as week start (US convention)
-          ((CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date - 
-           EXTRACT(DOW FROM (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')::date)::int * INTERVAL '1 day') as week_start_est
+        SELECT
+          (CURRENT_TIMESTAMP AT TIME ZONE zone)::date as today_local,
+          (CURRENT_TIMESTAMP AT TIME ZONE zone - INTERVAL '1 day')::date as yesterday_local,
+          -- Sunday as week start
+          ((CURRENT_TIMESTAMP AT TIME ZONE zone)::date -
+           EXTRACT(DOW FROM (CURRENT_TIMESTAMP AT TIME ZONE zone)::date)::int * INTERVAL '1 day') as week_start_local
+        FROM tz
       )
       SELECT
-        -- Today (EST)
+        -- Today 
         COALESCE(SUM(daily_sales) FILTER (
-          WHERE sale_date = (SELECT today_est FROM current_dates)
+          WHERE sale_date = (SELECT today_local FROM current_dates)
         ), 0) as today,
         
-        -- Yesterday (EST)
+        -- Yesterday 
         COALESCE(SUM(daily_sales) FILTER (
-          WHERE sale_date = (SELECT yesterday_est FROM current_dates)
+          WHERE sale_date = (SELECT yesterday_local FROM current_dates)
         ), 0) as yesterday,
         
-        -- This Week (Sunday to today, EST)
+        -- This Week (Sunday to today)
         COALESCE(SUM(daily_sales) FILTER (
-          WHERE sale_date >= (SELECT week_start_est FROM current_dates)
-            AND sale_date <= (SELECT today_est FROM current_dates)
+          WHERE sale_date >= (SELECT week_start_local FROM current_dates)
+            AND sale_date <= (SELECT today_local FROM current_dates)
         ), 0) as this_week,
         
-        -- Last Week (previous Sunday to Saturday, EST)
+        -- Last Week (previous Sunday to Saturday)
         COALESCE(SUM(daily_sales) FILTER (
-          WHERE sale_date >= (SELECT week_start_est - INTERVAL '7 days' FROM current_dates)
-            AND sale_date < (SELECT week_start_est FROM current_dates)
+          WHERE sale_date >= (SELECT week_start_local - INTERVAL '7 days' FROM current_dates)
+            AND sale_date < (SELECT week_start_local FROM current_dates)
         ), 0) as last_week
       FROM sales_data
     `

@@ -46,13 +46,11 @@ export function localToUtc(localStr, tz) {
 }
 
 /**
- * Used when a tenant has no default_timezone set. Deliberately the same literal the
- * payroll triggers in the database already assume (calculate_time_entry_totals and
- * the salary-history lookup both hardcode it), so a tenant with no setting behaves
- * one way rather than two. Both should move together when the hardcoded-EST work
- * happens — grep for this constant and for 'America/New_York' in db/.
+ * Used when a tenant has no default_timezone set. The same last resort as the
+ * database (tz_for() in db/96, db/53) and the rest of the functions, so a tenant
+ * with no setting behaves one way rather than two. Never a business's own zone.
  */
-export const FALLBACK_TZ = 'America/New_York'
+export const FALLBACK_TZ = 'UTC'
 
 /**
  * The current wall-clock date and time in `tz`, as the strings the time_entries

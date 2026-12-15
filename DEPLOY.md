@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/95_user_branches.sql` — branch access table + per-branch break columns. Additive, invisible. Applied to staging 2026-12-14 (check: 0 access rows, 0 overrides, 22 branches = 22 accounts). Run on production before go live; check query at the bottom of the file.
+- `db/96_timezone_per_account.sql` — payroll, supply-order dates and POS use each account's timezone via `tz_for()` (was hardcoded New York); moves non-NY salary start dates to their own midnight. Must run BEFORE the code (employees.mjs and pos-sales-stats call `tz_for`). Applied to staging 2026-12-14 (checks: no New York left; every account resolves its own timezone).
 
 **Applied to production:**
-- Believed current through `db/94_branch_not_null.sql`.
+- Believed current through `db/95_user_branches.sql`.
+- `db/95_user_branches.sql` — applied 2026-12-14 before merge (PR #58); Andreas pasted the check: 0 access rows, 0 break overrides, 23 branches = 23 accounts.
 - `db/93_branch_backfill.sql`, `db/94_branch_not_null.sql` — applied 2026-12-14 before merge (PR #57); Andreas pasted both checks: 0 rows without a branch, `branch_id` NOT NULL on all but `contact_messages`.
 - `db/92_branches.sql` — applied 2026-12-14 before merge (PR #55); Andreas pasted the check result: `branch_id` on all 57 tables.
 - `db/91_supplier_order_tracking_number.sql` — applied 2026-12-14 before merge (PR #50), reported run by Andreas; column not independently verified.
