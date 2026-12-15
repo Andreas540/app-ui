@@ -206,6 +206,8 @@ The setting has a knock-on that is easy to miss: **in branch-scoped mode the cro
 
 **Decided 2026-12-15 (Andreas), replacing the two modes above.** A branch sees its own customers, plus another branch's customers once they have ordered from it. On such a customer it sees only its own orders and what follows from them (payments, what is owed). Example: a Miami customer orders on Jersey's order page; the order is Jersey's, the customer stays Miami's, and a Jersey user sees that customer with Jersey's orders only. The group view sees everything. So cross-branch orders do arise (the public order page reuses a customer by email or phone across the account), and the filtering is per order, done when Customers and the customer detail page become branch-aware (step 6).
 
+**Decided 2026-12-15:** an order from a customer's personal order form (`/order-form/<token>`) goes to the customer's own branch. Built in the pass that makes every create path name its branch.
+
 ### The rule that makes moves safe
 
 In branch-scoped mode, moving a customer from one branch to the other would normally blind the losing branch to a customer it has real history with. The orders stay — they carry their own `branch_id` — so the revenue reports remain correct, but the customer record becomes unreachable and the name turns into a dead link in that branch's own order history.
