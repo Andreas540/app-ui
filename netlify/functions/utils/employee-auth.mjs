@@ -119,8 +119,11 @@ async function resolveAuthContext({ sql, event }) {
   if (empToken) {
     const v = verifyEmployeeToken(empToken)
     if (v.error) return { error: v.error }
+    // The employee's own branch's timezone, else the account's (tz_for, db/96).
     const tzRows = await sql`
-      SELECT default_timezone FROM tenants WHERE id = ${v.tenantId}::uuid LIMIT 1
+      SELECT tz_for(${v.tenantId}::uuid,
+                    (SELECT branch_id FROM employees WHERE id = ${v.employeeId}::uuid AND tenant_id = ${v.tenantId}::uuid)
+             ) AS default_timezone
     `.catch(() => [])
     return {
       mode: 'employee',
@@ -137,7 +140,7 @@ async function resolveAuthContext({ sql, event }) {
 
   if (employeeSession) {
     const rows = await sql`
-      SELECT es.tenant_id, es.employee_id, e.active, t.default_timezone
+      SELECT es.tenant_id, es.employee_id, e.active, tz_for(es.tenant_id, e.branch_id) AS default_timezone
       FROM employee_sessions es
       JOIN employees e ON e.id = es.employee_id
       -- LEFT, not inner: an inner join would turn a session whose tenant row is

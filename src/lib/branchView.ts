@@ -9,13 +9,16 @@
 //
 // The choice travels to the server as X-Active-Branches (lib/api.ts
 // getAuthHeaders). The server only ever narrows to it, within the user's access
-// (utils/scope.mjs narrowToSelection). It also decides the theme: exactly one
-// branch shows that branch's theme, several show the account's (lib/theme.ts).
+// (utils/scope.mjs narrowToSelection). It also decides the theme and timezone:
+// exactly one branch in view uses that branch's own, several use the account's
+// (lib/theme.ts, contexts/LocaleContext.tsx).
 
 export interface ViewableBranch {
   id: string
   name: string
   theme: { skin: string; mode: 'dark' | 'light' } | null
+  /** IANA zone, or null = same as the whole business. */
+  timezone?: string | null
 }
 
 /**

@@ -83,7 +83,7 @@ export async function syncOrderStock(sql, orderId, productIds) {
         INSERT INTO warehouse_deliveries
           (tenant_id, date, supplier_manual_delivered, product, customer, qty, order_id, product_id)
         SELECT o.tenant_id,
-               (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(t.default_timezone, 'UTC'))::date,
+               (CURRENT_TIMESTAMP AT TIME ZONE tz_for(o.tenant_id, o.branch_id))::date,
                'D', p.name, c.name, ${-target}, o.id, p.id
         FROM orders o
         JOIN tenants t   ON t.id = o.tenant_id

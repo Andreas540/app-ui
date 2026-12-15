@@ -1,6 +1,7 @@
 // netlify/functions/pos-sales-stats.mjs
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz } from './utils/auth.mjs'
+import { tzInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(200, {})
@@ -15,7 +16,8 @@ export async function handler(event) {
     if (authz.error) return cors(403, { error: authz.error })
 
     // Get sales aggregated by time periods
-    // Days in the account's timezone (tz_for, db/96). Week starts Sunday.
+    // Days in the timezone in view: the branch's, else the account's. Week starts Sunday.
+    const zone = await tzInView(sql, authz, event)
     const results = await sql`
       WITH sales_data AS (
         SELECT 
@@ -25,7 +27,7 @@ export async function handler(event) {
         WHERE tenant_id = ${authz.tenantId}::uuid
         GROUP BY sale_date_local::date
       ),
-      tz AS (SELECT tz_for(${authz.tenantId}::uuid) AS zone),
+      tz AS (SELECT ${zone}::text AS zone),
       current_dates AS (
         SELECT
           (CURRENT_TIMESTAMP AT TIME ZONE zone)::date as today_local,

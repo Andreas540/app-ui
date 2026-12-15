@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
+import { TimezoneOptions } from '../lib/timezones'
 
 // Branch model step 3: the account's branches and who works in which.
 // No access rows = every branch; account admins always span every branch.
@@ -12,6 +13,7 @@ import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
 export interface Branch {
   id: string; name: string; overrides: string[]
   theme?: { skin: string; mode: 'dark' | 'light' } | null
+  timezone?: string | null
 }
 
 // Every skin + mode the app can show, as "skin:mode" select values.
@@ -57,6 +59,7 @@ export default function TenantAdminBranchesTab() {
   // Branch ids whose name or theme was just saved, for the green "Saved" note.
   const [savedName, setSavedName] = useState<string | null>(null)
   const [savedTheme, setSavedTheme] = useState<string | null>(null)
+  const [savedTz, setSavedTz] = useState<string | null>(null)
 
   async function load() {
     try {
@@ -98,6 +101,17 @@ export default function TenantAdminBranchesTab() {
       await post({ action: 'setBranchTheme', branch_id: b.id, theme })
       setBranches(prev => prev.map(x => x.id === b.id ? { ...x, theme } : x))
       setSavedTheme(b.id)
+    } catch {
+      alert(t('tenantAdmin.employees.saveFailed'))
+    }
+  }
+
+  async function setTimezone(b: Branch, value: string) {
+    const timezone = value || null
+    try {
+      await post({ action: 'setBranchTimezone', branch_id: b.id, timezone })
+      setBranches(prev => prev.map(x => x.id === b.id ? { ...x, timezone } : x))
+      setSavedTz(b.id)
     } catch {
       alert(t('tenantAdmin.employees.saveFailed'))
     }
@@ -179,6 +193,26 @@ export default function TenantAdminBranchesTab() {
                   {THEME_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
                 {savedTheme === b.id && <span className="branch-saved">{t('saved')}</span>}
+              </label>
+            ))}
+          </div>
+
+          <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.timezoneTitle')}</h4>
+          <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {t('tenantAdmin.branches.timezoneDesc')}
+          </p>
+          <div className="branch-theme">
+            {branches.map(b => (
+              <label key={b.id} className="branch-theme__row">
+                <span>{b.name}</span>
+                <select
+                  value={b.timezone ?? ''}
+                  onChange={e => { setSavedTz(null); setTimezone(b, e.target.value) }}
+                >
+                  <option value="">{t('tenantAdmin.branches.sameAsWholeBusiness')}</option>
+                  <TimezoneOptions />
+                </select>
+                {savedTz === b.id && <span className="branch-saved">{t('saved')}</span>}
               </label>
             ))}
           </div>

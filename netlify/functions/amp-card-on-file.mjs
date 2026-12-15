@@ -59,13 +59,13 @@ export const handler = withErrorLogging('amp-card-on-file', async (event) => {
              SELECT SUM(py.amount) FROM payments py
              WHERE py.order_id = o.id AND py.tenant_id = o.tenant_id
            ), 0)::float8 AS paid_amount,
-           COALESCE(t.default_timezone, 'UTC') AS tz
+           tz_for(o.tenant_id, o.branch_id) AS tz
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     JOIN tenants t ON t.id = o.tenant_id
     WHERE o.id = ${order_id}::uuid AND o.tenant_id = ${TENANT_ID}::uuid
       AND o.customer_id = ${customer_id}
-    GROUP BY o.id, o.order_no, t.default_timezone
+    GROUP BY o.id, o.order_no
     LIMIT 1
   `
   if (!orderRows.length) return cors(404, { error: 'Order not found' })

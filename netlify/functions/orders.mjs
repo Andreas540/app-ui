@@ -346,7 +346,7 @@ if (BLANCO_CUSTOMER_IDS.includes(customer_id)) {
           )
           SELECT
             ${TENANT_ID},
-            (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(t.default_timezone, 'UTC'))::date,
+            (CURRENT_TIMESTAMP AT TIME ZONE tz_for(${TENANT_ID}::uuid, (SELECT branch_id FROM orders WHERE id = ${orderId}::uuid)))::date,
             'D',
             p.name,
             c.name,

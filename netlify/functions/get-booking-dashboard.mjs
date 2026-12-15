@@ -4,6 +4,7 @@
 // and outstanding balance count — all from our DB (not the provider).
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { tzInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -23,9 +24,8 @@ async function getDashboard(event) {
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
-    // Use tenant's timezone for "today" so date boundaries match the business's local day
-    const tenantRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${TENANT_ID} LIMIT 1`
-    const tenantTz = tenantRows[0]?.default_timezone || 'UTC'
+    // "Today" in the business's local day: the branch in view's timezone, else the account's
+    const tenantTz = await tzInView(sql, authz, event)
 
     // Today's bookings
     const todayBookings = await sql`

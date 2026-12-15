@@ -90,7 +90,7 @@ export const handler = withErrorLogging('amp-terminal-poll', async (event) => {
 
 async function recordPayment(sql, tenantId, orderId, cb) {
   const orderRows = await sql`
-    SELECT o.customer_id, o.order_no, COALESCE(t.default_timezone, 'UTC') AS tz
+    SELECT o.customer_id, o.order_no, tz_for(o.tenant_id, o.branch_id) AS tz
     FROM orders o
     JOIN tenants t ON t.id = o.tenant_id
     WHERE o.id = ${orderId}::uuid AND o.tenant_id = ${tenantId}::uuid

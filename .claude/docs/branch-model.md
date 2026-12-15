@@ -182,12 +182,14 @@ Decided 2026-12-15: one selector above every page chooses all branches, some, or
 - **Theme.** Exactly one branch in view shows that branch's theme, if it has one. Several branches show the account's theme. Personal theme choices are stored per branch when that branch has its own theme.
 - **Server.** The choice travels as the `X-Active-Branches` header. `scope.mjs` narrows to it within the user's access and never widens it.
 - **Pages not yet branch-aware (option A).** While a narrower selection is active, a page that does not filter by branch shows a tag saying it shows all branches. A page joins `BRANCH_AWARE_PATHS` once its queries use `scopeFilter`.
-- **Timezone.** The same rule is planned: one branch uses its timezone, several use the account's. Not built yet; no branch has its own timezone.
+- **Timezone.** The same rule: one branch in view uses its timezone, several use the account's (built 2026-12-15, below).
 - **Later, per page.** Group views can split totals by branch, or tag each row with its branch's colour or label. Every row already carries its branch, so this is presentation only.
 
 **Sorting per branch (built 2026-12-15).** A branch can override the default sort and the custom-order switch for customers and partners, and Time Approval's starting sort. The custom order list itself stays shared by all branches. A person's own order still comes first, then the custom order, then the default sort.
 
 **To fix when Customers and Partners filter by branch:** a person's own order must count only if it covers entries in view. Today any own order replaces the account's custom order for the whole list, so ordering only Miami customers would cost the Jersey view its custom order.
+
+**Timezone per branch (built 2026-12-15).** A SuperAdmin sets a branch's timezone on the Branches tab, or leaves it as the whole business's. `tz_for(tenant, branch)` (db/96) is the one rule, so no migration was needed. A record's dates use its own branch's zone: orders, payments, supply orders, warehouse rows, and an employee's clock (their home branch). Screens use the zone in view: the app's dates, the booking dashboard and calendar, and POS stats. A person's own timezone choice still comes first. Public booking and order pages, and the product catalog, stay on the account's zone until the order page goes per branch.
 
 ## Customer visibility across branches
 

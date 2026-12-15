@@ -1852,7 +1852,9 @@
       "wholeBusiness": "Whole business",
       "sameAsWholeBusiness": "Same as whole business",
       "themeTitle": "Theme",
-      "themeDesc": "Shown when someone is looking at only this branch. Looking at several branches shows the whole business's theme."
+      "themeDesc": "Shown when someone is looking at only this branch. Looking at several branches shows the whole business's theme.",
+      "timezoneTitle": "Timezone",
+      "timezoneDesc": "Sets \"today\" for this branch's orders, time entries and supply orders, and for anyone looking at only this branch. Looking at several branches uses the whole business's timezone."
     }
   },
   "customerOffers": {

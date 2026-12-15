@@ -69,7 +69,7 @@ LIMIT 1
           FROM product_cost_history ph
           WHERE ph.tenant_id = ${TENANT_ID}
             AND ph.product_id = oi.product_id
-            AND ph.effective_from < ((o.order_date + 1)::timestamp AT TIME ZONE COALESCE(t.default_timezone, 'UTC'))
+            AND ph.effective_from < ((o.order_date + 1)::timestamp AT TIME ZONE tz_for(o.tenant_id, o.branch_id))
           ORDER BY ph.effective_from DESC
           LIMIT 1
         ) AS historical_product_cost,

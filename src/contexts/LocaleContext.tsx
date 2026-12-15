@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import i18n from '../i18n/config';
 import { useAuth } from './AuthContext';
 import { API_BASE } from '../lib/apiBase'
+import { BRANCH_VIEW_EVENT, getSingleViewedBranch } from '../lib/branchView'
 
 // Apply stored language before first render so i18n never starts in the wrong locale
 ;(() => {
@@ -37,6 +38,13 @@ function getStoredUser() {
   try { return JSON.parse(localStorage.getItem('userData') || 'null') } catch { return null }
 }
 
+// The user's own timezone, else the one branch in view's (branch selector), else
+// the account's. Several branches in view use the account's, as the server does
+// (utils/scope.mjs tzInView).
+function resolveTimezone(u: any): string {
+  return u?.preferred_timezone ?? getSingleViewedBranch()?.timezone ?? u?.tenant_default_timezone ?? 'UTC'
+}
+
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
 
@@ -53,10 +61,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     const u = getStoredUser()
     return u?.preferred_currency ?? u?.tenant_default_currency ?? 'USD'
   });
-  const [timezone, setTimezoneState] = useState<string>(() => {
-    const u = getStoredUser()
-    return u?.preferred_timezone ?? u?.tenant_default_timezone ?? 'UTC'
-  });
+  const [timezone, setTimezoneState] = useState<string>(() => resolveTimezone(getStoredUser()));
 
   // Load tenant/user preferences on mount or when user changes
   useEffect(() => {
@@ -64,7 +69,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       const lang = user.preferred_language || user.tenant_default_language || 'en';
       const loc = LANGUAGE_TO_LOCALE[lang] || 'en-US';
       const curr = user.preferred_currency ?? user.tenant_default_currency ?? 'USD';
-      const tz = user.preferred_timezone ?? user.tenant_default_timezone ?? 'UTC';
+      const tz = resolveTimezone(user);
 
       setLanguageState(lang);
       setLocaleState(loc);
@@ -74,6 +79,17 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       document.documentElement.lang = lang;
     }
   }, [user]);
+
+  // A new branch selection changes the timezone without a reload.
+  useEffect(() => {
+    const sync = () => setTimezoneState(resolveTimezone(getStoredUser()))
+    window.addEventListener(BRANCH_VIEW_EVENT, sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(BRANCH_VIEW_EVENT, sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
 
   async function saveUserGeo(fields: { language?: string; currency?: string; timezone?: string }) {
     try {
