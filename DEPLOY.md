@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/99_order_page_per_branch.sql` — per-branch keys on `order_page_config` (branch_id) and `order_page_products` (branch_id, product_id), next to the old per-account keys. Additive; the code live today keeps working after it. The new code needs it (its saves use `ON CONFLICT (branch_id, …)`), so run it before merging. Not yet applied to staging.
 
 **Applied to production:**
 - Believed current through `db/98_branch_sort_defaults.sql`.

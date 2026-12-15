@@ -1445,7 +1445,8 @@
       "capQtyHelp": "Impide que los clientes pidan más de lo disponible.",
       "availableWording": "Texto para disponibilidad",
       "wordingAvailable": "# Disponibles",
-      "wordingInStock": "En stock"
+      "wordingInStock": "En stock",
+      "perBranch": "Cada sucursal tiene su propia página de pedidos: enlace, ajustes y productos."
     },
     "dataImport": {
       "title": "Importación de Datos",

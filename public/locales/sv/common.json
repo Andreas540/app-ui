@@ -1445,7 +1445,8 @@
       "capQtyHelp": "Hindrar kunder från att beställa mer än vad som finns tillgängligt.",
       "availableWording": "Formulering för tillgänglighet",
       "wordingAvailable": "# Tillgängliga",
-      "wordingInStock": "I lager"
+      "wordingInStock": "I lager",
+      "perBranch": "Varje filial har sin egen ordersida: länk, inställningar och produkter."
     },
     "dataImport": {
       "title": "Dataimport",

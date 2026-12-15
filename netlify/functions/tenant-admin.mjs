@@ -44,6 +44,21 @@ const PRODUCT_LIST_COLUMNS = {
   variant_2: 'variant_2',
 }
 
+/**
+ * The branch whose public order page is being edited (db/99): the one named, if it
+ * is this account's, else the account's only branch. null when the account has
+ * several and none was named, or a foreign id was given.
+ */
+async function orderPageBranch(sql, tenantId, given) {
+  const named = given ? String(given) : null
+  const rows = await sql`
+    SELECT id::text AS id FROM branches
+     WHERE tenant_id = ${tenantId}::uuid AND (${named}::uuid IS NULL OR id = ${named}::uuid)
+     ORDER BY created_at LIMIT 2`
+  if (named) return rows[0]?.id ?? null
+  return rows.length === 1 ? rows[0].id : null
+}
+
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(200, {})
   if (event.httpMethod === 'GET') return handleGet(event)
@@ -515,10 +530,13 @@ async function handleGet(event) {
         sql`ALTER TABLE order_page_config ADD COLUMN IF NOT EXISTS show_label_badge BOOLEAN NOT NULL DEFAULT true`.catch(() => {}),
         sql`ALTER TABLE order_page_config ADD COLUMN IF NOT EXISTS available_wording TEXT NOT NULL DEFAULT 'available'`.catch(() => {}),
       ])
+      // One order page per branch (db/99).
+      const branchId = await orderPageBranch(sql, tenantId, params.get('branch_id'))
+      if (!branchId) return cors(400, { error: 'branch_id is required' })
       const rows = await sql`
         SELECT slug, is_active, password_hash IS NOT NULL AS has_password, session_minutes, geo_countries, geo_states,
           cap_qty_at_available, show_available, show_price, show_image, show_label_text, show_label_badge, available_wording
-        FROM order_page_config WHERE tenant_id = ${tenantId}::uuid LIMIT 1`
+        FROM order_page_config WHERE tenant_id = ${tenantId}::uuid AND branch_id = ${branchId}::uuid LIMIT 1`
       const tenantRow = await sql`SELECT name FROM tenants WHERE id = ${tenantId}::uuid LIMIT 1`
       const suggestedSlug = (tenantRow[0]?.name || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
       if (!rows.length) return cors(200, { config: { slug: suggestedSlug, is_active: false, has_password: false, session_minutes: 60, geo_countries: [], geo_states: [], cap_qty_at_available: true, show_available: true, show_price: true, show_image: true, show_label_text: true, show_label_badge: true, available_wording: 'available' } })
@@ -538,6 +556,8 @@ async function handleGet(event) {
         sql`ALTER TABLE order_page_products ADD COLUMN IF NOT EXISTS label_text_style TEXT NOT NULL DEFAULT 'plain'`.catch(() => {}),
         sql`ALTER TABLE order_page_products ADD COLUMN IF NOT EXISTS label_text_color TEXT NOT NULL DEFAULT 'orange'`.catch(() => {}),
       ])
+      const branchId = await orderPageBranch(sql, tenantId, params.get('branch_id'))
+      if (!branchId) return cors(400, { error: 'branch_id is required' })
       const products = await sql`
         WITH
         wd AS (
@@ -561,7 +581,8 @@ async function handleGet(event) {
             ELSE NULL
           END AS inventory_qty
         FROM products p
-        LEFT JOIN order_page_products op ON op.product_id = p.id AND op.tenant_id = p.tenant_id
+        LEFT JOIN order_page_products op
+          ON op.product_id = p.id AND op.tenant_id = p.tenant_id AND op.branch_id = ${branchId}::uuid
         LEFT JOIN wd ON wd.product_id = p.id
         LEFT JOIN lp ON lp.product_id = p.id
         WHERE p.tenant_id = ${tenantId}::uuid AND p.category = 'product' AND p.price_amount IS NOT NULL
@@ -1423,9 +1444,14 @@ if (action === 'toggleUserStatus') {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`.catch(() => {})
 
+      // One order page per branch (db/99).
+      const branchId = await orderPageBranch(sql, tenantId, body.branch_id)
+      if (!branchId) return cors(400, { error: 'branch_id is required' })
+
       const cleanSlug = (slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '').slice(0, 60)
       if (cleanSlug) {
-        const existing = await sql`SELECT tenant_id FROM order_page_config WHERE slug = ${cleanSlug} AND tenant_id != ${tenantId}::uuid LIMIT 1`
+        // Taken by any other page, including another branch of this account.
+        const existing = await sql`SELECT 1 FROM order_page_config WHERE slug = ${cleanSlug} AND branch_id != ${branchId}::uuid LIMIT 1`
         if (existing.length) return cors(400, { error: 'That URL is already taken. Please choose another.' })
       }
 
@@ -1444,12 +1470,12 @@ if (action === 'toggleUserStatus') {
       const sessMins = Number.isFinite(Number(sessionMinutes)) ? Number(sessionMinutes) : 60
       const wording = ['available', 'in_stock'].includes(availableWording) ? availableWording : 'available'
 
-      const existing = await sql`SELECT tenant_id FROM order_page_config WHERE tenant_id = ${tenantId}::uuid LIMIT 1`
+      const existing = await sql`SELECT tenant_id FROM order_page_config WHERE tenant_id = ${tenantId}::uuid AND branch_id = ${branchId}::uuid LIMIT 1`
       if (!existing.length) {
         await sql`
-          INSERT INTO order_page_config (tenant_id, slug, is_active, password_hash, session_minutes, geo_countries, geo_states,
+          INSERT INTO order_page_config (tenant_id, branch_id, slug, is_active, password_hash, session_minutes, geo_countries, geo_states,
             cap_qty_at_available, show_available, show_price, show_image, show_label_text, show_label_badge, available_wording)
-          VALUES (${tenantId}::uuid, ${cleanSlug || null}, ${!!isActive},
+          VALUES (${tenantId}::uuid, ${branchId}::uuid, ${cleanSlug || null}, ${!!isActive},
             ${passwordHash !== undefined ? passwordHash : null},
             ${sessMins}, ${geoArr.length ? geoArr : null}, ${stateArr.length ? stateArr : null},
             ${capQtyAtAvailable !== false}, ${showAvailable !== false}, ${showPrice !== false},
@@ -1465,7 +1491,7 @@ if (action === 'toggleUserStatus') {
               show_price = ${showPrice !== false}, show_image = ${showImage !== false},
               show_label_text = ${showLabelText !== false}, show_label_badge = ${showLabelBadge !== false},
               available_wording = ${wording}, updated_at = now()
-            WHERE tenant_id = ${tenantId}::uuid
+            WHERE tenant_id = ${tenantId}::uuid AND branch_id = ${branchId}::uuid
           `
         } else {
           await sql`
@@ -1476,7 +1502,7 @@ if (action === 'toggleUserStatus') {
               show_price = ${showPrice !== false}, show_image = ${showImage !== false},
               show_label_text = ${showLabelText !== false}, show_label_badge = ${showLabelBadge !== false},
               available_wording = ${wording}, updated_at = now()
-            WHERE tenant_id = ${tenantId}::uuid
+            WHERE tenant_id = ${tenantId}::uuid AND branch_id = ${branchId}::uuid
           `
         }
       }
@@ -1487,6 +1513,8 @@ if (action === 'toggleUserStatus') {
       const { productId, displayPrice, displayQty, isVisible, labelText, labelImageData, sortOrder,
         labelTextStyle, labelTextColor } = body
       if (!productId) return cors(400, { error: 'productId required' })
+      const branchId = await orderPageBranch(sql, tenantId, body.branch_id)
+      if (!branchId) return cors(400, { error: 'branch_id is required' })
 
       await sql`CREATE TABLE IF NOT EXISTS order_page_products (
         tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -1503,10 +1531,10 @@ if (action === 'toggleUserStatus') {
       const textColor = ['orange', 'green', 'grey', 'black'].includes(labelTextColor) ? labelTextColor : 'orange'
 
       await sql`
-        INSERT INTO order_page_products (tenant_id, product_id, display_price, display_qty, is_visible, label_text, label_image_data, sort_order, label_text_style, label_text_color)
-        VALUES (${tenantId}::uuid, ${productId}::uuid, ${price}, ${qty}, ${isVisible !== false},
+        INSERT INTO order_page_products (tenant_id, branch_id, product_id, display_price, display_qty, is_visible, label_text, label_image_data, sort_order, label_text_style, label_text_color)
+        VALUES (${tenantId}::uuid, ${branchId}::uuid, ${productId}::uuid, ${price}, ${qty}, ${isVisible !== false},
           ${labelText || null}, ${labelImageData || null}, ${sortOrder ?? 0}, ${textStyle}, ${textColor})
-        ON CONFLICT (tenant_id, product_id) DO UPDATE SET
+        ON CONFLICT (branch_id, product_id) DO UPDATE SET
           display_price    = EXCLUDED.display_price,
           display_qty      = EXCLUDED.display_qty,
           is_visible       = EXCLUDED.is_visible,
