@@ -1859,6 +1859,22 @@
     },
     "branchAdmin": {
       "intro": "Administras tu propia sucursal: estos son los ajustes que puede tener por su cuenta. Todo lo demás lo configura para todo el negocio un administrador de la cuenta."
+    },
+    "tabProductLists": "Categorías y variantes",
+    "productLists": {
+      "desc": "Los valores que ofrece el formulario de producto. Al cambiar el nombre de uno, cambia también en todos los productos que lo usan. Un valor en uso no se puede eliminar: primero mueve sus productos a otro valor.",
+      "type_category": "Categorías",
+      "type_subcategory": "Subcategorías",
+      "type_variant": "Variante 1",
+      "type_variant_2": "Variante 2",
+      "none": "Ninguno todavía.",
+      "rename": "Cambiar nombre",
+      "productCount_one": "{{count}} producto",
+      "productCount_other": "{{count}} productos",
+      "confirmDelete": "¿Eliminar \"{{name}}\"?",
+      "inUse_one": "Lo usa {{count}} producto. Muévelo primero a otro valor.",
+      "inUse_other": "Lo usan {{count}} productos. Muévelos primero a otro valor.",
+      "nameTaken": "Ese nombre ya existe."
     }
   },
   "customerOffers": {

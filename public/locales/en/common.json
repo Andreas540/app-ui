@@ -1859,6 +1859,22 @@
     },
     "branchAdmin": {
       "intro": "You administer your own branch: these are the settings it can have of its own. Everything else is set for the whole business by an account admin."
+    },
+    "tabProductLists": "Categories & variants",
+    "productLists": {
+      "desc": "The values offered on the product form. Renaming one also renames it on every product that uses it. A value in use cannot be deleted: move its products to another value first.",
+      "type_category": "Categories",
+      "type_subcategory": "Subcategories",
+      "type_variant": "Variant 1",
+      "type_variant_2": "Variant 2",
+      "none": "None yet.",
+      "rename": "Rename",
+      "productCount_one": "{{count}} product",
+      "productCount_other": "{{count}} products",
+      "confirmDelete": "Delete \"{{name}}\"?",
+      "inUse_one": "Used by {{count}} product. Move it to another value first.",
+      "inUse_other": "Used by {{count}} products. Move them to another value first.",
+      "nameTaken": "That name already exists."
     }
   },
   "customerOffers": {
