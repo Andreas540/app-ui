@@ -1734,7 +1734,8 @@
       "paymentAmp": "AMP",
       "saveSettings": "Save settings",
       "smsUsageTab": "Usage",
-      "remindersTab": "Reminders"
+      "remindersTab": "Reminders",
+      "perBranch": "Each branch has its own booking page: link and service hours."
     },
     "tabPartnerSettings": "Partner Settings",
     "partnerSettings": {

@@ -68,7 +68,10 @@ async function createLink(event) {
       }
 
       if (body.type === 'booking') {
-        const tenantRows = await sql`SELECT booking_slug FROM tenants WHERE id = ${TENANT_ID}::uuid LIMIT 1`
+        // The booking link of the customer's own branch (db/101)
+        const tenantRows = await sql`
+          SELECT br.booking_slug FROM customers c JOIN branches br ON br.id = c.branch_id
+           WHERE c.id = ${existing.id}::uuid AND c.tenant_id = ${TENANT_ID}::uuid LIMIT 1`
         const slug = tenantRows[0]?.booking_slug
         if (!slug) return cors(400, { error: 'Booking page URL not configured. Set it in Account Admin → Booking.' }, event)
         const id = await storeLink(sql, { tenantId: TENANT_ID, customerId: existing.id, type: 'booking', lang })

@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/101_booking_page_per_branch.sql` — `branches.booking_slug` (copied from each account onto its only branch) and a per-branch key on `service_availability`, next to the old one. Additive; the code live today keeps working after it. The new code reads the link from branches, so run it before merging. Not yet applied to staging.
 
 **Applied to production:**
 - Believed current through `db/100_clear_single_branch_values.sql`.

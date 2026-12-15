@@ -119,6 +119,22 @@ export async function hasSeveralBranches(sql, tenantId) {
   return rows.length > 1
 }
 
+/**
+ * The branch a per-branch page is being edited for (order page db/99, booking page
+ * and service hours db/101): the one named, if it is this account's, else the
+ * account's only branch. null when the account has several and none was named,
+ * or a foreign id was given.
+ */
+export async function resolvePageBranch(sql, tenantId, given) {
+  const named = given ? String(given) : null
+  const rows = await sql`
+    SELECT id::text AS id FROM branches
+     WHERE tenant_id = ${tenantId}::uuid AND (${named}::uuid IS NULL OR id = ${named}::uuid)
+     ORDER BY created_at LIMIT 2`
+  if (named) return rows[0]?.id ?? null
+  return rows.length === 1 ? rows[0].id : null
+}
+
 /** Saves that may carry a branch_id for a branch's own value (the registry). */
 export const BRANCH_VALUE_SAVES = new Set([
   'saveBreakSettings', 'saveCustomerSorting', 'savePartnerSorting', 'saveTimeApprovalSort',

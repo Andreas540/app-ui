@@ -87,6 +87,8 @@ export async function handler(event) {
              to_char(end_time,   'HH24:MI') AS end_time
       FROM service_availability
       WHERE tenant_id = ${TENANT_ID}
+        -- the customer's own branch's hours (db/101)
+        AND branch_id = (SELECT branch_id FROM customers WHERE id = ${customerId}::uuid AND tenant_id = ${TENANT_ID})
       ORDER BY service_id, day_of_week
     `
 

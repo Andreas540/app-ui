@@ -83,7 +83,8 @@ About 40 account tables were missing from the lists above (checked against the s
 | `shipping_cost_history` | Shared | A product cost, like `product_cost_history` |
 | `tenant_customer_sort`, `tenant_partner_sort`, `tenant_hidden_customers`, `tenant_hidden_partners` | Branch | Decided 2026-12-14: each branch sorts and hides only what it can see |
 | `tenant_hidden_products`, `tenant_custom_field_defs`, `employee_job_titles`, `reminder_rules`, `message_jobs` | Shared | Catalog and configuration |
-| `order_page_config`, `order_page_products`, `service_availability` | Branch | Decided 2026-12-14: each branch has its own public order page and opening hours; web orders and bookings land in that branch, like booking_slug |
+| `order_page_config`, `order_page_products` | Branch | Decided 2026-12-14: each branch has its own public order page; web orders land in that branch. Built 2026-12-15 (db/99) |
+| `service_availability` | Branch | Corrected 2026-12-15: the booking hours of each service, read only by the booking page (not the order page). Services stay shared; each branch sets its own hours. Built with the booking page (db/101) |
 | `user_list_sort` | Inherit from the listed item | A person's own drag order; rows follow the customer, partner or order they sort |
 | `ai_usage_log`, `usage_snapshots_monthly`, `tenant_module_quotas`, `tenant_payment_providers`, `provider_connections`, `sync_runs`, `webhook_events`, `terminal_callbacks`, `external_events` | Shared | Billing, integrations and system logs |
 
@@ -211,6 +212,8 @@ The setting has a knock-on that is easy to miss: **in branch-scoped mode the cro
 **Decided 2026-12-15 (Andreas), replacing the two modes above.** A branch sees its own customers, plus another branch's customers once they have ordered from it. On such a customer it sees only its own orders and what follows from them (payments, what is owed). Example: a Miami customer orders on Jersey's order page; the order is Jersey's, the customer stays Miami's, and a Jersey user sees that customer with Jersey's orders only. The group view sees everything. So cross-branch orders do arise (the public order page reuses a customer by email or phone across the account), and the filtering is per order, done when Customers and the customer detail page become branch-aware (step 6).
 
 **Decided 2026-12-15:** an order from a customer's personal order form (`/order-form/<token>`) goes to the customer's own branch. Built in the pass that makes every create path name its branch.
+
+**Booking page per branch (built 2026-12-15, db/101).** Each branch has its own booking link (`branches.booking_slug`) and service hours. Bookings, new customers and orders from a branch's link land in that branch; payment webhooks give the order the booking's branch. Decided: payments stay one set of credentials for the business (each payment still carries its branch). Left for the create-path pass: bookings made in the app (New booking) and the SimplyBook sync.
 
 ### The rule that makes moves safe
 

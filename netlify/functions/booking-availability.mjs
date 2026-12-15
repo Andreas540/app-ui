@@ -1,11 +1,16 @@
 // netlify/functions/booking-availability.mjs
-// GET  /api/booking-availability?service_id=X  → weekly availability for a service
-// POST /api/booking-availability               → save/replace weekly availability
+// GET  /api/booking-availability?service_id=X[&branch_id=B]  → weekly availability for a service
+// POST /api/booking-availability  { service_id, branch_id?, availability } → save/replace
+//
+// Hours are per branch (db/101; decided 2026-12-15): services are shared, each
+// branch sets when a service can be booked there. branch_id may be left out while
+// the account has one branch.
 //
 // Requires table: service_availability
 // See .claude/docs/booking-module-brief.md for migration SQL.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { resolvePageBranch } from './utils/branch-settings.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -27,11 +32,13 @@ async function getAvailability(event) {
 
     const service_id = event.queryStringParameters?.service_id
     if (!service_id) return cors(400, { error: 'service_id is required' })
+    const branchId = await resolvePageBranch(sql, TENANT_ID, event.queryStringParameters?.branch_id)
+    if (!branchId) return cors(400, { error: 'branch_id is required' })
 
     const rows = await sql`
       SELECT day_of_week, start_time, end_time
       FROM service_availability
-      WHERE tenant_id = ${TENANT_ID} AND service_id = ${service_id}
+      WHERE tenant_id = ${TENANT_ID} AND branch_id = ${branchId}::uuid AND service_id = ${service_id}
       ORDER BY day_of_week
     `
 
@@ -69,9 +76,11 @@ async function saveAvailability(event) {
       LIMIT 1
     `
     if (!svcRows.length) return cors(404, { error: 'Service not found' })
+    const branchId = await resolvePageBranch(sql, TENANT_ID, body.branch_id)
+    if (!branchId) return cors(400, { error: 'branch_id is required' })
 
-    // Replace all rows for this service atomically
-    await sql`DELETE FROM service_availability WHERE tenant_id = ${TENANT_ID} AND service_id = ${service_id}`
+    // Replace this branch's rows for this service
+    await sql`DELETE FROM service_availability WHERE tenant_id = ${TENANT_ID} AND branch_id = ${branchId}::uuid AND service_id = ${service_id}`
 
     for (const row of availability) {
       const dow = parseInt(row.day_of_week, 10)
@@ -81,8 +90,8 @@ async function saveAvailability(event) {
       if (start >= end) continue  // skip invalid windows
 
       await sql`
-        INSERT INTO service_availability (tenant_id, service_id, day_of_week, start_time, end_time)
-        VALUES (${TENANT_ID}, ${service_id}, ${dow}, ${start}, ${end})
+        INSERT INTO service_availability (tenant_id, branch_id, service_id, day_of_week, start_time, end_time)
+        VALUES (${TENANT_ID}, ${branchId}::uuid, ${service_id}, ${dow}, ${start}, ${end})
       `
     }
 

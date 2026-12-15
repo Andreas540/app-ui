@@ -79,7 +79,7 @@ export async function handler(event) {
 
         // Create order from booking (order is only created here, after payment confirmed)
         const bkRows = await sql`
-          SELECT b.customer_id, b.service_id, b.total_amount,
+          SELECT b.customer_id, b.service_id, b.total_amount, b.branch_id,
                  tz_for(b.tenant_id, b.branch_id) AS tz,
                  to_char(NOW() AT TIME ZONE tz_for(b.tenant_id, b.branch_id), 'YYYY-MM-DD') AS order_date
           FROM bookings b
@@ -107,8 +107,8 @@ export async function handler(event) {
               RETURNING last_order_no
             `
             const orderRow = await sql`
-              INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
-              VALUES (${tenantId}, ${bk.customer_id}, ${counterRow[0].last_order_no}, ${bk.order_date}, FALSE, ${bookingId})
+              INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, booking_id)
+              VALUES (${tenantId}, ${bk.branch_id}, ${bk.customer_id}, ${counterRow[0].last_order_no}, ${bk.order_date}, FALSE, ${bookingId})
               RETURNING id
             `
             orderId = orderRow[0].id
