@@ -21,13 +21,15 @@ export default function ProductListsSettings() {
   const [editing, setEditing] = useState<{ type: ListType; name: string } | null>(null)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   async function load() {
     try {
       const res = await fetch(`${url}?action=getProductLists`, { headers: getAuthHeaders() })
       const data = await res.json().catch(() => ({}))
+      setFailed(!res.ok)
       setValues(Array.isArray(data.values) ? data.values : [])
-    } finally { setLoading(false) }
+    } catch { setFailed(true) } finally { setLoading(false) }
   }
   useEffect(() => { load() }, [])
 
@@ -62,6 +64,8 @@ export default function ProductListsSettings() {
   }
 
   if (loading) return <div className="helper">{t('loading')}</div>
+  // Never "None yet" for a list that could not be read.
+  if (failed) return <div className="helper">{t('tenantAdmin.productLists.loadFailed')}</div>
 
   return (
     <div>

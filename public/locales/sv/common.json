@@ -1874,7 +1874,8 @@
       "confirmDelete": "Ta bort \"{{name}}\"?",
       "inUse_one": "Används av {{count}} produkt. Flytta den till ett annat värde först.",
       "inUse_other": "Används av {{count}} produkter. Flytta dem till ett annat värde först.",
-      "nameTaken": "Det namnet finns redan."
+      "nameTaken": "Det namnet finns redan.",
+      "loadFailed": "Listorna kunde inte laddas. Ladda om sidan för att försöka igen."
     }
   },
   "customerOffers": {
