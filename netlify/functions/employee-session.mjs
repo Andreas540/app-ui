@@ -193,7 +193,7 @@ async function getEmployeeSession(event) {
 
     const rows = await sql`
       SELECT es.tenant_id, es.employee_id, e.name, e.employee_code, e.active,
-             t.default_timezone
+             tz_for(es.tenant_id, e.branch_id) AS default_timezone
       FROM employee_sessions es
       JOIN employees e ON e.id = es.employee_id
       -- LEFT so a session whose tenant row is missing still resolves, exactly as

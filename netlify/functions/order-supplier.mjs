@@ -58,8 +58,12 @@ async function bookReceiptChanges(sql, tenantId, orderId, before, tz) {
   }
 }
 
-async function tenantTz(sql, tenantId) {
-  const r = await sql`SELECT COALESCE(default_timezone, 'UTC') AS tz FROM tenants WHERE id = ${tenantId} LIMIT 1`
+// The supply order's own branch's timezone, else the account's (tz_for, db/96).
+async function orderTz(sql, tenantId, orderId) {
+  const r = await sql`
+    SELECT tz_for(${tenantId}::uuid,
+                  (SELECT branch_id FROM orders_suppliers WHERE id = ${orderId}::uuid AND tenant_id = ${tenantId}::uuid)
+           ) AS tz`
   return r[0]?.tz || 'UTC'
 }
 
@@ -260,7 +264,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         await sql`UPDATE order_items_suppliers SET qty_shipped=qty WHERE order_id=${orderId} AND tenant_id=${tenantId}`
       }
       // The trigger fired on the header before any line existed, so it booked nothing.
-      await bookReceiptChanges(sql, tenantId, orderId, {}, await tenantTz(sql, tenantId))
+      await bookReceiptChanges(sql, tenantId, orderId, {}, await orderTz(sql, tenantId, orderId))
 
       await updateAvgCostForProducts(sql, tenantId, cleaned.map(l => l.product_id))
       return json(200, { order_id: orderId })
@@ -288,8 +292,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
       if (!supplier_id) return json(400, { error: 'Missing supplier_id' })
       if (!Array.isArray(lines) || lines.length === 0) return json(400, { error: 'No lines provided' })
 
-      const tzRowPut = await sql`SELECT COALESCE(default_timezone, 'UTC') AS tz FROM tenants WHERE id = ${tenantId} LIMIT 1`
-      const tzPut = tzRowPut[0]?.tz || 'UTC'
+      const tzPut = await orderTz(sql, tenantId, id)
       const receiptsBefore = await receiptState(sql, tenantId, id)
 
       // Update order header (manually set dates if provided, otherwise let trigger handle it)
@@ -480,9 +483,8 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
       `
       if (orderCheck.length === 0) return json(404, { error: 'Order not found' })
 
-      // Get tenant timezone once
-      const tzRow = await sql`SELECT COALESCE(default_timezone, 'UTC') AS tz FROM tenants WHERE id = ${tenantId} LIMIT 1`
-      const tz = tzRow[0]?.tz || 'UTC'
+      // The order's timezone, once
+      const tz = await orderTz(sql, tenantId, order_id)
       const receiptsBefore = await receiptState(sql, tenantId, order_id)
 
       // Snapshot all 3 stages per item BEFORE updates

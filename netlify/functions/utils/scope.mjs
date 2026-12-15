@@ -72,6 +72,18 @@ export async function branchInView(sql, authz, event) {
   return ids?.length === 1 ? ids[0] : null
 }
 
+/**
+ * The timezone of what the user is looking at, for "today" on a screen: the branch
+ * in view's own zone if it has one, else the account's (several branches in view
+ * use the account's). Records carry their own branch, so a query about one record
+ * should use tz_for(tenant_id, branch_id) on that row instead.
+ */
+export async function tzInView(sql, authz, event) {
+  const branchId = await branchInView(sql, authz, event)
+  const [r] = await sql`SELECT tz_for(${authz.tenantId}::uuid, ${branchId}::uuid) AS tz`
+  return r?.tz || 'UTC'
+}
+
 /** Table aliases and column names that may be interpolated raw. */
 const IDENT_RE = /^[a-z_][a-z0-9_]*$/
 

@@ -29,13 +29,13 @@ export async function handler(event) {
         c.name                              AS customer_name,
         t.name                              AS tenant_name,
         t.app_icon_192                      AS tenant_icon,
-        COALESCE(t.default_timezone, 'UTC') AS tz
+        tz_for(o.tenant_id, o.branch_id)    AS tz
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN customers c ON c.id = o.customer_id
       LEFT JOIN tenants   t ON t.id = o.tenant_id
       WHERE o.id = ${order_id}::uuid
-      GROUP BY o.id, o.order_no, o.tenant_id, o.customer_id, c.name, t.name, t.app_icon_192, t.default_timezone
+      GROUP BY o.id, o.order_no, o.tenant_id, o.customer_id, c.name, t.name, t.app_icon_192
       LIMIT 1
     `
     if (!rows.length) return resp(404, { error: 'Order not found' })

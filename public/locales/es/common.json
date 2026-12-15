@@ -1852,7 +1852,9 @@
       "wholeBusiness": "Todo el negocio",
       "sameAsWholeBusiness": "Igual que todo el negocio",
       "themeTitle": "Tema",
-      "themeDesc": "Se muestra cuando alguien ve solo esta sucursal. Al ver varias sucursales se muestra el tema de todo el negocio."
+      "themeDesc": "Se muestra cuando alguien ve solo esta sucursal. Al ver varias sucursales se muestra el tema de todo el negocio.",
+      "timezoneTitle": "Zona horaria",
+      "timezoneDesc": "Define \"hoy\" para los pedidos, registros de horas y pedidos a proveedores de esta sucursal, y para quien vea solo esta sucursal. Al ver varias sucursales se usa la zona horaria de todo el negocio."
     }
   },
   "customerOffers": {

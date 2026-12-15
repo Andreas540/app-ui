@@ -79,8 +79,8 @@ export async function handler(event) {
     if (isBooking) {
       const bkRows = await sql`
         SELECT b.customer_id, b.service_id, b.total_amount,
-               COALESCE(t.default_timezone, 'UTC') AS tz,
-               to_char(NOW() AT TIME ZONE COALESCE(t.default_timezone,'UTC'), 'YYYY-MM-DD') AS order_date
+               tz_for(b.tenant_id, b.branch_id) AS tz,
+               to_char(NOW() AT TIME ZONE tz_for(b.tenant_id, b.branch_id), 'YYYY-MM-DD') AS order_date
         FROM bookings b
         JOIN tenants t ON t.id = b.tenant_id
         WHERE b.id = ${entityId}::uuid AND b.tenant_id = ${tenantId}::uuid
@@ -136,7 +136,7 @@ export async function handler(event) {
 
     // ── Order payment ─────────────────────────────────────────────────────────
     const orderRows = await sql`
-      SELECT o.id, o.customer_id, COALESCE(t.default_timezone, 'UTC') AS tz
+      SELECT o.id, o.customer_id, tz_for(o.tenant_id, o.branch_id) AS tz
       FROM orders o JOIN tenants t ON t.id = o.tenant_id
       WHERE o.id = ${entityId}::uuid AND o.tenant_id = ${tenantId}::uuid
       LIMIT 1

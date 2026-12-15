@@ -1,7 +1,7 @@
 // netlify/functions/tenant-admin.mjs
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
-import { BRANCH_SETTING_KEYS, overriddenSettings, validTheme } from './utils/branch-settings.mjs'
+import { BRANCH_SETTING_KEYS, overriddenSettings, validTheme, validTimezone } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
@@ -424,6 +424,7 @@ async function handleGet(event) {
         branches: rows.map(r => ({
           id: r.id, name: r.name, overrides: overriddenSettings(r),
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
+          timezone: r.default_timezone || null,
         })),
         overridable: BRANCH_SETTING_KEYS,
       })
@@ -964,6 +965,22 @@ if (action === 'toggleUserStatus') {
       const rows = await sql`
         UPDATE branches
            SET theme_skin = ${theme?.skin ?? null}, theme_mode = ${theme?.mode ?? null}
+         WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+        RETURNING id
+      `
+      if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+      return cors(200, { ok: true })
+    }
+
+    // A branch's own timezone, or null = same as the whole business. SuperAdmin only,
+    // like the account's timezone (SuperAdmin → Geo). Read through tz_for() (db/96).
+    if (action === 'setBranchTimezone') {
+      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const tz = body.timezone ?? null
+      if (tz !== null && !validTimezone(tz)) return cors(400, { error: 'invalid timezone' })
+      const rows = await sql`
+        UPDATE branches SET default_timezone = ${tz}
          WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
         RETURNING id
       `

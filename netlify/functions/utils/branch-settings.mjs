@@ -9,8 +9,8 @@
 // and the server never disagree on what is overridable. Account-only settings
 // (currency, locale, invoice config, security) are simply not on it.
 //
-// Breaks were the pilot; theme and the default sort orders followed. The order page
-// comes next.
+// Breaks were the pilot; theme, the default sort orders and the timezone followed.
+// The order page comes next.
 
 export const BRANCH_SETTINGS = {
   breaks: { columns: ['break_flexible_enabled', 'break_fixed_minutes'] },
@@ -19,6 +19,9 @@ export const BRANCH_SETTINGS = {
   customerSort: { columns: ['default_customer_sort', 'customer_sort_use_custom'] },
   partnerSort: { columns: ['default_partner_sort', 'partner_sort_use_custom'] },
   timeApprovalSort: { columns: ['time_approval_sort', 'time_approval_sort_desc'] },
+  // db/96. Resolved in the database by tz_for(tenant, branch), and on the server by
+  // utils/scope.mjs tzInView for "today" on a screen.
+  timezone: { columns: ['default_timezone'] },
 }
 
 export const BRANCH_SETTING_KEYS = Object.keys(BRANCH_SETTINGS)
@@ -40,13 +43,20 @@ export function validTheme(skin, mode) {
   return !(DARK_ONLY_SKINS.has(skin) && mode === 'light')
 }
 
+/** Is this an IANA timezone name the runtime knows ('America/Chicago')? */
+export function validTimezone(tz) {
+  if (typeof tz !== 'string' || !tz.trim()) return false
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true } catch { return false }
+}
+
 /**
  * The branches this user may view, for the branch selector: every branch of the
  * account for account admins (and for `all`, the SuperAdmin's account view) or
  * users with no access rows; otherwise the branches they are limited to.
- * Each carries its own theme (null = same as the whole business).
+ * Each carries its own theme and timezone (null = same as the whole business).
  *
- * The browser decides from the selection which theme applies (src/lib/theme.ts).
+ * The browser decides from the selection which theme and timezone apply
+ * (src/lib/theme.ts, src/contexts/LocaleContext.tsx).
  * The server never trusts the selection for access: utils/scope.mjs narrows to it
  * only within these same rules.
  *
@@ -55,7 +65,7 @@ export function validTheme(skin, mode) {
 export async function loadViewableBranches(sql, { tenantId, userId, all = false }) {
   if (!tenantId) return []
   const rows = await sql`
-    SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode
+    SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode, b.default_timezone
       FROM branches b
      WHERE b.tenant_id = ${tenantId}::uuid
        AND (
@@ -75,5 +85,6 @@ export async function loadViewableBranches(sql, { tenantId, userId, all = false 
     id: r.id,
     name: r.name,
     theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
+    timezone: r.default_timezone || null,
   }))
 }

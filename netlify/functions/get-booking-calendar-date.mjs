@@ -3,6 +3,7 @@
 // Returns bookings for a specific date (includes payment_status on each row).
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { tzInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -28,8 +29,8 @@ async function getDateDetail(event) {
       return cors(400, { error: 'date param required (YYYY-MM-DD)' })
     }
 
-    const tenantRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${TENANT_ID} LIMIT 1`
-    const tenantTz = tenantRows[0]?.default_timezone || 'UTC'
+    // The branch in view's timezone, else the account's
+    const tenantTz = await tzInView(sql, authz, event)
 
     // Bookings for the given local date
     const bookings = await sql`
