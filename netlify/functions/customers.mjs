@@ -1,6 +1,7 @@
 // netlify/functions/customers.mjs
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -111,7 +112,15 @@ console.log('Loading customers for tenant:', tenantId);
     const reversalsToPartners = Number(partnerTotals[0].total_partner_reversals);
 
     // Returned on every fetch so admin changes apply without the user re-logging in.
-    const [s] = await sql`SELECT default_customer_sort, customer_sort_use_custom FROM tenants WHERE id = ${tenantId}`;
+    // The branch in view's own defaults when it has them (db/98), else the account's.
+    const branchId = await branchInView(sql, authz, event);
+    const [s] = await sql`
+      SELECT COALESCE(b.default_customer_sort, t.default_customer_sort) AS default_customer_sort,
+             COALESCE(b.customer_sort_use_custom, t.customer_sort_use_custom) AS customer_sort_use_custom
+        FROM tenants t
+        LEFT JOIN branches b ON b.tenant_id = t.id AND b.id = ${branchId}::uuid
+       WHERE t.id = ${tenantId}`
+      .catch(() => sql`SELECT default_customer_sort, customer_sort_use_custom FROM tenants WHERE id = ${tenantId}`);
     // Whether this user has an order of their own (even if every row in it has since
     // been deleted or hidden, so nothing in `rows` carries user_sort_order).
     const [u] = await sql`

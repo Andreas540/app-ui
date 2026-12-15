@@ -1778,7 +1778,8 @@
       "noMatch": "Nothing matches your search.",
       "saveChanges": "Save changes",
       "saved": "Sorting saved.",
-      "hidden": "hidden"
+      "hidden": "hidden",
+      "orderShared": "Only the default sort and the custom-order switch are per branch. The custom order list itself is shared by all branches; each branch sees its own entries in it."
     },
     "tabEmployees": "Employees",
     "employees": {

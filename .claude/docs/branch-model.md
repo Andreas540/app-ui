@@ -185,6 +185,10 @@ Decided 2026-12-15: one selector above every page chooses all branches, some, or
 - **Timezone.** The same rule is planned: one branch uses its timezone, several use the account's. Not built yet; no branch has its own timezone.
 - **Later, per page.** Group views can split totals by branch, or tag each row with its branch's colour or label. Every row already carries its branch, so this is presentation only.
 
+**Sorting per branch (built 2026-12-15).** A branch can override the default sort and the custom-order switch for customers and partners, and Time Approval's starting sort. The custom order list itself stays shared by all branches. A person's own order still comes first, then the custom order, then the default sort.
+
+**To fix when Customers and Partners filter by branch:** a person's own order must count only if it covers entries in view. Today any own order replaces the account's custom order for the whole list, so ordering only Miami customers would cost the Jersey view its custom order.
+
 ## Customer visibility across branches
 
 Whether one branch can see another branch's customers is an explicit account setting, not a consequence of the model. It has two values:

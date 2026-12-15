@@ -1778,7 +1778,8 @@
       "noMatch": "Nada coincide con tu búsqueda.",
       "saveChanges": "Guardar cambios",
       "saved": "Ordenación guardada.",
-      "hidden": "oculto"
+      "hidden": "oculto",
+      "orderShared": "Solo el orden predeterminado y la opción de orden personalizado son por sucursal. La lista de orden personalizado la comparten todas las sucursales; cada sucursal ve sus propias entradas en ella."
     },
     "tabEmployees": "Empleados",
     "employees": {

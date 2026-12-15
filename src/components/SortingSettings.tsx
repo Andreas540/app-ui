@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
+import { fetchBranches, type Branch } from '../pages/TenantAdminBranchesTab'
+import BranchSettingPicker from './BranchSettingPicker'
 
 type Entity = 'customer' | 'partner'
 type BaseSort = 'name' | 'owed'
@@ -25,42 +27,62 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
   const [done, setDone] = useState('')
   const [search, setSearch] = useState('')
   // Snapshot of what is currently persisted, for dirty tracking (same approach as Settings.tsx).
-  const [loaded, setLoaded] = useState<{ baseSort: BaseSort; useCustom: boolean; pinnedIds: string[] }>(
-    { baseSort: 'name', useCustom: false, pinnedIds: [] }
+  const [loaded, setLoaded] = useState<{ baseSort: BaseSort; useCustom: boolean; pinnedIds: string[]; inherit: boolean }>(
+    { baseSort: 'name', useCustom: false, pinnedIds: [], inherit: false }
   )
+  // Per-branch defaults ('' = whole business). The custom order list is the
+  // account's whatever the scope: each branch sees its own customers in it.
+  const [branches, setBranches] = useState<Branch[]>([])
+  const [scope, setScope] = useState('')
+  const [inherit, setInherit] = useState(false)
+  const [accountDefaults, setAccountDefaults] = useState<{ baseSort: BaseSort; useCustom: boolean }>({ baseSort: 'name', useCustom: false })
+
+  useEffect(() => { fetchBranches().then(setBranches) }, [])
 
   useEffect(() => {
     setLoading(true)
-    fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=${isPartner ? 'getPartnerSorting' : 'getCustomerSorting'}`, { headers: getAuthHeaders() })
+    const q = scope ? `&branch_id=${encodeURIComponent(scope)}` : ''
+    fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=${isPartner ? 'getPartnerSorting' : 'getCustomerSorting'}${q}`, { headers: getAuthHeaders() })
       .then(r => r.json())
       .then(data => {
         const list: Row[] = data.rows ?? []
         setRows(list)
-        setBaseSort(data.defaultSort === 'owed' ? 'owed' : 'name')
-        setUseCustom(data.useCustom === true)
+        const read = (d: any) => ({ baseSort: (d?.defaultSort === 'owed' ? 'owed' : 'name') as BaseSort, useCustom: d?.useCustom === true })
+        const account = read(data)
+        const inh = !!scope && data.branch == null
+        const shown = scope && !inh ? read(data.branch) : account
+        setAccountDefaults(account)
+        setInherit(inh)
+        setBaseSort(shown.baseSort)
+        setUseCustom(shown.useCustom)
         const pinned = list.filter(r => r.sort_order != null)
           .sort((a, b) => (a.sort_order as number) - (b.sort_order as number))
           .map(r => r.id)
         setPinnedIds(pinned)
-        setLoaded({
-          baseSort: data.defaultSort === 'owed' ? 'owed' : 'name',
-          useCustom: data.useCustom === true,
-          pinnedIds: pinned,
-        })
+        setLoaded({ ...shown, pinnedIds: pinned, inherit: inh })
       })
       .finally(() => setLoading(false))
-  }, [entity])
+  }, [entity, scope])
+
+  function toggleInherit(next: boolean) {
+    setInherit(next)
+    // Ticking shows the whole business's defaults again; unticking starts from them.
+    if (next) { setBaseSort(accountDefaults.baseSort); setUseCustom(accountDefaults.useCustom) }
+  }
 
   // Drop the saved confirmation as soon as anything saveable changes again, so it
   // never lingers next to edits it does not cover.
-  useEffect(() => { setDone('') }, [baseSort, useCustom, pinnedIds])
+  useEffect(() => { setDone('') }, [baseSort, useCustom, pinnedIds, inherit])
+
+  const defaultsLocked = !!scope && inherit
 
   const hasChanges = useMemo(() => (
+    inherit !== loaded.inherit ||
     baseSort !== loaded.baseSort ||
     useCustom !== loaded.useCustom ||
     pinnedIds.length !== loaded.pinnedIds.length ||
     pinnedIds.some((id, i) => id !== loaded.pinnedIds[i])
-  ), [baseSort, useCustom, pinnedIds, loaded])
+  ), [baseSort, useCustom, pinnedIds, inherit, loaded])
 
   const byId = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows])
   const pinnedRows = useMemo(
@@ -118,10 +140,11 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
           defaultSort: baseSort,
           useCustom,
           positions,
+          ...(scope ? { branch_id: scope, inherit } : {}),
         }),
       })
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed to save') }
-      setLoaded({ baseSort, useCustom, pinnedIds })
+      setLoaded({ baseSort, useCustom, pinnedIds, inherit })
       setDone(t('tenantAdmin.sorting.saved'))
     } catch (e: any) { alert(e?.message || 'Failed to save') }
     finally { setSaving(false) }
@@ -143,6 +166,13 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
 
   return (
     <div style={{ display: 'grid', gap: 28 }}>
+      {branches.length > 1 && (
+        <div>
+          <BranchSettingPicker branches={branches} scope={scope} onScope={setScope} inherit={inherit} onInherit={toggleInherit} />
+          {scope && <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.sorting.orderShared')}</p>}
+        </div>
+      )}
+
       {/* Section 1: base sort */}
       <div>
         <div style={sectionLabel}>{t('tenantAdmin.sorting.defaultTitle')}</div>
@@ -151,11 +181,11 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
         </p>
         <div style={{ display: 'grid', gap: 10 }}>
           <label style={radioRow}>
-            <input type="radio" name={`baseSort-${entity}`} checked={baseSort === 'name'} onChange={() => setBaseSort('name')} style={{ width: 18, height: 18 }} />
+            <input type="radio" name={`baseSort-${entity}`} checked={baseSort === 'name'} disabled={defaultsLocked} onChange={() => setBaseSort('name')} style={{ width: 18, height: 18 }} />
             {isPartner ? t('partners.sortName') : t('customers.sortName')}
           </label>
           <label style={radioRow}>
-            <input type="radio" name={`baseSort-${entity}`} checked={baseSort === 'owed'} onChange={() => setBaseSort('owed')} style={{ width: 18, height: 18 }} />
+            <input type="radio" name={`baseSort-${entity}`} checked={baseSort === 'owed'} disabled={defaultsLocked} onChange={() => setBaseSort('owed')} style={{ width: 18, height: 18 }} />
             {isPartner ? t('partners.sortOwed') : t('customers.sortOwed')}
           </label>
         </div>
@@ -167,7 +197,7 @@ export default function SortingSettings({ entity }: { entity: Entity }) {
       <div>
         <div style={sectionLabel}>{t('tenantAdmin.sorting.customTitle')}</div>
         <label style={{ ...radioRow, alignItems: 'flex-start', marginBottom: 14 }}>
-          <input type="checkbox" checked={useCustom} onChange={e => setUseCustom(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0 }} />
+          <input type="checkbox" checked={useCustom} disabled={defaultsLocked} onChange={e => setUseCustom(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0 }} />
           <span>
             {t('tenantAdmin.sorting.useCustom')}
             <span className="helper" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>
