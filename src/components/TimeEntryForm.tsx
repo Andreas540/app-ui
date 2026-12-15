@@ -95,6 +95,9 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
   // Set once the times or note are typed in after a date change, so the stored
   // shift arriving late does not overwrite what was just entered.
   const touchedRef = useRef(false)
+  // Set while the fields hold another date's stored shift, so picking a date with
+  // no shift resets them to 08:00-17:00 instead of carrying that shift over.
+  const prefilledRef = useRef(false)
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -128,13 +131,24 @@ export function TimeEntryForm({ employeeId, entry, defaultDate, breakOptions, on
     }
   }
 
-  /** A date with no shift leaves the fields alone: the form is creating one. */
+  /**
+   * A date with no shift leaves what was typed alone (the form is creating one), but
+   * resets another date's stored shift to 08:00-17:00.
+   */
   async function loadDayEntry(token: number) {
     try {
       const res = await fetch(`${apiBase()}/api/time-entries?${dayQuery()}`, { headers: getAuthHeaders() })
       if (!res.ok) throw new Error(String(res.status))
       const rows: EditableEntry[] = await res.json()
-      if (token !== dayRequestRef.current || rows.length === 0 || touchedRef.current) return
+      if (token !== dayRequestRef.current || touchedRef.current) return
+      if (rows.length === 0) {
+        if (prefilledRef.current) {
+          prefilledRef.current = false
+          setStartTime('08:00'); setEndTime('17:00'); setEndNextDay(false); setNotes('')
+        }
+        return
+      }
+      prefilledRef.current = true
       setStartTime(rows[0].start_time || '')
       setEndTime(rows[0].end_time || '')
       setEndNextDay(isOvernight(rows[0].start_time, rows[0].end_time))
