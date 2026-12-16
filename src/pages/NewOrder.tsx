@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Person, type Product, getAuthHeaders } from '../lib/api'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 import { buildGroupOptions, optLabel } from '../lib/productOptions'
 import { useCurrency } from '../lib/useCurrency'
 import { todayYMD } from '../lib/time'
@@ -355,6 +357,8 @@ export default function NewOrder() {
   }
 
   const person = useMemo(() => people.find(p => p.id === entityId), [people, entityId])
+  // Branch field: shown with several branches in view, pre-filled with the customer's
+  const branch = useBranchChoice({ customerBranchId: person?.branch_id ?? null })
 
   // Order totals
   const totalOrderValue = useMemo(() => {
@@ -512,6 +516,8 @@ export default function NewOrder() {
           </div>
         )}
       </div>
+
+      <BranchField choice={branch} />
 
       {/* Search customer | Order date — 50/50 */}
       <div className="row row-2col-mobile" style={{ marginTop: 12 }}>
@@ -920,9 +926,12 @@ export default function NewOrder() {
           if (productCostStr.trim()) { const p = parseAmount(productCostStr); if (Number.isFinite(p) && p > 0) productCostToSend = p }
           if (shippingCostStr.trim()) { const p = parseAmount(shippingCostStr); if (Number.isFinite(p) && p >= 0) shippingCostToSend = p }
 
+          if (branch.missing) { alert(t('branchView.required')); return }
+
           try {
             const base = API_BASE
             const body: any = {
+              branch_id: branch.branchId ?? undefined,
               customer_id: person.id,
               date: orderDate,
               delivered,
@@ -973,7 +982,8 @@ export default function NewOrder() {
             setProductCostStr(''); setShippingCostStr(''); setExcludeFromRevenue(false)
             setShowMoreFields(false)
           } catch (e: any) {
-            alert(e?.message || t('payments.alertSaveFailed'))
+            const branchKey = branchErrorKey(e?.message)
+            alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
           }
         }} style={{ height: CONTROL_H }}>{t('orders.saveOrder')}</button>
 

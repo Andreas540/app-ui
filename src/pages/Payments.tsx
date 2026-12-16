@@ -30,6 +30,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
 import { BRANCH_VIEW_EVENT, branchErrorKey } from '../lib/branchView'
+import { BranchField, useBranchChoice } from '../components/BranchField'
 
 type CustomerLite = { id: string; name: string; customer_type?: 'BLV' | 'Direct' | 'Partner' }
 type PartnerLite = { id: string; name: string }
@@ -75,7 +76,7 @@ export default function Payments() {
   // Payment on account: the customer's branches (own + ordered from). The field
   // shows only with more than one; a payment for an order follows the order.
   const [payBranches, setPayBranches] = useState<{ id: string; name: string }[]>([])
-  const [payBranchId, setPayBranchId] = useState('')
+  const [payBranchDefault, setPayBranchDefault] = useState<string | null>(null)
   const [payBranchOwn, setPayBranchOwn] = useState<string | null>(null)
   const [payBranchesFor, setPayBranchesFor] = useState('')
   const preselectedOrderIdRef = useRef('')
@@ -197,18 +198,22 @@ useEffect(() => {
 
   // Fetch available store credit whenever selected customer changes
   useEffect(() => {
-    setPayBranches([]); setPayBranchId(''); setPayBranchesFor('')
+    setPayBranches([]); setPayBranchDefault(null); setPayBranchesFor('')
     if (!entityId) return
     let stale = false
     const load = () => getPaymentBranchOptions(entityId)
-      .then(r => { if (!stale) { setPayBranches(r.options); setPayBranchId(r.default || ''); setPayBranchOwn(r.own); setPayBranchesFor(entityId) } })
+      .then(r => { if (!stale) { setPayBranches(r.options); setPayBranchDefault(r.default); setPayBranchOwn(r.own); setPayBranchesFor(entityId) } })
       .catch(() => { /* the server applies the same default */ })
     load()
     // The default follows the branch in view
     window.addEventListener(BRANCH_VIEW_EVENT, load)
     return () => { stale = true; window.removeEventListener(BRANCH_VIEW_EVENT, load) }
   }, [entityId])
-  const showPayBranch = payBranches.length > 1 && !selectedOrderId && payBranchesFor === entityId
+  const payBranch = useBranchChoice({
+    options: !selectedOrderId && payBranchesFor === entityId ? payBranches : [],
+    defaultId: payBranchDefault,
+    customerBranchId: payBranchOwn,
+  })
 
   useEffect(() => {
     if (!entityId) { setAvailableStoreCredit(0); return }
@@ -452,7 +457,7 @@ useEffect(() => {
       return
     }
 
-    if (showPayBranch && !payBranchId) { alert(t('branchView.required')); return }
+    if (payBranch.missing) { alert(t('branchView.required')); return }
 
     if (isStoreCredit && amountNum > availableStoreCredit) {
       alert(`Store credit available: ${fmtMoney(availableStoreCredit)}. Cannot redeem more than available balance.`)
@@ -468,7 +473,7 @@ useEffect(() => {
         payment_date: date,
         notes: notes.trim() || null,
         order_id: selectedOrderId || null,
-        branch_id: showPayBranch ? payBranchId : null,
+        branch_id: payBranch.branchId,
       })
 
       // 2) If Partner credit, also save a partner payment (type Other, note prefixed)
@@ -679,21 +684,9 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
             </div>
           )}
 
-          {showPayBranch && (
-            <div className="row" style={{ marginTop: 12 }}>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label>{t('branchView.field')}</label>
-                <select value={payBranchId} onChange={e => setPayBranchId(e.target.value)} style={{ height: CONTROL_H }}>
-                  {!payBranchId && <option value="">{t('branchView.choose')}</option>}
-                  {payBranches.map(b => (
-                    <option key={b.id} value={b.id}>
-                      {b.id === payBranchOwn ? t('branchView.customersBranch', { name: b.name }) : b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
+          {/* Payment on account: the customer's branches (follows the customer, so it
+              sits after the customer and order, not first like other forms) */}
+          <BranchField choice={payBranch} />
 
           <div className="row row-2col-mobile" style={{marginTop:12}}>
             <div>

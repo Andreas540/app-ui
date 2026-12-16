@@ -679,6 +679,15 @@ input[type="number"]::-webkit-inner-spin-button {
   gap: 12px;
 }
 
+/* The Branch field on create forms (components/BranchField.tsx): always the
+   form's first field, full width, a normal label and select. Shown only when
+   several branches are in view. Empty = must be chosen: the prompt reads muted,
+   like a placeholder, until a branch is picked. */
+.branch-field { margin-top: 12px; }
+.branch-field select.branch-field__empty { color: var(--muted); }
+.branch-field select.branch-field__empty option { color: var(--text); }
+.branch-field select:disabled { opacity: 0.7; cursor: default; }
+
 /* 3-column row that collapses to product-full-width + qty/price 2-col on mobile */
 .row-3col {
   display: grid;

@@ -54,9 +54,11 @@ export async function handler(event) {
     const TENANT_ID = authz.tenantId;
     console.log('🟢 Loading bootstrap for tenant:', TENANT_ID)
 
-    // Customers: we need customer_type here (NOT the old 'type')
+    // Customers: we need customer_type here (NOT the old 'type'), and the branch
+    // (create forms pre-fill their Branch field with it).
+    await sql`ALTER TABLE customers ADD COLUMN IF NOT EXISTS branch_id UUID`.catch(() => {})
     const customers = await sql`
-      SELECT id, name, customer_type
+      SELECT id, name, customer_type, branch_id
       FROM customers
       WHERE tenant_id = ${TENANT_ID}
         AND NOT EXISTS (
