@@ -412,6 +412,19 @@ Step 2 therefore makes these references deferrable (`DEFERRABLE INITIALLY IMMEDI
 3. The merge, in one transaction with the branch references deferred.
 4. The nightly audit and the reports checked straight after.
 
+### BLV JERSEY into BLV Miami (decided 2026-12-16, Andreas)
+
+BLV JERSEY becomes a branch of BLV Miami, intact; to users it is one account with two branches, Miami and Jersey. Afterwards customers, employees and suppliers are re-homed one by one with the move tool, so the merge itself classifies nothing.
+
+What BLV JERSEY holds (production, 2026-12-16): 17 employees, 237 time entries, 170 breaks, 31 salary history rows, 78 employee page sessions, 5 job titles, 2 cash entries, 2 524 activity log rows, 2 user memberships, 4 module quotas, 1 branch (its product rows are ignored, Andreas). Everything else is empty.
+
+- **Move, don't copy.** Every Jersey row already carries Jersey's only branch (db/93). The merge moves that branch row and every row on it to Miami's account in one transaction (branch references deferred, checked at commit): ids unchanged, nothing rewritten. Check after: no rows left under BLV JERSEY; every moved row's branch belongs to Miami.
+- **Archive:** a database snapshot right before, and the emptied BLV JERSEY account kept, deactivated.
+- **Join, not move:** job titles join Miami's list by name; module quotas stay with BLV JERSEY (Miami's apply).
+- **Settings:** Jersey's breaks, theme and timezone become the Jersey branch's own values; account-wide values (currency, language, locale) are compared with Miami's first.
+- **Employee codes** may clash with Miami's: renumber or prefix. **Employees' time-entry links** are signed for BLV JERSEY: re-send (17 employees) or keep the old links working.
+- **Access stays as it is:** the 2 users keep exactly their Jersey features, now on the Jersey branch; anyone in both accounts keeps each account's features on that branch. This needs **feature access per branch per person** (new), and with several branches in view a page shows data only from the branches where the person has that page's feature. It depends on every page following the selector (the remaining-pages pass).
+
 ## Enforcement and verification
 
 Branch is a second filter needing the same discipline `tenant_id` needs. The account filter is currently written out by hand at every query site — 728 of them across 125 function files (2026-12-14) — and it has held up, but it has held up on discipline rather than on structure. Repeating that for a second dimension is the main avoidable mistake available here.
