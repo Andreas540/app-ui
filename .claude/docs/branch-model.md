@@ -245,6 +245,8 @@ Three ways that can go, and only one is safe:
 
 **Built 2026-12-15: the server rule** (`branchForCreate` in `scope.mjs`). A new record with no parent goes to the branch the form names, if the user may see it; otherwise the branch in view (the account's only branch, the one picked in the selector, or the user's only branch); otherwise the save is refused with `BRANCH_REQUIRED`. There is no home branch per user (Andreas, 2026-12-15), so nothing falls back to one. The Branch field shows exactly when several branches are in view, so a refusal means a create path that does not send the field yet.
 
+**Decided 2026-12-15 (Andreas): what the Branch field starts with.** It shows only when several branches are in view. A record tied to a customer (an order, a booking) starts with the customer's own branch, and can be changed; a payment on account follows its own rule above. A record with nothing to go on (a new customer, employee, cost, supplier payment, supply order) starts empty and must be chosen: a pre-filled "first branch" would be the silent default option 1 warns against. When editing, the field shows the record's branch read-only; moving a record to another branch is a separate decision.
+
 ### `branch_id` must be NOT NULL
 
 This is what makes option 1 impossible by accident rather than merely discouraged. A nullable `branch_id` eventually produces records that appear in the group total but in no branch view at all — rows that are invisible in exactly the place someone would look for them, and that no branch report will ever surface. Nullable during the backfill, `NOT NULL` immediately after it completes.

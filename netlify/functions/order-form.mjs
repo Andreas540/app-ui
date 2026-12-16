@@ -168,13 +168,16 @@ async function submitForm(event) {
 
     // Verify customer belongs to tenant
     const customerRows = await sql`
-      SELECT id, name, email FROM customers
+      SELECT id, name, email, branch_id FROM customers
       WHERE id        = ${verified.customerId}::uuid
         AND tenant_id = ${verified.tenantId}::uuid
       LIMIT 1
     `
     if (customerRows.length === 0) return cors(404, { error: 'Customer not found' })
     const customerName = customerRows[0].name
+    // An order from the customer's personal form goes to the customer's own branch
+    // (decided 2026-12-15, .claude/docs/branch-model.md).
+    const branchId = customerRows[0].branch_id
 
     // Next order number per-tenant
     const nextNo = await sql`
@@ -184,16 +187,17 @@ async function submitForm(event) {
     `
     const orderNo = Number(nextNo[0].n) || 1
 
-    const tzRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${verified.tenantId}::uuid LIMIT 1`.catch(() => [])
-    const tz    = tzRows[0]?.default_timezone || 'UTC'
+    const tzRows = await sql`SELECT tz_for(${verified.tenantId}::uuid, ${branchId}::uuid) AS tz`.catch(() => [])
+    const tz    = tzRows[0]?.tz || 'UTC'
     const today = new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)
     const notes = body.notes ? `From customer: ${String(body.notes).trim()}` : null
 
     // Create order header
     const hdr = await sql`
-      INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
+      INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
       VALUES (
         ${verified.tenantId}::uuid,
+        ${branchId}::uuid,
         ${verified.customerId}::uuid,
         ${orderNo},
         ${today},

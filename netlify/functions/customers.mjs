@@ -1,7 +1,7 @@
 // netlify/functions/customers.mjs
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchInView } from './utils/scope.mjs'
+import { branchForCreate, branchInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -196,12 +196,16 @@ console.log('Creating customer for tenant:', tenantId);
       ship = n;
     }
 
+    // The customer's branch: the form's Branch field, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     const ins = await sql`
       INSERT INTO customers (
-        tenant_id, name, customer_type, shipping_cost, company_name,
+        tenant_id, branch_id, name, customer_type, shipping_cost, company_name,
         phone, email, address1, address2, city, state, postal_code, country
       ) VALUES (
-        ${tenantId}, ${name.trim()}, ${customer_type}, ${ship}, ${company_name ?? null},
+        ${tenantId}, ${branch.branchId}, ${name.trim()}, ${customer_type}, ${ship}, ${company_name ?? null},
         ${phone ?? null}, ${email ?? null}, ${address1 ?? null}, ${address2 ?? null},
         ${city ?? null}, ${state ?? null}, ${postal_code ?? null}, ${country ?? null}
       )

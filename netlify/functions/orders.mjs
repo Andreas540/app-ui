@@ -1,6 +1,7 @@
 // netlify/functions/orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
 
 export async function handler(event) {
@@ -175,6 +176,10 @@ const TENANT_ID = authz.tenantId;
       return cors(400, { error: 'Missing fields: customer_id, date' });
     }
 
+    // The order's branch: the form's Branch field, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     // Validate each item
     const validatedItems = [];
     for (const item of rawItems) {
@@ -234,12 +239,12 @@ const TENANT_ID = authz.tenantId;
 
     const hdr = await sql`
       INSERT INTO orders (
-        tenant_id, customer_id, order_no, order_date,
+        tenant_id, branch_id, customer_id, order_no, order_date,
         delivered, delivered_quantity, delivered_at, due_date,
         discount, notes, product_cost, shipping_cost, exclude_from_revenue
       )
       VALUES (
-        ${TENANT_ID}, ${customer_id}, ${orderNo}, ${date},
+        ${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${orderNo}, ${date},
         ${!!delivered}, ${deliveredQty}, ${delivered ? (delivered_at || null) : null}, ${due_date || null},
         ${discount ?? 0}, ${notes || null}, ${productCostNum}, ${shippingCostNum},
         ${exclude_from_revenue === true}
