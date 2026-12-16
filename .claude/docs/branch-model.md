@@ -234,7 +234,7 @@ The setting has a knock-on that is easy to miss: **in branch-scoped mode the cro
 - **Stock may stay behind** (Andreas: inventory may always have been handled by the original branch, and moving it later would wreck the receiving branch's inventory figures). A stock movement in another branch than its order means "fulfilled from that branch's warehouse": the stock tables are the one place a record's branch may differ from its parent's (any branch of the same account). Step 4's checks treat it so; everywhere else a mismatch is an error.
 - **Safety:** a per-table preview before confirming; one transaction that runs the step 4 checks on everything it touched and undoes the whole move if anything does not add up.
 
-Open when built: moved orders' numbers (proposed: renumber into the target series, keep the old number stored and searchable, "J204, was D115"). Order: step 4 (with the stock exception) first, then the move tool, before the account merge.
+**Moved orders' numbers (decided 2026-12-16, Andreas):** a moved order is renumbered into the receiving branch's series (J204); its old number is stored, shown small ("was M115") and found by search, so old receipts and conversations can be traced. Order: step 4 (with the stock exception) first, then the move tool, before the account merge.
 
 ### The rule that makes moves safe
 
