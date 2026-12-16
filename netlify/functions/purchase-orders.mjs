@@ -1,6 +1,7 @@
 // netlify/functions/purchase-orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 
@@ -216,10 +217,15 @@ async function create(event) {
   await sql`ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS doc_data TEXT`.catch(() => {})
   await sql`ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS doc_name TEXT`.catch(() => {})
 
+  // The PO's branch: the form's, else the branch in view.
+  const branch = await branchForCreate(sql, authz, event, body.branch_id)
+  if (branch.error) return cors(branch.status, { error: branch.error })
+
   const [po] = await sql`
-    INSERT INTO purchase_orders (tenant_id, po_number, po_type, supplier_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
+    INSERT INTO purchase_orders (tenant_id, branch_id, po_number, po_type, supplier_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
     VALUES (
       ${authz.tenantId},
+      ${branch.branchId},
       ${po_number.trim()},
       'outbound',
       ${supplier_id || null},

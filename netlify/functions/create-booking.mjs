@@ -3,6 +3,7 @@
 // Creates a manual booking (not from SimplyBook) with linked order + order_item.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchFromParent } from './utils/scope.mjs'
 import { localToUtc } from './utils/tz.mjs'
 
 export async function handler(event) {
@@ -59,9 +60,14 @@ async function createBooking(event) {
     const price = total_amount != null ? Number(total_amount) : Number(svc.price_amount ?? 0)
     const currency = svc.currency || 'USD'
 
-    // Fetch tenant timezone
-    const tzRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${TENANT_ID} LIMIT 1`
-    const tz = tzRows[0]?.default_timezone || 'UTC'
+    // The booking's branch: the order it is attached to, else the form's, else the
+    // branch in view. A new order for it takes the same branch.
+    const branch = await branchFromParent(sql, authz, event, body.branch_id, 'orders', link_order_id || null)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
+    // The branch's timezone (the account's when it has none of its own)
+    const tzRows = await sql`SELECT tz_for(${TENANT_ID}::uuid, ${branch.branchId}::uuid) AS tz`
+    const tz = tzRows[0]?.tz || 'UTC'
 
     // Convert local date+time to UTC
     // We treat date+start_time as being in the tenant's timezone
@@ -76,13 +82,13 @@ async function createBooking(event) {
     // Insert booking
     const bkRow = await sql`
       INSERT INTO bookings (
-        tenant_id, customer_id, service_id,
+        tenant_id, branch_id, customer_id, service_id,
         booking_status, payment_status,
         start_at, end_at,
         participant_count, total_amount, currency,
         notes
       ) VALUES (
-        ${TENANT_ID}, ${customer_id}, ${service_id},
+        ${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${service_id},
         'confirmed', ${paymentStatus},
         ${startAt.toISOString()}, ${endAt.toISOString()},
         1, ${price}, ${currency},
@@ -120,8 +126,8 @@ async function createBooking(event) {
         RETURNING last_order_no
       `
       const orderRow = await sql`
-        INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
-        VALUES (${TENANT_ID}, ${customer_id}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)}, FALSE, ${bookingId})
+        INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, booking_id)
+        VALUES (${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)}, FALSE, ${bookingId})
         RETURNING id
       `
       orderId = orderRow[0].id

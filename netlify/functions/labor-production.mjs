@@ -1,6 +1,7 @@
 // netlify/functions/labor-production.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate, branchInView } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -38,6 +39,9 @@ async function getLaborProduction(event) {
     let rows = []
 
     if (date) {
+      // A production day belongs to one branch: with one in view, only its rows
+      // (the rows the save below rewrites). Several in view: every branch's.
+      const dayBranch = await branchInView(sql, authz, event)
       // Single date query
       rows = await sql`
         SELECT 
@@ -56,6 +60,7 @@ async function getLaborProduction(event) {
         LEFT JOIN products p ON p.id = lp.product_id
         WHERE lp.tenant_id = ${TENANT_ID}
           AND lp.date = ${date}
+          AND (${dayBranch}::uuid IS NULL OR lp.branch_id = ${dayBranch}::uuid)
         ORDER BY p.name
       `
     } else if (from || to) {
@@ -141,6 +146,10 @@ async function saveLaborProduction(event) {
     const body = JSON.parse(event.body || '{}')
     const { date, no_of_employees, total_hours, products, notes } = body
 
+    // New production rows go to the form's branch, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
     // Validation
     if (!date) {
       return cors(400, { error: 'date is required' })
@@ -205,6 +214,7 @@ async function saveLaborProduction(event) {
                 notes           = ${notes || null}
             WHERE id = ${prod.id}
               AND tenant_id = ${TENANT_ID}
+              AND branch_id IS NOT DISTINCT FROM ${branch.branchId}::uuid
               AND date = ${date}
             RETURNING id
           `
@@ -214,11 +224,11 @@ async function saveLaborProduction(event) {
           // Insert a new batch row (also fallback if UPDATE matched nothing)
           const rows = await sql`
             INSERT INTO labor_production (
-              tenant_id, date, no_of_employees, total_hours,
+              tenant_id, branch_id, date, no_of_employees, total_hours,
               product_id, qty_produced, registered_by, notes
             )
             VALUES (
-              ${TENANT_ID}, ${date}, ${numEmployees}, ${numHours},
+              ${TENANT_ID}, ${branch.branchId}, ${date}, ${numEmployees}, ${numHours},
               ${product_id}, ${qty}, ${userName}, ${notes || null}
             )
             RETURNING id
@@ -282,6 +292,7 @@ async function saveLaborProduction(event) {
       const removed = await sql`
         DELETE FROM labor_production
         WHERE tenant_id = ${TENANT_ID}
+          AND branch_id IS NOT DISTINCT FROM ${branch.branchId}::uuid
           AND date = ${date}
           AND NOT (id = ANY(${persistedRowIds}))
         RETURNING id
@@ -304,6 +315,7 @@ async function saveLaborProduction(event) {
             total_hours     = ${numHours},
             notes           = ${notes || null}
         WHERE tenant_id = ${TENANT_ID}
+          AND branch_id IS NOT DISTINCT FROM ${branch.branchId}::uuid
           AND date      = ${date}
           AND product_id IS NULL
         RETURNING id
@@ -311,11 +323,11 @@ async function saveLaborProduction(event) {
       if (updated.length === 0) {
         await sql`
           INSERT INTO labor_production (
-            tenant_id, date, no_of_employees, total_hours,
+            tenant_id, branch_id, date, no_of_employees, total_hours,
             product_id, qty_produced, registered_by, notes
           )
           VALUES (
-            ${TENANT_ID}, ${date}, ${numEmployees}, ${numHours},
+            ${TENANT_ID}, ${branch.branchId}, ${date}, ${numEmployees}, ${numHours},
             NULL, NULL, ${userName}, ${notes || null}
           )
         `
@@ -324,6 +336,7 @@ async function saveLaborProduction(event) {
       await sql`
         DELETE FROM labor_production
         WHERE tenant_id = ${TENANT_ID} AND date = ${date} AND product_id IS NOT NULL
+          AND branch_id IS NOT DISTINCT FROM ${branch.branchId}::uuid
       `
     }
 
@@ -356,9 +369,14 @@ async function deleteLaborProduction(event) {
       return cors(400, { error: 'date parameter is required' })
     }
 
+    // One branch's day: the branch named (?branch_id=), else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, params.get('branch_id'))
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
     const deleted = await sql`
       DELETE FROM labor_production
       WHERE tenant_id = ${TENANT_ID} AND date = ${date}
+        AND branch_id IS NOT DISTINCT FROM ${branch.branchId}::uuid
       RETURNING id
     `
     if (deleted.length > 0) {
