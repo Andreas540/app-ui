@@ -175,7 +175,7 @@ files.
 
 **Pending for production:**
 - `db/102_branch_from_parent.sql` — 28 tables take a new row's branch from its parent (payment from its order, time entry from its employee, …) before falling back to the account's only branch. Database only; no code depends on it yet, and with one branch nothing changes. Applied to staging 2026-12-15 (check: inheriting 28).
-- `db/103_customer_type_from_label.sql` — customers whose type holds the account's direct-customer label (e.g. 'Demo') get 'Direct' (or 'BLV' where the account uses it), so lists that filter on type (Payments) show them again. The forms that saved the label are fixed in the same commit. Not yet applied to staging.
+- `db/103_customer_type_from_label.sql` — customers whose type holds the account's direct-customer label (e.g. 'Demo') get 'Direct' (or 'BLV' where the account uses it), so lists that filter on type (Payments) show them again. The forms that saved the label are fixed in the same commit. Applied to staging 2026-12-16 (check: label_types 0).
 
 **Applied to production:**
 - Believed current through `db/101_booking_page_per_branch.sql`.
