@@ -39,9 +39,18 @@ async function getLaborProduction(event) {
     let rows = []
 
     if (date) {
-      // A production day belongs to one branch: with one in view, only its rows
-      // (the rows the save below rewrites). Several in view: every branch's.
-      const dayBranch = await branchInView(sql, authz, event)
+      // A production day belongs to one branch: the one the page names
+      // (?branch_id=, its Branch field), else the one in view, and only its rows
+      // (the rows the save below rewrites). Several in view and none named: every
+      // branch's, read-only until a branch is chosen.
+      let dayBranch = null
+      if (params.get('branch_id')) {
+        const named = await branchForCreate(sql, authz, event, params.get('branch_id'))
+        if (named.error) return cors(named.status, { error: named.error })
+        dayBranch = named.branchId
+      } else {
+        dayBranch = await branchInView(sql, authz, event)
+      }
       // Single date query
       rows = await sql`
         SELECT 

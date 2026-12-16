@@ -5,6 +5,8 @@ import { getCostCategories, getCostTypes, createCost, updateCost, deleteCost } f
 import SearchCostsCard from '../components/SearchCostsCard';
 import { useCurrency } from '../lib/useCurrency';
 import { DateInput } from '../components/DateInput';
+import { BranchField, useBranchChoice } from '../components/BranchField';
+import { branchErrorKey } from '../lib/branchView';
 
 interface RecurringDetails {
   recur_kind: 'monthly' | 'weekly' | 'yearly';
@@ -21,6 +23,8 @@ const NewCost = () => {
   
   // Edit state
   const [editingCostId, setEditingCostId] = useState<number | string | null>(null);
+  // Branch field for a new cost (empty and required); not shown while editing one
+  const branch = useBranchChoice({ options: editingCostId !== null ? [] : null });
   const [editingCostType, setEditingCostType] = useState<'recurring' | 'non-recurring' | null>(null);
   const [pendingCostTypeValue, setPendingCostTypeValue] = useState<string | null>(null);
   
@@ -341,6 +345,7 @@ const NewCost = () => {
   const handleSave = async () => {
     setError('');
     if (!validateForm()) return;
+    if (!editingCostId && branch.missing) { setError(t('branchView.required')); return; }
 
     setLoading(true);
     try {
@@ -372,7 +377,7 @@ const NewCost = () => {
         alert(t('costs.updated'));
       } else {
         // Create new cost
-        await createCost(costData);
+        await createCost({ ...costData, branch_id: branch.branchId ?? undefined });
         alert(t('costs.saved'));
       }
 
@@ -381,7 +386,8 @@ const NewCost = () => {
       setRefreshKey(k => k + 1);
     } catch (err: any) {
       console.error('Error saving cost:', err);
-      setError(err.message || t('costs.failedSave'));
+      const key = branchErrorKey(err?.message);
+      setError(key ? t(key) : (err.message || t('costs.failedSave')));
     } finally {
       setLoading(false);
     }
@@ -445,6 +451,8 @@ const NewCost = () => {
             {error}
           </div>
         )}
+
+        {branch.shown && <div style={{ marginTop: -12, marginBottom: 12 }}><BranchField choice={branch} /></div>}
 
         {/* Business/Private Selection */}
         <div style={{ display: 'flex', gap: 24, marginBottom: 12 }}>

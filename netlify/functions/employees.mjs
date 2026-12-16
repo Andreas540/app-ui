@@ -114,7 +114,7 @@ async function getEmployees(event) {
       rows = await sql`
         SELECT id, name, email, employee_code,
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
-               hour_salary, active, notes, language, external_pages, created_at, updated_at
+               hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = TRUE
         ORDER BY name
@@ -123,7 +123,7 @@ async function getEmployees(event) {
       rows = await sql`
         SELECT id, name, email, employee_code,
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
-               hour_salary, active, notes, language, external_pages, created_at, updated_at
+               hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = FALSE
         ORDER BY name
@@ -132,7 +132,7 @@ async function getEmployees(event) {
       rows = await sql`
         SELECT id, name, email, employee_code,
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
-               hour_salary, active, notes, language, external_pages, created_at, updated_at
+               hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID}
         ORDER BY active DESC, name

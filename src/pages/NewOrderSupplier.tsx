@@ -10,6 +10,8 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import SearchOrdersCard from '../components/SearchOrdersCard'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 type Supplier = { id: string; name: string }
 type Product  = { id: string; name: string; category: string; variant?: string | null; sku?: string | null; product_category?: string | null }
@@ -44,6 +46,8 @@ export default function NewOrderSupplier() {
   const [pos,       setPos]       = useState<PurchaseOrder[]>([])
   const [loading,   setLoading]   = useState(true)
   const [saving,    setSaving]    = useState(false)
+  // Branch field: suppliers are shared, so empty and required with several in view
+  const branch = useBranchChoice()
   const [err,       setErr]       = useState<string | null>(null)
   const [formOpen,  setFormOpen]  = useState(() => searchParams.get('expand') === '1')
 
@@ -184,6 +188,7 @@ export default function NewOrderSupplier() {
 
   async function handleSave() {
     if (!canSave) { alert(t('supplierOrders.alertCanSave')); return }
+    if (branch.missing) { alert(t('branchView.required')); return }
     try {
       setSaving(true)
       const base = API_BASE
@@ -199,6 +204,7 @@ export default function NewOrderSupplier() {
         }))
 
       const body = {
+        branch_id: branch.branchId ?? undefined,
         supplier_id: supplierId,
         delivered, received, in_customs: inCustoms,
         order_date: orderDate || null,
@@ -220,7 +226,8 @@ export default function NewOrderSupplier() {
       alert(t('supplierOrders.saved'))
       navigate('/suppliers')
     } catch (e:any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      const key = branchErrorKey(e?.message)
+      alert(key ? t(key) : (e?.message || t('payments.alertSaveFailed')))
     } finally {
       setSaving(false)
     }
@@ -249,6 +256,8 @@ export default function NewOrderSupplier() {
       {err && <p style={{ color:'var(--color-error)' }}>{t('error')} {err}</p>}
       {loading ? <p>{t('loading')}</p> : (
         <>
+          <BranchField choice={branch} />
+
           {/* Supplier row (stacks on mobile) */}
           <div className="row" style={{ marginTop: 12 }}>
             <div style={{ width: '100%' }}>

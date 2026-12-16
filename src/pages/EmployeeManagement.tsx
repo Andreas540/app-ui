@@ -10,6 +10,8 @@ import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_LANGUAGES, getNewEmployeeLanguage, type EmployeeLanguage, EMPLOYEE_PAGES, getEmployeePageDefaults, employeePagesOf, type EmployeePages } from '../lib/tenantConfig'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 type Employee = {
   id: string
@@ -24,6 +26,8 @@ type Employee = {
   external_pages?: Partial<EmployeePages> | null
   active: boolean
   notes: string | null
+  /** Home branch: the employee's time entries follow it. */
+  branch_id?: string | null
   created_at: string
   updated_at: string
 }
@@ -60,6 +64,9 @@ export default function EmployeeManagement() {
   // Form state
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // Branch field: a new employee's home branch (empty and required); read-only when editing
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null)
+  const branch = useBranchChoice({ current: editingId ? (editingBranchId ?? '') : null })
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [employeeCode, setEmployeeCode] = useState('')
@@ -271,6 +278,7 @@ export default function EmployeeManagement() {
 
   function handleEdit(employee: Employee) {
     setEditingId(employee.id)
+    setEditingBranchId(employee.branch_id ?? null)
     setName(safeString(employee.name))
     setEmail(safeString(employee.email))
     setEmployeeCode(safeString(employee.employee_code))
@@ -314,6 +322,7 @@ export default function EmployeeManagement() {
     alert(t('employees.selectDate'))
     return
   }
+  if (!editingId && branch.missing) { alert(t('branchView.required')); return }
 
   try {
     const base = API_BASE
@@ -324,6 +333,7 @@ export default function EmployeeManagement() {
       headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
       body: JSON.stringify({
         id: editingId,
+        branch_id: editingId ? undefined : (branch.branchId ?? undefined),
         name: name.trim(),
         job_title: jobTitle.trim() || null,
         email: email.trim() || null,
@@ -371,7 +381,8 @@ export default function EmployeeManagement() {
     handleCancel()
     await loadEmployees()
   } catch (e: any) {
-    alert(e?.message || t('employees.saveFailed'))
+    const key = branchErrorKey(e?.message)
+    alert(key ? t(key) : (e?.message || t('employees.saveFailed')))
   }
 }
 
@@ -537,6 +548,8 @@ export default function EmployeeManagement() {
           <h4 style={{ margin: '0 0 16px 0', fontSize: 16 }}>
             {editingId ? t('employees.editEmployee') : t('employees.newEmployee')}
           </h4>
+
+          {branch.shown && <div style={{ marginTop: -12, marginBottom: 12 }}><BranchField choice={branch} /></div>}
 
           {/* Row 1: Name + Role (50/50) */}
           <div className="row row-2col-mobile">

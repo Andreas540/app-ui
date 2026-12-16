@@ -104,9 +104,11 @@ async function create(event) {
     const [row] = await sql`
       INSERT INTO payments (tenant_id, branch_id, customer_id, payment_type, amount, payment_date, notes, order_id)
       VALUES (${TENANT_ID}, ${branchId}, ${customer_id}, ${payment_type}, ${amountNum}, ${payment_date}, ${notes}, ${order_id})
-      RETURNING id
+      RETURNING id, branch_id
     `;
-    return cors(200, { ok: true, id: row.id });
+    // branch_id: where it landed (an order payment: the order's), so a linked
+    // record saved next (a partner credit) can go to the same branch
+    return cors(200, { ok: true, id: row.id, branch_id: row.branch_id });
   } catch (e) {
     console.error(e);
     return cors(500, { error: String(e?.message || e) });

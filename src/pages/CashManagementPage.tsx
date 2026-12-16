@@ -6,6 +6,8 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 interface CashUser { id: string; name: string }
 type TxType = 'cash_pickup' | 'salary' | 'expense' | 'remittance'
@@ -223,11 +225,15 @@ export default function CashManagementPage() {
   const ingoingSurplus   = ingoing - remittancesBefore
   const owedToEmployer   = ingoingSurplus + netPeriod - remittancePeriod
 
+  // Branch field on a new entry: empty and required with several branches in view
+  const branch = useBranchChoice()
+
   /** Alerts the server's reason and returns false when a write was refused. */
   async function checkWrite(res: Response): Promise<boolean> {
     if (res.ok) return true
     const d = await res.json().catch(() => ({}))
-    alert(d.error || t('cashManagement.saveFailed'))
+    const key = branchErrorKey(d.error)
+    alert(key ? t(key) : (d.error || t('cashManagement.saveFailed')))
     return false
   }
 
@@ -235,12 +241,14 @@ export default function CashManagementPage() {
     e.preventDefault()
     const raw = parseFloat(formAmount)
     if (!raw || raw <= 0) return
+    if (branch.missing) { alert(t('branchView.required')); return }
     setSaving(true)
     try {
       const res = await fetch(`${apiBase()}/.netlify/functions/cash-transactions`, {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({
+          branch_id:        branch.branchId ?? undefined,
           user_id:          selUser,
           transaction_date: formDate,
           transaction_type: formType,
@@ -528,6 +536,7 @@ export default function CashManagementPage() {
       {/* New entry: any day of this week or last week, whatever Entries shows below */}
       <h3 className="cash-section">{t('cashManagement.newEntrySection')}</h3>
       <form onSubmit={handleAdd} style={{ marginBottom: 24 }}>
+        {branch.shown && <div style={{ marginTop: -12, marginBottom: 8 }}><BranchField choice={branch} /></div>}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
           <select
             value={formDate}

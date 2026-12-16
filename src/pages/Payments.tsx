@@ -209,6 +209,10 @@ useEffect(() => {
     window.addEventListener(BRANCH_VIEW_EVENT, load)
     return () => { stale = true; window.removeEventListener(BRANCH_VIEW_EVENT, load) }
   }, [entityId])
+  // Partner and supplier payments: for an order they follow the order (no field);
+  // otherwise empty and required with several branches in view
+  const partnerBranch = useBranchChoice({ options: selectedPartnerOrderId ? [] : null })
+  const supplierBranch = useBranchChoice({ options: selectedSupplierOrderId ? [] : null })
   const payBranch = useBranchChoice({
     options: !selectedOrderId && payBranchesFor === entityId ? payBranches : [],
     defaultId: payBranchDefault,
@@ -466,7 +470,7 @@ useEffect(() => {
 
     try {
       // 1) Save the customer payment
-      await createPayment({
+      const saved = await createPayment({
         customer_id: customer.id,
         payment_type: paymentType,
         amount: amountNum,
@@ -485,6 +489,8 @@ useEffect(() => {
           amount: amountNum,
           payment_date: date,
           notes: partnerNote,
+          // The same branch as the customer payment it credits
+          branch_id: saved.branch_id ?? null,
         })
       }
 
@@ -515,6 +521,7 @@ useEffect(() => {
       alert(t('payments.alertEnterAmountSimple'))
       return
     }
+    if (partnerBranch.missing) { alert(t('branchView.required')); return }
     try {
       await createPartnerPayment({
         partner_id: partner.id,
@@ -523,6 +530,7 @@ useEffect(() => {
         payment_date: partnerDate,
         notes: partnerNotes.trim() || null,
         order_id: selectedPartnerOrderId || null,
+        branch_id: partnerBranch.branchId,
       })
       alert(t('payments.partnerSaved'))
       const params = new URLSearchParams(location.search)
@@ -537,7 +545,8 @@ useEffect(() => {
       setPartnerNotes('')
       setSelectedPartnerOrderId('')
     } catch (e:any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      const branchKey = branchErrorKey(e?.message)
+      alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
     }
   }
 
@@ -548,6 +557,7 @@ useEffect(() => {
     alert(t('payments.alertEnterAmountSimple'))
     return
   }
+  if (supplierBranch.missing) { alert(t('branchView.required')); return }
   try {
     await createSupplierPayment({
       supplier_id: supplier.id,
@@ -556,6 +566,7 @@ useEffect(() => {
       payment_date: supplierDate,
       notes: supplierNotes.trim() || null,
       order_id: selectedSupplierOrderId || null,
+      branch_id: supplierBranch.branchId,
     })
     alert(t('payments.supplierSaved'))
     
@@ -573,7 +584,8 @@ useEffect(() => {
     setSupplierNotes('')
     setSelectedSupplierOrderId('')
   } catch (e:any) {
-    alert(e?.message || t('payments.alertSaveFailed'))
+    const branchKey = branchErrorKey(e?.message)
+    alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
   }
 }
 
@@ -782,6 +794,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
             <p className="helper" style={{marginTop:12}}>{t('payments.noPartners')}</p>
           ) : (
             <>
+              <BranchField choice={partnerBranch} />
               <div className="row row-2col-mobile" style={{marginTop:12}}>
                 <div>
                   <label>{t('partner')}</label>
@@ -875,6 +888,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
             <p className="helper" style={{marginTop:12}}>{t('payments.noSuppliers')}</p>
           ) : (
             <>
+              <BranchField choice={supplierBranch} />
               <div className="row row-2col-mobile" style={{marginTop:12}}>
                 <div>
                   <label>{t('supplier')}</label>

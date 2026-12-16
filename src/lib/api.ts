@@ -212,7 +212,7 @@ export async function createPayment(input: NewPaymentInput) {
     const text = await res.text().catch(() => '')
     throw new Error(`Failed to save payment (status ${res.status}) ${text?.slice(0, 140)}`)
   }
-  return (await res.json()) as { ok: true; id: string }
+  return (await res.json()) as { ok: true; id: string; branch_id?: string | null }
 }
 
 export async function listPayments(limit = 20) {
@@ -243,6 +243,8 @@ export type NewPartnerPaymentInput = {
   payment_date: string
   notes?: string | null
   order_id?: string | null
+  /** The Branch field's choice; omitted = the order's branch, else the branch in view. */
+  branch_id?: string | null
 }
 
 export async function createPartnerPayment(input: NewPartnerPaymentInput) {
@@ -267,6 +269,8 @@ export type NewSupplierPaymentInput = {
   payment_date: string
   notes?: string | null
   order_id?: string | null
+  /** The Branch field's choice; omitted = the supply order's branch, else the branch in view. */
+  branch_id?: string | null
 }
 
 export async function createSupplierPayment(input: NewSupplierPaymentInput) {
@@ -383,6 +387,8 @@ export type NewCustomerInput = {
   state?: string | null
   postal_code?: string | null
   country?: string | null
+  /** The Branch field's choice (components/BranchField); omitted = the branch in view. */
+  branch_id?: string | null
 }
 
 export async function createCustomer(input: NewCustomerInput) {
@@ -586,6 +592,8 @@ export async function createCost(costData: {
   end_date?: string | null
   recur_kind?: 'monthly' | 'weekly' | 'yearly'
   recur_interval?: number
+  /** The Branch field's choice; omitted = the branch in view. */
+  branch_id?: string | null
 }) {
   const res = await apiFetch(`${base}/api/cost`, {
     method: 'POST',
