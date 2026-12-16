@@ -22,6 +22,7 @@ import {
   LabelList,
 } from 'recharts'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 // --- Chart label helpers ---
 
@@ -972,7 +973,7 @@ const bootRes = await fetch(`${base}/api/bootstrap`, {
                         <div style={{ display: 'grid', gridTemplateColumns: cols, gap: LINE_GAP, rowGap: LINE_GAP }}>
                           <div className="helper">{formatDate(o.order_date)}</div>
                           {deliveryIcon}
-                          <div className="helper" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>#{o.order_no}</div>
+                          <div className="helper" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>#{orderRef(o)}</div>
                           <div className="helper" onClick={() => handleOrderClick(o)}
                             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--panel)'}
                             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}

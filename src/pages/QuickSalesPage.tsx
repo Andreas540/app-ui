@@ -5,6 +5,7 @@ import { formatDate } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
 import QsProductPicker from '../components/QsProductPicker'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 const BASE = API_BASE
 
@@ -269,7 +270,7 @@ export default function QuickSalesPage() {
                     style={{ cursor: modalLoadingId === o.id ? 'wait' : 'pointer' }}
                   >
                     <td style={tdStyle}>{o.order_date ? formatDate(o.order_date) : '—'}</td>
-                    <td style={tdStyle}>{o.order_no}</td>
+                    <td style={tdStyle}>{orderRef(o)}</td>
                     <td style={{ ...tdStyle, color: 'var(--text-secondary)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {o.product_list || '—'}
                     </td>

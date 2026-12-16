@@ -69,7 +69,7 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
     )
     SELECT
       os.id,
-      os.order_no,
+      os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
       os.order_date::text,
       os.delivered,
       os.in_customs,
@@ -95,6 +95,7 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
       ${q ? sql`AND (
         s.name            ILIKE ${'%' + q + '%'} OR
         os.order_no::text ILIKE ${'%' + q + '%'} OR
+        order_ref(os.branch_id, os.order_no, 'supply') ILIKE ${'%' + q + '%'} OR
         t.product_list    ILIKE ${'%' + q + '%'} OR
         os.notes          ILIKE ${'%' + q + '%'} OR
         os.tracking_number ILIKE ${'%' + q + '%'}

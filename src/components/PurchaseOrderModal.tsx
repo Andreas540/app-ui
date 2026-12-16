@@ -13,6 +13,7 @@ import { supplierStatusLook } from '../lib/supplierOrderStatus'
 import { API_BASE } from '../lib/apiBase'
 import { BranchField, useBranchChoice } from './BranchField'
 import { branchErrorKey } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 interface PurchaseOrderModalProps {
   isOpen: boolean
@@ -757,7 +758,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                                                 <div key={so.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 12 }}>
                                                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                                                     <button onClick={() => openOrderModal(so.id, supplierName)} disabled={isLoading} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--primary)', fontWeight: 600, fontSize: 12 }}>
-                                                      {isLoading ? '…' : `#${so.order_no}`}
+                                                      {isLoading ? '…' : `#${orderRef(so)}`}
                                                     </button>
                                                     {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
                                                     <span style={{ color: look.color }}>{look.icon ? `${look.icon} ` : ''}{t(look.key)}</span>

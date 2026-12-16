@@ -6,6 +6,7 @@ import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import OrderDetailModal from './OrderDetailModal'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 const BASE = API_BASE
 
@@ -297,7 +298,7 @@ export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHead
                       >
                         <td style={{ ...td, color: dv.color, fontSize: 14, textAlign: 'center' }} title={dv.label}>{dv.symbol}</td>
                         <td style={td}>{o.order_date ? formatDate(o.order_date) : '—'}</td>
-                        <td style={td}>{o.order_no}</td>
+                        <td style={td}>{orderRef(o)}</td>
                         <td style={td}>{o.customer_name ?? '—'}</td>
                         <td style={{ ...td, color: 'var(--text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.product_list || '—'}</td>
                         <td style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(o.total)}</td>

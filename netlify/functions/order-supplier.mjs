@@ -94,7 +94,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         const orderRows = await sql`
           select 
             os.id,
-            os.order_no,
+            os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
             os.supplier_id,
             s.name as supplier_name,
             os.order_date,

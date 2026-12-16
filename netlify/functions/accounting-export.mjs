@@ -30,7 +30,7 @@ export const handler = async (event) => {
     const rows = await sql`
       SELECT
         o.id,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         o.order_date,
         c.name                                                          AS customer_name,
         COALESCE((

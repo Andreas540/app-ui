@@ -1857,7 +1857,13 @@
       "themeTitle": "Tema",
       "themeDesc": "Visas när någon tittar på bara den här filialen. Tittar man på flera filialer visas hela verksamhetens tema.",
       "timezoneTitle": "Tidszon",
-      "timezoneDesc": "Avgör \"i dag\" för den här filialens ordrar, tidrapporter och leverantörsordrar, och för den som tittar på bara den här filialen. Tittar man på flera filialer används hela verksamhetens tidszon."
+      "timezoneDesc": "Avgör \"i dag\" för den här filialens ordrar, tidrapporter och leverantörsordrar, och för den som tittar på bara den här filialen. Tittar man på flera filialer används hela verksamhetens tidszon.",
+      "prefixTitle": "Prefix för ordernummer",
+      "prefixDesc": "Visas före filialens ordernummer, så att två filialers order inte blandas ihop: M12. Inköpsorder får ett S framför: SM3. Upp till 3 bokstäver eller siffror. Lämna tomt för vanliga nummer.",
+      "prefixNone": "Inget",
+      "prefixExample": "Order: {{order}} · Inköp: {{supply}}",
+      "prefixTaken": "En annan filial använder redan det prefixet.",
+      "prefixInvalid": "Använd upp till 3 bokstäver eller siffror."
     },
     "branchAdmin": {
       "intro": "Du administrerar din egen filial: det här är inställningarna den kan ha för sig själv. Allt annat ställs in för hela verksamheten av en kontoadministratör."

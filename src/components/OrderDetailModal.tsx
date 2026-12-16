@@ -9,6 +9,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useLocale } from '../contexts/LocaleContext'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 interface OrderDetailModalProps {
   isOpen: boolean
@@ -189,7 +190,7 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>${t('orderModal.orderNumber', { number: order.order_no || order.id })}</title>
+          <title>${t('orderModal.orderNumber', { number: orderRef(order) || order.id })}</title>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <style>
@@ -215,7 +216,7 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
             <button class="btn btn-primary" onclick="window.print()">${t('print')}</button>
             <button class="btn" onclick="window.close()">${t('close')}</button>
           </div>
-          <h1>${t('orderModal.orderNumber', { number: order.order_no || order.id })}</h1>
+          <h1>${t('orderModal.orderNumber', { number: orderRef(order) || order.id })}</h1>
           <div class="subtitle">${customerName ? `${customerName} · ` : ''}${formatDate(order.order_date)}</div>
           <table>
             <thead>
@@ -238,7 +239,7 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
     `
 
     if (isMobileScreen()) {
-      const title = t('orderModal.orderNumber', { number: order.order_no || order.id })
+      const title = t('orderModal.orderNumber', { number: orderRef(order) || order.id })
       setPrintPreview({ html, title, filename: `${title} ${todayYMD(timezone)}` })
       return
     }
@@ -264,7 +265,7 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
       title={
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
-            {`Order #${order.order_no || order.id}`}
+            {`Order #${orderRef(order) || order.id}`}
             {payStatus === 'paid' && (
               <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: '#10b981', color: '#fff', fontWeight: 600 }}>{t('paymentStatus.paid')}</span>
             )}

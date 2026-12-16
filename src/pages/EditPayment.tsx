@@ -19,6 +19,7 @@ import {
 } from '../lib/api'
 import { todayYMD } from '../lib/time'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type CustomerLite = { id: string; name: string }
 type PartnerLite = { id: string; name: string }
@@ -339,7 +340,7 @@ export default function EditPayment() {
               <option value="">{t('payments.chooseOrder')}</option>
               {orders.map(o => (
                 <option key={o.id} value={o.id}>
-                  {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))}${Number(o.balance) > 0 ? ` · due: ${fmtMoney(Number(o.balance))}` : ''}`}
+                  {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))}${Number(o.balance) > 0 ? ` · due: ${fmtMoney(Number(o.balance))}` : ''}`}
                 </option>
               ))}
             </select>

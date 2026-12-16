@@ -60,7 +60,7 @@ async function getSupplier(event) {
     const orders = await sql`
       SELECT
         os.id,
-        os.order_no,
+        os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
         os.order_date,
         os.notes,
         os.delivered,
@@ -143,7 +143,7 @@ async function getSupplier(event) {
         sp.amount,
         sp.notes,
         sp.order_id,
-        os.order_no
+        os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref
       FROM supplier_payments sp
       LEFT JOIN orders_suppliers os ON os.id = sp.order_id
       WHERE sp.tenant_id = ${TENANT_ID}

@@ -145,7 +145,7 @@ async function getInventory(event) {
         SELECT oi.id, oi.product_id,
                COALESCE(p.name, s.name, 'Unknown') AS product_name,
                oi.unit_identifier,
-               o.id AS order_id, o.order_no, o.order_date::text AS order_date,
+               o.id AS order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.order_date::text AS order_date,
                c.name AS customer_name
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
@@ -164,7 +164,7 @@ async function getInventory(event) {
     const removedUndelivered = await sql`
       SELECT oi.product_id, p.name AS product,
         SUM(oi.qty - GREATEST(oi.delivered_qty, 0)) AS qty,
-        json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'customer', c.name,
+        json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'order_ref', order_ref(o.branch_id, o.order_no), 'customer', c.name,
                                    'qty', oi.qty - GREATEST(oi.delivered_qty, 0))
                  ORDER BY o.order_no) AS orders
       FROM order_items oi

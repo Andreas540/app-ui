@@ -186,7 +186,7 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
     })
     if (!res.ok) { const d = await res.json(); throw new Error(d.error || `Order creation failed (${res.status})`) }
     const data = await res.json()
-    return { id: data.order_id ?? data.id, order_no: data.order_no }
+    return { id: data.order_id ?? data.id, order_no: data.order_ref ?? data.order_no }
   }
 
   async function handleCharge() {

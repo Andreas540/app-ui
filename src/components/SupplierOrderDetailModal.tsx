@@ -4,6 +4,7 @@ import Modal from './Modal'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { supplierLineStatus, supplierStatusLook } from '../lib/supplierOrderStatus'
+import { orderRef } from '../lib/orderRef'
 
 interface SupplierOrderDetailModalProps {
   isOpen: boolean
@@ -62,7 +63,7 @@ export default function SupplierOrderDetailModal({ isOpen, onClose, order, suppl
     <Modal isOpen={isOpen} onClose={onClose} zIndex={zIndex} title={
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {`Order #${order.order_no}`}
+          {`Order #${orderRef(order)}`}
           {payStatus === 'paid' && (
             <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: '#10b981', color: '#fff', fontWeight: 600 }}>{t('paymentStatus.paid')}</span>
           )}

@@ -24,6 +24,7 @@ import TenantAdminOrderPageTab from './TenantAdminOrderPageTab'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { logPageView } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 interface TenantUser {
   id: string
@@ -568,7 +569,7 @@ export default function TenantAdmin() {
     const lines = [
       headers.map(escape).join(','),
       ...rows.map(r => [
-        r.customer_name, r.order_no ?? '', formatAccDate(r.order_date),
+        r.customer_name, orderRef(r), formatAccDate(r.order_date),
         Number(r.order_amount).toFixed(2),
         r.partner_name ?? '', r.partner_amount > 0 ? Number(r.partner_amount).toFixed(2) : '',
       ].map(escape).join(',')),
@@ -587,7 +588,7 @@ export default function TenantAdmin() {
       const XLSX = await import('xlsx')
       const ws = XLSX.utils.json_to_sheet(rows.map(r => ({
         [t('tenantAdmin.colCustomer')]:     r.customer_name,
-        [t('tenantAdmin.colOrderNo')]:      r.order_no ?? '',
+        [t('tenantAdmin.colOrderNo')]:      orderRef(r),
         [t('tenantAdmin.colOrderDate')]:    formatAccDate(r.order_date),
         [t('tenantAdmin.colAmount')]:       Number(r.order_amount),
         [t('tenantAdmin.colPartner')]:      r.partner_name ?? '',
@@ -1773,7 +1774,7 @@ export default function TenantAdmin() {
                     {accPreview.map((r, i) => (
                       <tr key={r.id} style={{ borderBottom: '1px solid var(--line)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
                         <td style={{ padding: '8px 10px' }}>{r.customer_name}</td>
-                        <td style={{ padding: '8px 10px' }}>{r.order_no ?? '—'}</td>
+                        <td style={{ padding: '8px 10px' }}>{orderRef(r) || '—'}</td>
                         <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{formatAccDate(r.order_date)}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'right' }}>{accMoney(r.order_amount)}</td>
                         <td style={{ padding: '8px 10px' }}>{r.partner_name ?? '—'}</td>

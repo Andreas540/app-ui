@@ -28,7 +28,7 @@ async function getPayment(event) {
 
     const payments = await sql`
       SELECT p.id, p.customer_id, p.payment_type, p.amount, p.payment_date, p.notes,
-             p.order_id, o.order_no,
+             p.order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
              c.name AS customer_name
       FROM payments p
       JOIN customers c ON c.id = p.customer_id

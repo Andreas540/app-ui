@@ -31,7 +31,7 @@ const TENANT_ID = authz.tenantId
         const orders = await sql`
       SELECT
         o.id,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         o.order_date,
         o.delivered,
         o.delivered_quantity,

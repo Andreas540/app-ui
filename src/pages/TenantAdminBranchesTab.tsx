@@ -14,6 +14,8 @@ export interface Branch {
   id: string; name: string; overrides: string[]
   theme?: { skin: string; mode: 'dark' | 'light' } | null
   timezone?: string | null
+  /** Order-number prefix (db/105), null = plain numbers */
+  orderPrefix?: string | null
 }
 
 // Every skin + mode the app can show, as "skin:mode" select values.
@@ -60,6 +62,8 @@ export default function TenantAdminBranchesTab() {
   const [savedName, setSavedName] = useState<string | null>(null)
   const [savedTheme, setSavedTheme] = useState<string | null>(null)
   const [savedTz, setSavedTz] = useState<string | null>(null)
+  const [savedPrefix, setSavedPrefix] = useState<string | null>(null)
+  const [prefixDraft, setPrefixDraft] = useState<Record<string, string>>({})
 
   async function load() {
     try {
@@ -114,6 +118,22 @@ export default function TenantAdminBranchesTab() {
       setSavedTz(b.id)
     } catch {
       alert(t('tenantAdmin.employees.saveFailed'))
+    }
+  }
+
+  async function savePrefix(b: Branch) {
+    const draft = (prefixDraft[b.id] ?? b.orderPrefix ?? '').trim().toUpperCase()
+    if (draft === (b.orderPrefix ?? '')) return
+    try {
+      const res = await post({ action: 'setBranchOrderPrefix', branch_id: b.id, prefix: draft })
+      setBranches(prev => prev.map(x => x.id === b.id ? { ...x, orderPrefix: res.orderPrefix ?? null } : x))
+      setPrefixDraft(prev => { const n = { ...prev }; delete n[b.id]; return n })
+      setSavedPrefix(b.id)
+    } catch (e: any) {
+      const msg = String(e?.message || '')
+      alert(msg.includes('PREFIX_TAKEN') ? t('tenantAdmin.branches.prefixTaken')
+        : msg.includes('PREFIX_INVALID') ? t('tenantAdmin.branches.prefixInvalid')
+        : t('tenantAdmin.employees.saveFailed'))
     }
   }
 
@@ -215,6 +235,33 @@ export default function TenantAdminBranchesTab() {
                 {savedTz === b.id && <span className="branch-saved">{t('saved')}</span>}
               </label>
             ))}
+          </div>
+
+          <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.prefixTitle')}</h4>
+          <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {t('tenantAdmin.branches.prefixDesc')}
+          </p>
+          <div className="branch-theme">
+            {branches.map(b => {
+              const value = prefixDraft[b.id] ?? b.orderPrefix ?? ''
+              const p = value.trim().toUpperCase()
+              return (
+                <label key={b.id} className="branch-prefix__row">
+                  <span>{b.name}</span>
+                  <input
+                    className="branch-prefix__input"
+                    value={value}
+                    maxLength={3}
+                    placeholder={t('tenantAdmin.branches.prefixNone')}
+                    onChange={e => { setSavedPrefix(null); setPrefixDraft(prev => ({ ...prev, [b.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })) }}
+                    onBlur={() => savePrefix(b)}
+                    onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                  />
+                  <span className="helper">{t('tenantAdmin.branches.prefixExample', { order: `${p}12`, supply: p ? `S${p}3` : '3' })}</span>
+                  {savedPrefix === b.id && <span className="branch-saved">{t('saved')}</span>}
+                </label>
+              )
+            })}
           </div>
         </>
       )}

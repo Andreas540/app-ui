@@ -4,6 +4,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { getInventoryMode, type InventoryMode } from '../lib/tenantConfig'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 interface InventoryRow {
   product_id: string
@@ -282,7 +283,7 @@ export default function TenantAdminInventoryTab() {
             <div className="confirm-dialog__list">
               {earlyImpact.map((a, i) => (
                 <div key={i} className="confirm-dialog__item">
-                  <span>#{a.order_no} · {a.customer}</span>
+                  <span>#{orderRef(a)} · {a.customer}</span>
                   <span>{a.product}</span>
                   <span className="confirm-dialog__qty">{Number(a.qty).toLocaleString()}</span>
                 </div>

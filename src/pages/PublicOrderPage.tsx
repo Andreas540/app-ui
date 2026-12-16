@@ -227,7 +227,7 @@ export default function PublicOrderPage() {
   const [submitError, setSubmitError] = useState('')
 
   // Confirmation
-  const [orderNo, setOrderNo] = useState<number | null>(null)
+  const [orderNo, setOrderNo] = useState<string | number | null>(null)
 
   useEffect(() => {
     if (!slug) { setStatus('not_found'); return }
@@ -351,13 +351,13 @@ export default function PublicOrderPage() {
       if (!res.ok) { setSubmitError(data.error || t('errorSubmit')); setStatus('details'); return }
 
       if (data.checkout_url) {
-        setOrderNo(data.order_no ?? null)
+        setOrderNo(data.order_ref ?? data.order_no ?? null)
         setStatus('done')
         window.location.href = data.checkout_url
         return
       }
 
-      setOrderNo(data.order_no ?? null)
+      setOrderNo(data.order_ref ?? data.order_no ?? null)
       setStatus('done')
     } catch {
       setSubmitError(t('errorSubmit'))

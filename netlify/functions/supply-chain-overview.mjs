@@ -97,7 +97,7 @@ async function getSupplyChainOverview(event) {
       WITH lines AS (
         SELECT
           o.id AS order_id,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.customer_id,
           o.order_date,
           oi.product_id,
@@ -119,6 +119,7 @@ async function getSupplyChainOverview(event) {
         p.name as product,
         l.order_id,
         l.order_no,
+        l.order_ref,
         l.customer_id,
         c.name as customer,
         l.order_date,

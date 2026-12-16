@@ -39,6 +39,7 @@ async function listUnits(event) {
       -- Prefer warehouse-claim path (order_item_id); fall back to customer-order reservation (unit_id)
       COALESCE(o1.id, o2.id)::text AS order_id,
       COALESCE(o1.order_no, o2.order_no) AS order_no,
+      COALESCE(order_ref(o1.branch_id, o1.order_no), order_ref(o2.branch_id, o2.order_no)) AS order_ref,
       COALESCE(c1.name, c2.name) AS customer_name
     FROM inventory_units iu
     LEFT JOIN order_items oi1 ON oi1.id = iu.order_item_id

@@ -15,6 +15,7 @@ import { getTenantConfig, isEarlyRemovalEnabled, isStockRemovable } from '../lib
 import ReturnsPage from './ReturnsPage'
 import SearchCustomerOrdersCard, { type DeliveryFilter } from '../components/SearchCustomerOrdersCard'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type PartnerRef = { id: string; name: string }
 
@@ -727,7 +728,7 @@ export default function NewOrder() {
                     <optgroup label={t('orders.coversPrevOrders')}>
                       {prevCoverableItems.map(it => (
                         <option key={it.order_item_id} value={`item:${it.order_item_id}`}>
-                          {`#${it.order_no} (${it.order_date}) — ${it.product_name ?? it.order_item_id}`}
+                          {`#${orderRef(it)} (${it.order_date}) — ${it.product_name ?? it.order_item_id}`}
                         </option>
                       ))}
                     </optgroup>
@@ -965,7 +966,7 @@ export default function NewOrder() {
               throw new Error(`Save failed (${res.status}) ${text?.slice(0, 140)}`)
             }
             const data = await res.json()
-            alert(t('orders.orderSaved', { number: data.order_no }))
+            alert(t('orders.orderSaved', { number: data.order_ref ?? data.order_no }))
 
             const params = new URLSearchParams(location.search)
             const returnTo = params.get('return_to')

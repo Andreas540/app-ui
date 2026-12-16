@@ -112,7 +112,7 @@ async function getCustomer(event) {
       SELECT
         o.id,
         o.branch_id,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         o.order_date,
         o.delivered,
         o.delivered_quantity,
@@ -182,7 +182,7 @@ async function getCustomer(event) {
 
     const payments = await sql`
       SELECT p.id, p.payment_date, p.payment_type, p.amount, p.notes, p.created_at,
-             p.order_id, o.order_no, p.branch_id
+             p.order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, p.branch_id
       FROM payments p
       LEFT JOIN orders o ON o.id = p.order_id AND o.tenant_id = ${TENANT_ID}
       WHERE p.tenant_id = ${TENANT_ID} AND p.customer_id = ${id}

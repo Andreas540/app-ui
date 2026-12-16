@@ -23,6 +23,7 @@ import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
 import BranchTag from '../components/BranchTag'
 import { getSelectedBranchIds } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 type Platform = 'ios' | 'android' | 'mac' | 'windows' | 'other'
 
@@ -1351,7 +1352,7 @@ export default function CustomerDetailPage() {
                     {deliveryIcon}
                     {showOrderNumber
                       ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                          <span className="helper" style={{ whiteSpace: 'nowrap' }}>#{(o as any).order_no}</span>
+                          <span className="helper" style={{ whiteSpace: 'nowrap' }}>#{orderRef((o as any))}</span>
                           <BranchTag branchId={(o as any).branch_id} />
                           {(o as any).return_count > 0 && (() => {
                             const totalQtyReturned = Number((o as any).total_qty_returned) || 0
@@ -1564,7 +1565,7 @@ export default function CustomerDetailPage() {
                     {/* ORDER # — own column when showOrderNumber, inline otherwise */}
                     {showOrderNumber && (
                       <div className="helper" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        {(p as any).order_no ? `#${(p as any).order_no}` : ''}
+                        {(p as any).order_no ? `#${orderRef((p as any))}` : ''}
                       </div>
                     )}
 
@@ -1576,7 +1577,7 @@ export default function CustomerDetailPage() {
                       onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       style={{ cursor: 'pointer', lineHeight: '1.4' }}
                     >
-                      {tPaymentType((p as any).payment_type, t)}{!showOrderNumber && (p as any).order_no ? ` · #${(p as any).order_no}` : ''}
+                      {tPaymentType((p as any).payment_type, t)}{!showOrderNumber && (p as any).order_no ? ` · #${orderRef((p as any))}` : ''}
                       {' '}<BranchTag branchId={(p as any).branch_id} />
                     </div>
 
@@ -1809,7 +1810,7 @@ function DeliveryModal({
         <h4 style={{ marginTop: 0, marginBottom: 8 }}>{t('customerDetail.updateDelivery')}</h4>
 
         <div className="helper" style={{ marginBottom: 12 }}>
-          Order #{order.order_no ?? order.id}
+          Order #{orderRef(order) || order.id}
         </div>
 
         {isMulti ? (

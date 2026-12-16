@@ -49,7 +49,7 @@ export const handler = withErrorLogging('amp-terminal-initiate', async (event) =
   // Fetch order — remaining unpaid amount
   const orderRows = await sql`
     SELECT
-      o.order_no,
+      o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
       COALESCE(SUM(oi.qty * oi.unit_price), 0)::float8 AS total_amount,
       COALESCE((
         SELECT SUM(py.amount) FROM payments py
@@ -63,7 +63,7 @@ export const handler = withErrorLogging('amp-terminal-initiate', async (event) =
   `
   if (!orderRows.length) return cors(404, { error: 'Order not found' })
 
-  const { order_no, total_amount, paid_amount } = orderRows[0]
+  const { order_no, order_ref, total_amount, paid_amount } = orderRows[0]
   const amount = Math.round((total_amount - paid_amount) * 100) / 100
   if (amount <= 0) return cors(400, { error: 'Order is already fully paid' })
 
@@ -75,7 +75,7 @@ export const handler = withErrorLogging('amp-terminal-initiate', async (event) =
     account:     String(account),
     amount:      amount.toFixed(2),
     device:      String(device_serial),
-    ticketId:    String(order_no),
+    ticketId:    String(order_ref ?? order_no),
     transType:   'creditsale',
     receiptId,
     userId:      String(account),

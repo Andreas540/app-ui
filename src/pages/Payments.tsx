@@ -31,6 +31,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
 import { BRANCH_VIEW_EVENT, branchErrorKey } from '../lib/branchView'
 import { BranchField, useBranchChoice } from '../components/BranchField'
+import { orderRef } from '../lib/orderRef'
 
 type CustomerLite = { id: string; name: string; customer_type?: 'BLV' | 'Direct' | 'Partner' }
 type PartnerLite = { id: string; name: string }
@@ -690,7 +691,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                   <option value="">{t('payments.chooseOrder')}</option>
                   {orders.map(o => (
                     <option key={o.id} value={o.id}>
-                      {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                      {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
                     </option>
                   ))}
                 </select>
@@ -832,7 +833,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                       <option value="">{t('payments.chooseOrder')}</option>
                       {partnerOrders.map(o => (
                         <option key={o.id} value={o.id}>
-                          {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                          {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
                         </option>
                       ))}
                     </select>
@@ -926,7 +927,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                       <option value="">{t('payments.chooseOrder')}</option>
                       {supplierOrders.map(o => (
                         <option key={o.id} value={o.id}>
-                          {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                          {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
                         </option>
                       ))}
                     </select>

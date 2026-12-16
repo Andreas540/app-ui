@@ -10,6 +10,7 @@ import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 const BASE = API_BASE
 
@@ -264,7 +265,7 @@ export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadin
                   >
                     <td style={{ ...td, color: look.color, fontSize: 14, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
                     <td style={td}>{r.order_date ? formatDate(r.order_date) : '—'}</td>
-                    <td style={td}>{r.order_no}</td>
+                    <td style={td}>{orderRef(r)}</td>
                     <td style={td}>{r.supplier_name ?? '—'}</td>
                     <td style={{ ...td, color: 'var(--text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.product_list || '—'}</td>
                     <td style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(Number(r.total))}</td>

@@ -20,6 +20,7 @@ import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
 import { BranchField, useBranchChoice } from '../components/BranchField'
 import { branchErrorKey } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 type PartnerDetail = {
   /** This user has dragged this partner's orders into an order of their own */
@@ -1020,7 +1021,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
                     style={{ cursor: 'pointer' }}
                   >
                     <div>
-                      {showOrderNumber && <span className="helper" style={{ marginRight: 6 }}>#{o.order_no}</span>}
+                      {showOrderNumber && <span className="helper" style={{ marginRight: 6 }}>#{orderRef(o)}</span>}
                       <strong data-customer={o.customer_name}>{o.customer_name}</strong>
                     </div>
                     <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>
@@ -1111,7 +1112,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
                   >
                     <div>{mainLine}</div>
                     {showOrderNumber && p.order_no && (
-                      <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>#{p.order_no}</div>
+                      <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>#{orderRef(p)}</div>
                     )}
                     {!isOther && notes && (
                       <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>

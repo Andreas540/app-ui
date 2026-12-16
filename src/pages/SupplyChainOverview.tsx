@@ -26,6 +26,7 @@ import { isMobileScreen, type PrintPreview } from '../lib/docPdf'
 import DocPreview from '../components/DocPreview'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 interface RecentDelivery {
   date: string
@@ -1256,7 +1257,7 @@ export default function SupplyChainOverview() {
                               }}
                             >
                               <div className="helper" style={{ fontSize: 12 }}>{formatDate(o.order_date)}</div>
-                              <div className="helper" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>#{o.order_no}</div>
+                              <div className="helper" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>#{orderRef(o)}</div>
                               <Link to={`/customers/${o.customer_id}`} style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent)', textDecoration: 'underline' }}>{o.customer}</Link>
                               <div style={{ textAlign: 'right', fontSize: 14, fontWeight: 600, color: rowColor }}>{fmtQty(Number(o.qty))}</div>
                             </div>
@@ -1449,7 +1450,7 @@ export default function SupplyChainOverview() {
                           {committedOrders.map(o => (
                             <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>
                               <button onClick={() => setCustomerModalOrder({ id: o.order_id })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>
-                                #{o.order_no}
+                                #{orderRef(o)}
                               </button>
                               <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtQty(o.qty)}</span>
                             </div>
@@ -1460,7 +1461,7 @@ export default function SupplyChainOverview() {
                           {onOrderOrders.map(o => (
                             <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>
                               <button onClick={() => openSupplierOrder(o.order_id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>
-                                #{o.order_no}
+                                #{orderRef(o)}
                               </button>
                               <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtQty(o.qty)}</span>
                             </div>

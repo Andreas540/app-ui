@@ -46,7 +46,7 @@ async function searchOrders(event) {
       )
       SELECT
         o.id,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         o.order_date::text,
         o.delivered,
         o.delivered_quantity,
@@ -67,6 +67,7 @@ async function searchOrders(event) {
         ${q ? sql`AND (
           c.name           ILIKE ${'%' + q + '%'} OR
           o.order_no::text ILIKE ${'%' + q + '%'} OR
+          order_ref(o.branch_id, o.order_no) ILIKE ${'%' + q + '%'} OR
           ot.product_list  ILIKE ${'%' + q + '%'}
         )` : sql``}
         ${fromDate   ? sql`AND o.order_date >= ${fromDate}::date` : sql``}

@@ -1532,6 +1532,10 @@ input.time-field--invalid { border-color: var(--color-error); }
 /* Branches → Theme: one row per branch, name + skin/mode select */
 .branch-theme { display: grid; gap: 8px; max-width: 420px; font-size: 14px; }
 .branch-theme__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
+/* Order-number prefix (Branches tab): name | short prefix | example | Saved */
+.branch-prefix__row { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
+.branch-prefix__row span { min-width: 0; overflow-wrap: anywhere; }
+.branch-prefix__input { text-transform: uppercase; }
 /* Green "Saved" note beside a Branches save (same look as the other Tenant Admin tabs) */
 .branch-saved { color: var(--color-success); font-size: 13px; }
 .branch-save-row { display: flex; align-items: center; gap: 12px; }

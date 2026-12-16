@@ -39,7 +39,7 @@ async function getOrders(event) {
     // Return flat order-item list for coverage dropdown in NewOrder
     if (customerId && includeItems) {
       const rows = await sql`
-        SELECT o.id AS order_id, o.order_no, o.order_date::text AS order_date,
+        SELECT o.id AS order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.order_date::text AS order_date,
                oi.id AS order_item_id,
                COALESCE(p.name, s.name) AS product_name,
                p.product_kind
@@ -61,7 +61,7 @@ async function getOrders(event) {
       orders = await sql`
         SELECT
           o.id,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.order_date,
           o.delivered_at,
           COALESCE(SUM(oi.qty * oi.unit_price), 0)::numeric(12,2) AS amount,
@@ -95,7 +95,7 @@ async function getOrders(event) {
       orders = await sql`
         SELECT
           o.id,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.order_date,
           COALESCE(MAX(pr.name), MAX(s.name), 'Service') AS product_name,
           op.amount::numeric(12,2) AS amount,
@@ -123,7 +123,7 @@ async function getOrders(event) {
       orders = await sql`
         SELECT
           os.id,
-          os.order_no,
+          os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
           os.order_date,
           COALESCE(MAX(p.name), 'Supply order') AS product_name,
           COALESCE(SUM(ois.qty * ois.product_cost + ois.qty * ois.shipping_cost), 0)::numeric(12,2) AS amount,
@@ -251,10 +251,11 @@ const TENANT_ID = authz.tenantId;
         ${exclude_from_revenue === true}
       )
       -- order_no: the branch's next number, assigned by the database (db/104)
-      RETURNING id, order_no
+      RETURNING id, order_no, order_ref(branch_id, order_no) AS order_ref
     `;
     const orderId = hdr[0].id;
     const orderNo = Number(hdr[0].order_no);
+    const orderRef = hdr[0].order_ref ?? String(orderNo);
 
     // Insert all line items.
     // delivered_qty is set here (not via a later UPDATE) so the trigger on
@@ -371,7 +372,7 @@ if (BLANCO_CUSTOMER_IDS.includes(customer_id)) {
 
     await syncOrderStock(sql, orderId, validatedItems.filter(i => i.stockRemoved).map(i => i.product_id));
 
-    return cors(201, { ok: true, order_no: orderNo, order_id: orderId });
+    return cors(201, { ok: true, order_no: orderNo, order_ref: orderRef, order_id: orderId });
   } catch (e) {
     console.error(e);
     return cors(500, { error: String(e?.message || e) });

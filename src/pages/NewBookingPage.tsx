@@ -8,6 +8,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
 import { BranchField, useBranchChoice } from '../components/BranchField'
 import { branchErrorKey } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 interface ServiceOption {
   id: string
@@ -483,7 +484,7 @@ export default function NewBookingPage() {
                 <option value="">{t('newBooking.newOrder', 'Create new order')}</option>
                 {billingOrders.map(o => (
                   <option key={o.id} value={o.id}>
-                    #{o.order_no} · {o.product_name || t('newBooking.order', 'Order')} · {t('newBooking.remainingQty', 'Remaining')}: {o.remaining_qty}
+                    #{orderRef(o)} · {o.product_name || t('newBooking.order', 'Order')} · {t('newBooking.remainingQty', 'Remaining')}: {o.remaining_qty}
                   </option>
                 ))}
               </select>

@@ -197,10 +197,11 @@ async function submitForm(event) {
         0,
         ${notes}
       )
-      RETURNING id, order_no
+      RETURNING id, order_no, order_ref(branch_id, order_no) AS order_ref
     `
     const orderId = hdr[0].id
     const orderNo = Number(hdr[0].order_no)
+    const orderRef = hdr[0].order_ref ?? String(orderNo)
 
     // Insert order items — look up price_amount from products for each
     for (const item of validItems) {
@@ -235,7 +236,7 @@ async function submitForm(event) {
     // Log external event (fire and forget)
     sql`
       INSERT INTO external_events (tenant_id, event_type, customer_name, extra)
-      VALUES (${verified.tenantId}::uuid, 'order', ${customerName}, ${JSON.stringify({ order_no: orderNo, order_id: orderId, customer_id: verified.customerId })}::jsonb)
+      VALUES (${verified.tenantId}::uuid, 'order', ${customerName}, ${JSON.stringify({ order_no: orderNo, order_ref: orderRef, order_id: orderId, customer_id: verified.customerId })}::jsonb)
     `.catch(err => console.error('external_events insert failed:', err))
 
     // Sum from order_items (already inserted)
@@ -264,7 +265,7 @@ async function submitForm(event) {
           line_items: [{
             price_data: {
               currency:     'usd',
-              product_data: { name: `Order #${orderNo}` },
+              product_data: { name: `Order #${orderRef}` },
               unit_amount:  Math.round(orderValue * 100),
             },
             quantity: 1,
@@ -278,11 +279,11 @@ async function submitForm(event) {
         await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_session_id text`.catch(() => {})
         await sql`UPDATE orders SET checkout_session_id = ${session.id} WHERE id = ${orderId}`.catch(() => {})
 
-        return cors(200, { checkout_url: session.url, order_id: orderId, order_no: orderNo })
+        return cors(200, { checkout_url: session.url, order_id: orderId, order_no: orderNo, order_ref: orderRef })
       }
     }
 
-    return cors(201, { ok: true, order_no: orderNo, order_id: orderId })
+    return cors(201, { ok: true, order_no: orderNo, order_ref: orderRef, order_id: orderId })
   } catch (e) {
     console.error('order-form submitForm error:', e)
     return cors(500, { error: String(e?.message || e) })

@@ -116,7 +116,7 @@ async function list(event) {
         FROM (
           SELECT
             os.id,
-            os.order_no,
+            os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
             os.order_date::text,
             os.delivered,
             os.in_customs,

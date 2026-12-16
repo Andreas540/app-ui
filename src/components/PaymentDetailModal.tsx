@@ -4,6 +4,7 @@ import Modal from './Modal'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { tPaymentType } from '../lib/api'
+import { orderRef } from '../lib/orderRef'
 
 interface PaymentDetailModalProps {
   isOpen: boolean
@@ -79,7 +80,7 @@ export default function PaymentDetailModal({
         {payment.order_no && (
           <div>
             <div className="helper" style={fieldStyle}>{t('paymentModal.relatedOrder')}</div>
-            <div style={{ fontWeight: 600 }}>#{payment.order_no}</div>
+            <div style={{ fontWeight: 600 }}>#{orderRef(payment)}</div>
           </div>
         )}
 

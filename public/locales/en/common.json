@@ -1857,7 +1857,13 @@
       "themeTitle": "Theme",
       "themeDesc": "Shown when someone is looking at only this branch. Looking at several branches shows the whole business's theme.",
       "timezoneTitle": "Timezone",
-      "timezoneDesc": "Sets \"today\" for this branch's orders, time entries and supply orders, and for anyone looking at only this branch. Looking at several branches uses the whole business's timezone."
+      "timezoneDesc": "Sets \"today\" for this branch's orders, time entries and supply orders, and for anyone looking at only this branch. Looking at several branches uses the whole business's timezone.",
+      "prefixTitle": "Order number prefix",
+      "prefixDesc": "Shown in front of this branch's order numbers, so two branches' orders can't be mixed up: M12. Supply orders get an S in front: SM3. Up to 3 letters or digits. Leave empty for plain numbers.",
+      "prefixNone": "None",
+      "prefixExample": "Orders: {{order}} · Supply: {{supply}}",
+      "prefixTaken": "Another branch already uses that prefix.",
+      "prefixInvalid": "Use up to 3 letters or digits."
     },
     "branchAdmin": {
       "intro": "You administer your own branch: these are the settings it can have of its own. Everything else is set for the whole business by an account admin."

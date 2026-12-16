@@ -32,7 +32,7 @@ async function getOptions(event) {
     const orders = await sql`
       SELECT
         o.id,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         o.order_date,
         COALESCE(SUM(oi.qty * oi.unit_price), 0)::numeric(12,2) AS amount,
         COALESCE((

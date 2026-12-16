@@ -77,7 +77,7 @@ async function getSupplierPayment(event) {
         sp.order_id,
         sp.created_at,
         s.name AS supplier_name,
-        os.order_no
+        os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref
       FROM supplier_payments sp
       JOIN suppliers s ON s.id = sp.supplier_id
       LEFT JOIN orders_suppliers os ON os.id = sp.order_id
