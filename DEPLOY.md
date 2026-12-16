@@ -175,6 +175,7 @@ files.
 
 **Pending for production:**
 - `db/107_audit_checks.sql` — `audit_checks()`, every consistency check in one read-only function (54 cross-account + 29 branch), for the nightly `scheduled-audit` and for running by hand. Additive (one function). Run before the code that schedules the audit. Applied to staging 2026-12-16 (check: checks 83, with_problems 0, broken 0).
+- `db/108_cash_edit_off_by_default.sql` — Cash "Edit & delete" starts unticked for new users (default false); existing users unchanged. No code change. Not yet applied to staging.
 
 **Applied to production:**
 - Believed current through `db/106_restore_tenants_booking_slug.sql`.
