@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/106_restore_tenants_booking_slug.sql` — puts `tenants.booking_slug` back, empty, for the Power BI model "BLV reports" (its refresh failed after db/104 dropped it). Not used by the app; do not drop again without updating Power BI. No code change; run on production and staging.
 
 **Applied to production:**
 - Believed current through `db/105_order_prefix.sql`.
