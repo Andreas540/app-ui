@@ -391,6 +391,14 @@ export type NewCustomerInput = {
   branch_id?: string | null
 }
 
+/** The account's Quick Sales customer, whichever branch it belongs to (null = none yet). */
+export async function getQuickSalesCustomerId(): Promise<string | null> {
+  const res = await apiFetch(`${base}/api/customers?quick_sales=1`, { cache: 'no-store', headers: getAuthHeaders() })
+  if (!res.ok) throw new Error(`Failed to find Quick Sales customer (status ${res.status})`)
+  const data = await res.json()
+  return data.id ?? null
+}
+
 export async function createCustomer(input: NewCustomerInput) {
   const res = await apiFetch(`${base}/api/customers`, {
     method: 'POST',

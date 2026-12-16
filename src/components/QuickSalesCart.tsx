@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react'
-import { getAuthHeaders, fetchBootstrap, createCustomer, type ProductWithCost } from '../lib/api'
+import { getAuthHeaders, getQuickSalesCustomerId, createCustomer, type ProductWithCost } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD } from '../lib/time'
@@ -159,9 +159,8 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
 
   async function resolveCustomer(): Promise<string> {
     if (!bootstrapRef.current) {
-      const { customers } = await fetchBootstrap()
-      const qsc = customers.find(c => c.name === 'Quick Sales')
-      bootstrapRef.current = { customerId: qsc?.id ?? null }
+      // Account-wide: the branch selector must not hide it and cause a second one
+      bootstrapRef.current = { customerId: await getQuickSalesCustomerId() }
     }
     let { customerId } = bootstrapRef.current
     if (!customerId) {

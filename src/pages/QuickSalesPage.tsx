@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchBootstrap, createCustomer, getAuthHeaders, type ProductWithCost } from '../lib/api'
+import { getQuickSalesCustomerId, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { formatDate } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
@@ -70,16 +70,11 @@ export default function QuickSalesPage() {
   useEffect(() => {
     ;(async () => {
       try {
-        const { customers } = await fetchBootstrap()
-        let qsc = customers.find((c: any) => c.name === 'Quick Sales')
-        if (!qsc) {
-          const created = await createCustomer({ name: 'Quick Sales', customer_type: 'Direct', shipping_cost: 0 })
-          customerIdRef.current = created.id
-        } else {
-          customerIdRef.current = qsc.id
-        }
+        // Account-wide, whatever branch is in view; the orders below follow the
+        // selector. None yet: no sales yet (the first sale creates it, in the till).
+        customerIdRef.current = await getQuickSalesCustomerId()
         setCustomerId(customerIdRef.current)
-        doFetch(customerIdRef.current!, {})
+        if (customerIdRef.current) doFetch(customerIdRef.current, {})
       } catch { /* non-fatal */ }
     })()
   }, [])

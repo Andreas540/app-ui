@@ -32,6 +32,17 @@ const userId = authz.actingUserId ?? authz.userId;
 
 console.log('Loading customers for tenant:', tenantId);
 
+    // The account's Quick Sales customer (the till's shared customer), whichever
+    // branch it belongs to: Quick sales lists its orders of the branches in view,
+    // and the till must find it rather than create another one per branch view.
+    if (event.queryStringParameters?.quick_sales === '1') {
+      const [qs] = await sql`
+        SELECT id FROM customers
+         WHERE tenant_id = ${tenantId} AND name = 'Quick Sales'
+         ORDER BY created_at NULLS LAST, id LIMIT 1`;
+      return cors(200, { id: qs?.id ?? null });
+    }
+
     const q = (event.queryStringParameters?.q || '').trim();
     const like = q ? `%${q.toLowerCase()}%` : null;
 
