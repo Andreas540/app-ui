@@ -10,6 +10,7 @@ import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD, formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type Reason         = 'changed_mind' | 'wrong_item' | 'defective' | 'damaged_delivery' | 'duplicate' | 'other' | ''
 type Condition      = 'resellable' | 'damaged' | 'not_returned' | ''
@@ -334,7 +335,7 @@ export default function ReturnsPage() {
               <option value="">Select an order…</option>
               {orders.map(o => (
                 <option key={o.id} value={o.id}>
-                  #{o.order_no} — {formatDate(o.order_date)} — {fmtMoney(o.total)}
+                  #{orderRef(o)} — {formatDate(o.order_date)} — {fmtMoney(o.total)}
                 </option>
               ))}
             </select>

@@ -1,6 +1,7 @@
 // netlify/functions/supplier-payment.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchFromParent } from './utils/scope.mjs'
 
 export async function handler(event) {
   // CORS + preflight
@@ -25,15 +26,20 @@ async function createSupplierPayment(event) {
 
     const TENANT_ID = authz.tenantId;
 
-    const { supplier_id, payment_type, amount, payment_date, notes, order_id } = JSON.parse(event.body);
+    const body = JSON.parse(event.body || '{}');
+    const { supplier_id, payment_type, amount, payment_date, notes, order_id } = body;
 
     if (!supplier_id || !payment_type || amount == null || !payment_date) {
       return cors(400, { error: 'Missing required fields' });
     }
 
+    // For a supply order, its branch; otherwise the form's, else the branch in view.
+    const branch = await branchFromParent(sql, authz, event, body.branch_id, 'orders_suppliers', order_id || null);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     const result = await sql`
-      INSERT INTO supplier_payments (tenant_id, supplier_id, payment_type, amount, payment_date, notes, order_id)
-      VALUES (${TENANT_ID}, ${supplier_id}, ${payment_type}, ${amount}, ${payment_date}, ${notes || null}, ${order_id || null})
+      INSERT INTO supplier_payments (tenant_id, branch_id, supplier_id, payment_type, amount, payment_date, notes, order_id)
+      VALUES (${TENANT_ID}, ${branch.branchId}, ${supplier_id}, ${payment_type}, ${amount}, ${payment_date}, ${notes || null}, ${order_id || null})
       RETURNING id
     `;
 
@@ -71,7 +77,7 @@ async function getSupplierPayment(event) {
         sp.order_id,
         sp.created_at,
         s.name AS supplier_name,
-        os.order_no
+        os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref
       FROM supplier_payments sp
       JOIN suppliers s ON s.id = sp.supplier_id
       LEFT JOIN orders_suppliers os ON os.id = sp.order_id

@@ -80,6 +80,126 @@ export async function branchInView(sql, authz, event) {
 }
 
 /**
+ * The branch a new record with no parent goes to (orders, customers, employees,
+ * costs, ...). Records with a parent take the parent's branch in the database
+ * (db/102) and need no call.
+ *
+ *   1. The branch the form names, if the user may see it.
+ *   2. Otherwise the branch in view: the account's only branch, the one picked in
+ *      the selector, or the user's only branch.
+ *   3. Otherwise refuse. With several branches in view the form shows a Branch
+ *      field, so reaching this means a create path that does not send one yet;
+ *      an error says so instead of guessing a branch.
+ *
+ * Returns { branchId } or { error, status }. branchId is null only for an account
+ * with no branch at all, which inserts as before (the database leaves it empty).
+ */
+export async function branchForCreate(sql, authz, event, given) {
+  if (!authz?.tenantId) return { error: 'No tenant selected', status: 400 }
+  const named = given == null || given === '' ? null : String(given)
+  if (named) {
+    if (!UUID_RE.test(named)) return { error: 'BRANCH_NOT_ALLOWED', status: 400 }
+    const [b] = await sql`
+      SELECT id::text AS id FROM branches
+       WHERE id = ${named}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+    const access = await loadBranchIds(sql, {
+      tenantId: authz.tenantId,
+      userId: authz.actingUserId || authz.userId,
+      role: authz.role,
+    })
+    if (!b || (access && !access.includes(b.id))) return { error: 'BRANCH_NOT_ALLOWED', status: 403 }
+    return { branchId: b.id }
+  }
+  const inView = await branchInView(sql, authz, event)
+  if (inView) return { branchId: inView }
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM branches WHERE tenant_id = ${authz.tenantId}::uuid`
+  if (n === 0) return { branchId: null }
+  return { error: 'BRANCH_REQUIRED', status: 400 }
+}
+
+/** Tables whose rows a new record may take its branch from (branchFromParent). */
+const PARENT_TABLES = new Set(['orders', 'orders_suppliers', 'customers'])
+
+/**
+ * The branch for a record that may hang off a parent the database trigger does not
+ * know (a partner payment for an order, a supplier payment for a supply order):
+ * the parent's branch when a parent is given, else branchForCreate. The parent
+ * must belong to the account. Same return shape as branchForCreate.
+ */
+export async function branchFromParent(sql, authz, event, given, table, parentId) {
+  if (!parentId) return branchForCreate(sql, authz, event, given)
+  if (!PARENT_TABLES.has(table)) throw new Error(`branchFromParent: table "${table}" not allowed`)
+  if (!UUID_RE.test(String(parentId))) return { error: 'Invalid parent id', status: 400 }
+  const [p] = await sql`
+    SELECT branch_id::text AS branch_id FROM ${sql.unsafe(table)}
+     WHERE id = ${String(parentId)}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+  if (!p) return { error: 'Not found', status: 404 }
+  return { branchId: p.branch_id }
+}
+
+/**
+ * The branches a payment on account (no order) from this customer may go to: the
+ * customer's own branch, plus every branch the customer has ordered from, limited
+ * to the branches the user may see. Own branch first, then by name.
+ * Decided 2026-12-15 (Andreas), .claude/docs/branch-model.md.
+ *
+ * Returns { options: [{ id, name }], ownId, defaultId } or { error, status }.
+ * defaultId: the branch in view if it is an option, else the customer's own if it
+ * is one, else the only option, else null (the form must ask).
+ */
+export async function customerPaymentBranches(sql, authz, event, customerId) {
+  if (!authz?.tenantId) return { error: 'No tenant selected', status: 400 }
+  if (!customerId || !UUID_RE.test(String(customerId))) return { error: 'customer_id required', status: 400 }
+  const [c] = await sql`
+    SELECT branch_id::text AS branch_id FROM customers
+     WHERE id = ${String(customerId)}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+  if (!c) return { error: 'Customer not found', status: 404 }
+  const rows = await sql`
+    SELECT b.id::text AS id, b.name
+      FROM branches b
+     WHERE b.tenant_id = ${authz.tenantId}::uuid
+       AND (b.id = ${c.branch_id}::uuid
+            OR EXISTS (SELECT 1 FROM orders o
+                        WHERE o.tenant_id = b.tenant_id AND o.branch_id = b.id
+                          AND o.customer_id = ${String(customerId)}::uuid))
+     ORDER BY (b.id = ${c.branch_id}::uuid) DESC, b.name`
+  const access = await loadBranchIds(sql, {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+  })
+  const options = access ? rows.filter(r => access.includes(r.id)) : rows
+  const ids = options.map(o => o.id)
+  const inView = await branchInView(sql, authz, event)
+  const defaultId = ids.includes(inView) ? inView
+    : ids.includes(c.branch_id) ? c.branch_id
+    : ids.length === 1 ? ids[0]
+    : null
+  return { options, ownId: c.branch_id, defaultId }
+}
+
+/**
+ * The branch for a payment on account (no order; a payment for an order takes the
+ * order's branch in the database, db/102). The form's choice if it is one of the
+ * customer's branches, else the default above, else refuse.
+ */
+export async function branchForCustomerPayment(sql, authz, event, customerId, given) {
+  const r = await customerPaymentBranches(sql, authz, event, customerId)
+  if (r.error) return r
+  const named = given == null || given === '' ? null : String(given)
+  if (named) {
+    return r.options.some(o => o.id === named) ? { branchId: named } : { error: 'BRANCH_NOT_ALLOWED', status: 403 }
+  }
+  if (r.defaultId) return { branchId: r.defaultId }
+  if (r.options.length === 0) {
+    // No branch at all (none on the account): insert as before. Otherwise none of
+    // this customer's branches is one the user may see.
+    return r.ownId ? { error: 'BRANCH_NOT_ALLOWED', status: 403 } : { branchId: null }
+  }
+  return { error: 'BRANCH_REQUIRED', status: 400 }
+}
+
+/**
  * The timezone of what the user is looking at, for "today" on a screen: the branch
  * in view's own zone if it has one, else the account's (several branches in view
  * use the account's). Records carry their own branch, so a query about one record
@@ -93,6 +213,48 @@ export async function tzInView(sql, authz, event) {
 
 /** Table aliases and column names that may be interpolated raw. */
 const IDENT_RE = /^[a-z_][a-z0-9_]*$/
+const COLUMN_RE = /^([a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*$/
+
+/**
+ * The branches in view for a read: the selector's choice within the user's
+ * access, or null for every branch. The same answer resolveScope gives, for
+ * handlers that resolve authz themselves.
+ */
+export async function branchesInView(sql, authz, event) {
+  const access = await loadBranchIds(sql, {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+  })
+  return narrowToSelection(access, event)
+}
+
+/**
+ * A WHERE fragment: the column is one of the branches in view (TRUE for every
+ * branch, FALSE for none). col: 'branch_id' or 'alias.branch_id'.
+ */
+export function branchIn(sql, ids, col = 'branch_id') {
+  if (!COLUMN_RE.test(col)) throw new Error(`branchIn: bad column "${col}"`)
+  if (ids == null) return sql`TRUE`
+  if (!Array.isArray(ids) || ids.length === 0) return sql`FALSE`
+  return sql`${sql.unsafe(col)} = ANY(${ids}::uuid[])`
+}
+
+/**
+ * A WHERE fragment for customers: the branches in view see their own customers,
+ * plus another branch's customers once those have ordered from them (decided
+ * 2026-12-15, .claude/docs/branch-model.md). TRUE for every branch.
+ */
+export function customerVisibleIn(sql, ids, alias = 'c') {
+  if (!IDENT_RE.test(alias)) throw new Error(`customerVisibleIn: bad alias "${alias}"`)
+  if (ids == null) return sql`TRUE`
+  if (!Array.isArray(ids) || ids.length === 0) return sql`FALSE`
+  const a = col => sql.unsafe(`${alias}.${col}`)
+  return sql`(${a('branch_id')} = ANY(${ids}::uuid[])
+              OR EXISTS (SELECT 1 FROM orders vo
+                          WHERE vo.tenant_id = ${a('tenant_id')} AND vo.customer_id = ${a('id')}
+                            AND vo.branch_id = ANY(${ids}::uuid[])))`
+}
 
 /**
  * Resolve the request's scope from the session, never from the request body.

@@ -168,42 +168,40 @@ async function submitForm(event) {
 
     // Verify customer belongs to tenant
     const customerRows = await sql`
-      SELECT id, name, email FROM customers
+      SELECT id, name, email, branch_id FROM customers
       WHERE id        = ${verified.customerId}::uuid
         AND tenant_id = ${verified.tenantId}::uuid
       LIMIT 1
     `
     if (customerRows.length === 0) return cors(404, { error: 'Customer not found' })
     const customerName = customerRows[0].name
+    // An order from the customer's personal form goes to the customer's own branch
+    // (decided 2026-12-15, .claude/docs/branch-model.md).
+    const branchId = customerRows[0].branch_id
 
-    // Next order number per-tenant
-    const nextNo = await sql`
-      SELECT COALESCE(MAX(order_no),0) + 1 AS n
-      FROM orders
-      WHERE tenant_id = ${verified.tenantId}::uuid
-    `
-    const orderNo = Number(nextNo[0].n) || 1
-
-    const tzRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${verified.tenantId}::uuid LIMIT 1`.catch(() => [])
-    const tz    = tzRows[0]?.default_timezone || 'UTC'
+    const tzRows = await sql`SELECT tz_for(${verified.tenantId}::uuid, ${branchId}::uuid) AS tz`.catch(() => [])
+    const tz    = tzRows[0]?.tz || 'UTC'
     const today = new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)
     const notes = body.notes ? `From customer: ${String(body.notes).trim()}` : null
 
     // Create order header
     const hdr = await sql`
-      INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
+      -- order_no: the branch's next number, assigned by the database (db/104)
+      INSERT INTO orders (tenant_id, branch_id, customer_id, order_date, delivered, delivered_quantity, notes)
       VALUES (
         ${verified.tenantId}::uuid,
+        ${branchId}::uuid,
         ${verified.customerId}::uuid,
-        ${orderNo},
         ${today},
         false,
         0,
         ${notes}
       )
-      RETURNING id
+      RETURNING id, order_no, order_ref(branch_id, order_no) AS order_ref
     `
     const orderId = hdr[0].id
+    const orderNo = Number(hdr[0].order_no)
+    const orderRef = hdr[0].order_ref ?? String(orderNo)
 
     // Insert order items — look up price_amount from products for each
     for (const item of validItems) {
@@ -238,7 +236,7 @@ async function submitForm(event) {
     // Log external event (fire and forget)
     sql`
       INSERT INTO external_events (tenant_id, event_type, customer_name, extra)
-      VALUES (${verified.tenantId}::uuid, 'order', ${customerName}, ${JSON.stringify({ order_no: orderNo, order_id: orderId, customer_id: verified.customerId })}::jsonb)
+      VALUES (${verified.tenantId}::uuid, 'order', ${customerName}, ${JSON.stringify({ order_no: orderNo, order_ref: orderRef, order_id: orderId, customer_id: verified.customerId })}::jsonb)
     `.catch(err => console.error('external_events insert failed:', err))
 
     // Sum from order_items (already inserted)
@@ -267,7 +265,7 @@ async function submitForm(event) {
           line_items: [{
             price_data: {
               currency:     'usd',
-              product_data: { name: `Order #${orderNo}` },
+              product_data: { name: `Order #${orderRef}` },
               unit_amount:  Math.round(orderValue * 100),
             },
             quantity: 1,
@@ -281,11 +279,11 @@ async function submitForm(event) {
         await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_session_id text`.catch(() => {})
         await sql`UPDATE orders SET checkout_session_id = ${session.id} WHERE id = ${orderId}`.catch(() => {})
 
-        return cors(200, { checkout_url: session.url, order_id: orderId, order_no: orderNo })
+        return cors(200, { checkout_url: session.url, order_id: orderId, order_no: orderNo, order_ref: orderRef })
       }
     }
 
-    return cors(201, { ok: true, order_no: orderNo, order_id: orderId })
+    return cors(201, { ok: true, order_no: orderNo, order_ref: orderRef, order_id: orderId })
   } catch (e) {
     console.error('order-form submitForm error:', e)
     return cors(500, { error: String(e?.message || e) })

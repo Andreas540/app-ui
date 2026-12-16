@@ -1,6 +1,8 @@
 // netlify/functions/purchase-orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 
@@ -64,6 +66,8 @@ async function list(event) {
   if (authz.error) return cors(403, { error: authz.error })
 
   const supplierId = event.queryStringParameters?.supplier_id
+  // Only the branches in view (null = all)
+  const ids = await branchesInView(sql, authz, event)
 
   const pos = await sql`
     SELECT
@@ -115,7 +119,7 @@ async function list(event) {
         FROM (
           SELECT
             os.id,
-            os.order_no,
+            os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
             os.order_date::text,
             os.delivered,
             os.in_customs,
@@ -160,6 +164,7 @@ async function list(event) {
     LEFT JOIN purchase_order_items poi ON poi.po_id = po.id
     LEFT JOIN products p ON p.id = poi.product_id AND p.tenant_id = po.tenant_id
     WHERE po.tenant_id = ${authz.tenantId}
+      AND ${branchIn(sql, ids, 'po.branch_id')}
       ${supplierId ? sql`AND po.supplier_id = ${supplierId}` : sql``}
     GROUP BY po.id, s.name
     ORDER BY po.created_at DESC
@@ -216,10 +221,15 @@ async function create(event) {
   await sql`ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS doc_data TEXT`.catch(() => {})
   await sql`ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS doc_name TEXT`.catch(() => {})
 
+  // The PO's branch: the form's, else the branch in view.
+  const branch = await branchForCreate(sql, authz, event, body.branch_id)
+  if (branch.error) return cors(branch.status, { error: branch.error })
+
   const [po] = await sql`
-    INSERT INTO purchase_orders (tenant_id, po_number, po_type, supplier_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
+    INSERT INTO purchase_orders (tenant_id, branch_id, po_number, po_type, supplier_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
     VALUES (
       ${authz.tenantId},
+      ${branch.branchId},
       ${po_number.trim()},
       'outbound',
       ${supplier_id || null},

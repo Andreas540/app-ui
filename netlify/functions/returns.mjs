@@ -32,7 +32,7 @@ async function get(event) {
   // Single return detail
   if (id) {
     const rows = await sql`
-      SELECT r.*, c.name AS customer_name, o.order_no
+      SELECT r.*, c.name AS customer_name, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref
       FROM returns r
       JOIN customers c ON c.id = r.customer_id
       JOIN orders    o ON o.id = r.order_id
@@ -63,7 +63,7 @@ async function get(event) {
     SELECT r.id, r.return_date, r.reason, r.condition, r.settlement_type,
            r.settlement_amount, r.supplier_fault, r.restock_requested, r.created_at,
            c.name AS customer_name, c.id AS customer_id,
-           o.order_no, o.id AS order_id,
+           o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.id AS order_id,
            COALESCE(
              json_agg(json_build_object(
                'product_name', p.name,

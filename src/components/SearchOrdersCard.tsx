@@ -8,6 +8,7 @@ import { supplierStatusLook } from '../lib/supplierOrderStatus'
 import SupplierOrderDetailModal from './SupplierOrderDetailModal'
 import SearchSupplierOrdersTab from './SearchSupplierOrdersTab'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type Supplier = { id: string; name: string }
 
@@ -412,7 +413,7 @@ export default function SearchOrdersCard({ suppliers: suppliersProp, defaultOpen
                                                   disabled={isLoading}
                                                   style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--primary)', fontWeight: 600, fontSize: 12 }}
                                                 >
-                                                  {isLoading ? '…' : `#${so.order_no}`}
+                                                  {isLoading ? '…' : `#${orderRef(so)}`}
                                                 </button>
                                                 {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
                                                 <span style={{ color: look.color }}>{look.icon ? `${look.icon} ` : ''}{t(look.key)}</span>

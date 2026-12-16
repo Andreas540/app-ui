@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchBootstrap, createCustomer, getAuthHeaders, type ProductWithCost } from '../lib/api'
+import { getQuickSalesCustomerId, getAuthHeaders, type ProductWithCost } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { formatDate } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
 import QsProductPicker from '../components/QsProductPicker'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 const BASE = API_BASE
 
@@ -69,16 +70,11 @@ export default function QuickSalesPage() {
   useEffect(() => {
     ;(async () => {
       try {
-        const { customers } = await fetchBootstrap()
-        let qsc = customers.find((c: any) => c.name === 'Quick Sales')
-        if (!qsc) {
-          const created = await createCustomer({ name: 'Quick Sales', customer_type: 'Direct', shipping_cost: 0 })
-          customerIdRef.current = created.id
-        } else {
-          customerIdRef.current = qsc.id
-        }
+        // Account-wide, whatever branch is in view; the orders below follow the
+        // selector. None yet: no sales yet (the first sale creates it, in the till).
+        customerIdRef.current = await getQuickSalesCustomerId()
         setCustomerId(customerIdRef.current)
-        doFetch(customerIdRef.current!, {})
+        if (customerIdRef.current) doFetch(customerIdRef.current, {})
       } catch { /* non-fatal */ }
     })()
   }, [])
@@ -269,7 +265,7 @@ export default function QuickSalesPage() {
                     style={{ cursor: modalLoadingId === o.id ? 'wait' : 'pointer' }}
                   >
                     <td style={tdStyle}>{o.order_date ? formatDate(o.order_date) : '—'}</td>
-                    <td style={tdStyle}>{o.order_no}</td>
+                    <td style={tdStyle}>{orderRef(o)}</td>
                     <td style={{ ...tdStyle, color: 'var(--text-secondary)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {o.product_list || '—'}
                     </td>

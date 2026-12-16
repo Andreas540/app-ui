@@ -1,6 +1,7 @@
 // netlify/functions/payments.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCustomerPayment, customerPaymentBranches } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -21,6 +22,14 @@ async function list(event) {
     const authz = await resolveAuthz({ sql, event });
     if (authz.error) return cors(403, { error: authz.error });
     const TENANT_ID = authz.tenantId;
+
+    // The branches a payment on account from this customer may go to, for the
+    // Payments form: it shows a Branch field only with more than one.
+    if (event.queryStringParameters?.action === 'branchOptions') {
+      const r = await customerPaymentBranches(sql, authz, event, event.queryStringParameters?.customer_id);
+      if (r.error) return cors(r.status, { error: r.error });
+      return cors(200, { options: r.options, default: r.defaultId, own: r.ownId });
+    }
 
     const limit = Math.min(100, Math.max(1, parseInt(event.queryStringParameters?.limit ?? '20', 10) || 20));
     
@@ -82,12 +91,24 @@ async function create(event) {
     if (authz.error) return cors(403, { error: authz.error });
     const TENANT_ID = authz.tenantId;
 
+    // A payment for an order takes the order's branch (db/102). A payment on
+    // account goes to the branch chosen among the customer's branches, else the
+    // branch in view if it is one of them, else the customer's own.
+    let branchId = null;
+    if (!order_id) {
+      const branch = await branchForCustomerPayment(sql, authz, event, customer_id, body.branch_id);
+      if (branch.error) return cors(branch.status, { error: branch.error });
+      branchId = branch.branchId;
+    }
+
     const [row] = await sql`
-      INSERT INTO payments (tenant_id, customer_id, payment_type, amount, payment_date, notes, order_id)
-      VALUES (${TENANT_ID}, ${customer_id}, ${payment_type}, ${amountNum}, ${payment_date}, ${notes}, ${order_id})
-      RETURNING id
+      INSERT INTO payments (tenant_id, branch_id, customer_id, payment_type, amount, payment_date, notes, order_id)
+      VALUES (${TENANT_ID}, ${branchId}, ${customer_id}, ${payment_type}, ${amountNum}, ${payment_date}, ${notes}, ${order_id})
+      RETURNING id, branch_id
     `;
-    return cors(200, { ok: true, id: row.id });
+    // branch_id: where it landed (an order payment: the order's), so a linked
+    // record saved next (a partner credit) can go to the same branch
+    return cors(200, { ok: true, id: row.id, branch_id: row.branch_id });
   } catch (e) {
     console.error(e);
     return cors(500, { error: String(e?.message || e) });

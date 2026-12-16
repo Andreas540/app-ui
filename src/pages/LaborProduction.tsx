@@ -16,6 +16,8 @@ import { CHART_COLORS } from '../lib/chartColors'
 import ProductionShortages from '../components/ProductionShortages'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 type Granularity = 'day' | 'week' | 'month'
 
@@ -87,6 +89,8 @@ export default function LaborProduction() {
   const [materials, setMaterials] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
+  // Branch field: whose production day this is (empty and required with several in view)
+  const branch = useBranchChoice()
 
   // Form state
   const [selectedDate, setSelectedDate] = useState(todayYMD(timezone))
@@ -248,16 +252,18 @@ export default function LaborProduction() {
     }
   }
 
-  // Load data when date changes
+  // Load data when the date or the Branch field changes: a production day belongs
+  // to one branch, so choosing a branch loads that branch's day
   useEffect(() => {
     if (!selectedDate) return
     loadDataForDate(selectedDate)
-  }, [selectedDate])
+  }, [selectedDate, branch.branchId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadDataForDate(date: string) {
     try {
       const base = API_BASE
-      const res = await fetch(`${base}/api/labor-production?date=${date}`, {
+      const branchQs = branch.branchId ? `&branch_id=${encodeURIComponent(branch.branchId)}` : ''
+      const res = await fetch(`${base}/api/labor-production?date=${date}${branchQs}`, {
         headers: getAuthHeaders(),
       })
       if (!res.ok) throw new Error('Failed to load data')
@@ -399,6 +405,7 @@ export default function LaborProduction() {
       alert(t('production.alertEnterValue'))
       return
     }
+    if (branch.missing) { alert(t('branchView.required')); return }
 
     try {
       const base = API_BASE
@@ -409,6 +416,7 @@ export default function LaborProduction() {
           'content-type': 'application/json',
         },
         body: JSON.stringify({
+          branch_id: branch.branchId ?? undefined,
           date: selectedDate,
           no_of_employees: noOfEmployees ? parseInt(noOfEmployees, 10) : null,
           total_hours: totalHours ? Number(totalHours) : null,
@@ -426,7 +434,8 @@ export default function LaborProduction() {
       await loadDataForDate(selectedDate)
       await loadHistory(rangeFrom, rangeTo)
     } catch (e: any) {
-      alert(e?.message || t('production.alertSaveFailed'))
+      const key = branchErrorKey(e?.message)
+      alert(key ? t(key) : (e?.message || t('production.alertSaveFailed')))
     }
   }
 
@@ -476,6 +485,7 @@ export default function LaborProduction() {
       {sectionHeader(productionOpen, () => setProductionOpen(v => !v), t('production.sectionTitle'))}
 
       {productionOpen && <>
+      <BranchField choice={branch} />
       {/* Statistics at top */}
       <div style={{ 
         marginTop: 16,

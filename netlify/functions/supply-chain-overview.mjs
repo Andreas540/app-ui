@@ -97,7 +97,7 @@ async function getSupplyChainOverview(event) {
       WITH lines AS (
         SELECT
           o.id AS order_id,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.customer_id,
           o.order_date,
           oi.product_id,
@@ -119,6 +119,7 @@ async function getSupplyChainOverview(event) {
         p.name as product,
         l.order_id,
         l.order_no,
+        l.order_ref,
         l.customer_id,
         c.name as customer,
         l.order_date,
@@ -141,7 +142,7 @@ const warehouse_inventory = await sql`
   WITH committed AS (
     SELECT oi.product_id,
       SUM(GREATEST(oi.qty - oi.delivered_qty, 0)) AS qty,
-      json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'qty', GREATEST(oi.qty - oi.delivered_qty, 0)) ORDER BY o.order_no) AS orders
+      json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'order_ref', order_ref(o.branch_id, o.order_no), 'qty', GREATEST(oi.qty - oi.delivered_qty, 0)) ORDER BY o.order_no) AS orders
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id
     WHERE o.tenant_id = ${TENANT_ID}
@@ -154,7 +155,7 @@ const warehouse_inventory = await sql`
   on_order AS (
     SELECT ois.product_id,
       SUM(ois.qty - COALESCE(ois.qty_received, 0)) AS qty,
-      json_agg(json_build_object('order_id', os.id, 'order_no', os.order_no, 'qty', ois.qty - COALESCE(ois.qty_received, 0)) ORDER BY os.order_no) AS orders
+      json_agg(json_build_object('order_id', os.id, 'order_no', os.order_no, 'order_ref', order_ref(os.branch_id, os.order_no, 'supply'), 'qty', ois.qty - COALESCE(ois.qty_received, 0)) ORDER BY os.order_no) AS orders
     FROM order_items_suppliers ois
     JOIN orders_suppliers os ON os.id = ois.order_id
     WHERE os.tenant_id = ${TENANT_ID}

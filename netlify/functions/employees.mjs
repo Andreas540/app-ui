@@ -1,5 +1,6 @@
 // netlify/functions/employees.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
 import { loadTenantPageDefaults, overridesFor } from './utils/employee-pages.mjs'
 import crypto from 'crypto'
@@ -113,7 +114,7 @@ async function getEmployees(event) {
       rows = await sql`
         SELECT id, name, email, employee_code,
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
-               hour_salary, active, notes, language, external_pages, created_at, updated_at
+               hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = TRUE
         ORDER BY name
@@ -122,7 +123,7 @@ async function getEmployees(event) {
       rows = await sql`
         SELECT id, name, email, employee_code,
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
-               hour_salary, active, notes, language, external_pages, created_at, updated_at
+               hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID} AND active = FALSE
         ORDER BY name
@@ -131,7 +132,7 @@ async function getEmployees(event) {
       rows = await sql`
         SELECT id, name, email, employee_code,
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
-               hour_salary, active, notes, language, external_pages, created_at, updated_at
+               hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
         WHERE tenant_id = ${TENANT_ID}
         ORDER BY active DESC, name
@@ -378,6 +379,10 @@ return cors(200, {
 })
     } else {
       // CREATING NEW EMPLOYEE
+      // The employee's home branch: the form's, else the branch in view.
+      const branch = await branchForCreate(sql, authz, event, body.branch_id)
+      if (branch.error) return cors(branch.status, { error: branch.error })
+
       const generatedCode = await computeNextEmployeeCode({ sql, tenantId: TENANT_ID })
 
       const newJobTitle = String(job_title || '').trim() || null
@@ -392,10 +397,11 @@ return cors(200, {
 
       const result = await sql`
         INSERT INTO employees (
-          tenant_id, name, email, employee_code, hour_salary, active, notes, job_title, language, external_pages
+          tenant_id, branch_id, name, email, employee_code, hour_salary, active, notes, job_title, language, external_pages
         )
         VALUES (
           ${TENANT_ID},
+          ${branch.branchId},
           ${String(name).trim()},
           ${String(email || '').trim() || null},
           ${generatedCode},

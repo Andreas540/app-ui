@@ -10,6 +10,7 @@ import Modal from './Modal'
 import OrderDetailModal from './OrderDetailModal'
 import PaymentDetailModal from './PaymentDetailModal'
 import { formatDate } from '../lib/time'
+import { orderRef } from '../lib/orderRef'
 
 interface LogItem {
   id: string
@@ -229,7 +230,7 @@ function LogItemCard({ item, onOrderClick, onPaymentClick, onDeleteNote }: {
               {item.delivered_at && <span style={{ marginLeft: 6 }}>· {t('customerLog.delivered')}</span>}
             </div>
             <div style={{ fontSize: 13, fontWeight: 500 }}>
-              {item.order_no != null ? `#${item.order_no}` : t('customerLog.orderNoNumber')}
+              {item.order_no != null ? `#${orderRef(item)}` : t('customerLog.orderNoNumber')}
               {item.product_name && <span style={{ marginLeft: 8, fontWeight: 400, color: 'var(--muted)' }}>{item.product_name}</span>}
             </div>
             {item.notes && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3, whiteSpace: 'pre-wrap' }}>{item.notes}</div>}
@@ -250,7 +251,7 @@ function LogItemCard({ item, onOrderClick, onPaymentClick, onDeleteNote }: {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}>
               {t('customerLog.payment')} · {formatDate(item.date)}
-              {item.order_no != null && <span style={{ marginLeft: 6 }}>· {t('order')} #{item.order_no}</span>}
+              {item.order_no != null && <span style={{ marginLeft: 6 }}>· {t('order')} #{orderRef(item)}</span>}
             </div>
             <div style={{ fontSize: 13, fontWeight: 500 }}>{item.payment_type ?? ''}</div>
             {item.payment_notes && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3, whiteSpace: 'pre-wrap' }}>{item.payment_notes}</div>}
@@ -273,7 +274,7 @@ function LogItemCard({ item, onOrderClick, onPaymentClick, onDeleteNote }: {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 11, color: 'var(--color-error, #ef4444)', marginBottom: 2, fontWeight: 500 }}>
               Return · {formatDate(item.date)}
-              {item.order_no != null && <span style={{ marginLeft: 6, fontWeight: 400, color: 'var(--muted)' }}>· Order #{item.order_no}</span>}
+              {item.order_no != null && <span style={{ marginLeft: 6, fontWeight: 400, color: 'var(--muted)' }}>· Order #{orderRef(item)}</span>}
             </div>
             <div style={{ fontSize: 13 }}>
               {item.product_name && <span style={{ fontWeight: 500 }}>{item.product_name}</span>}

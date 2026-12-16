@@ -38,7 +38,7 @@ export async function handler(event) {
     // Fetch order — aggregate all items into a single row, subtract already paid
     const orderRows = await sql`
       SELECT
-        o.id, o.order_no, o.customer_id,
+        o.id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.customer_id,
         SUM(oi.qty * oi.unit_price)::numeric AS total_amount,
         COALESCE((SELECT SUM(py.amount) FROM payments py WHERE py.order_id = o.id AND py.tenant_id = o.tenant_id), 0)::numeric AS paid_amount,
         string_agg(DISTINCT p.name, ', ' ORDER BY p.name) AS product_names,
@@ -79,7 +79,7 @@ export async function handler(event) {
         line_items: [{
           price_data: {
             currency:     order.currency.toLowerCase(),
-            product_data: { name: order.product_names || `Order #${order.order_no}` },
+            product_data: { name: order.product_names || `Order #${order.order_ref ?? order.order_no}` },
             unit_amount:  Math.round(amount * 100),
           },
           quantity: 1,
@@ -136,9 +136,9 @@ export async function handler(event) {
         userId:      account,
         method:      'creditsale',
         amount,
-        ticketid:    `ORD-${order.order_no}`,
+        ticketid:    `ORD-${order.order_ref ?? order.order_no}`,
         paysource:   'INTERNET',
-        notes:       `Order #${order.order_no}`,
+        notes:       `Order #${order.order_ref ?? order.order_no}`,
         successurl:  `${appBase}/order-paid/${order.id}`,
         failureurl:  `${appBase}/order-paid/${order.id}?canceled=1`,
         responseurl: `${appBase}/api/amp-payment-webhook?tenant_id=${authz.tenantId}`,

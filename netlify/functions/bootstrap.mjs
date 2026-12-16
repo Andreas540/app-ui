@@ -2,6 +2,7 @@
 
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, customerVisibleIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -54,16 +55,22 @@ export async function handler(event) {
     const TENANT_ID = authz.tenantId;
     console.log('🟢 Loading bootstrap for tenant:', TENANT_ID)
 
-    // Customers: we need customer_type here (NOT the old 'type')
+    // Customers: we need customer_type here (NOT the old 'type'), and the branch
+    // (create forms pre-fill their Branch field with it).
+    await sql`ALTER TABLE customers ADD COLUMN IF NOT EXISTS branch_id UUID`.catch(() => {})
+    // Pick lists show the customers of the branches in view: their own, plus
+    // customers who have ordered from them (all branches: every customer).
+    const branchIds = await branchesInView(sql, authz, event);
     const customers = await sql`
-      SELECT id, name, customer_type
-      FROM customers
-      WHERE tenant_id = ${TENANT_ID}
+      SELECT c.id, c.name, c.customer_type, c.branch_id
+      FROM customers c
+      WHERE c.tenant_id = ${TENANT_ID}
+        AND ${customerVisibleIn(sql, branchIds, 'c')}
         AND NOT EXISTS (
           SELECT 1 FROM tenant_hidden_customers thc
-          WHERE thc.tenant_id = ${TENANT_ID} AND thc.customer_id = id
+          WHERE thc.tenant_id = ${TENANT_ID} AND thc.customer_id = c.id
         )
-      ORDER BY name
+      ORDER BY c.name
     `;
 
     // Ensure hidden-products table exists before querying it

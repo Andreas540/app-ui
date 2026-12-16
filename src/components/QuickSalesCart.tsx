@@ -1,11 +1,14 @@
 import { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react'
-import { getAuthHeaders, fetchBootstrap, createCustomer, type ProductWithCost } from '../lib/api'
+import { getAuthHeaders, getQuickSalesCustomerId, createCustomer, type ProductWithCost } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useLocale } from '../contexts/LocaleContext'
 import { todayYMD } from '../lib/time'
 import QsProductPicker from './QsProductPicker'
 import QsReceipt, { type QsReceiptData } from './QsReceipt'
 import { API_BASE } from '../lib/apiBase'
+import { useTranslation } from 'react-i18next'
+import { BranchField, useBranchChoice } from './BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 export type QuickSalesCartHandle = {
   isActive: boolean
@@ -31,6 +34,13 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
 
   const [lines, setLines] = useState<QuickSaleLine[]>([])
   const [open, setOpen] = useState(false)
+  const { t } = useTranslation()
+  // Branch field: which branch the sale is for (empty and required with several in view)
+  const branch = useBranchChoice()
+  const saleFailed = (e: any, fallback: string) => {
+    const key = branchErrorKey(e?.message)
+    alert(key ? t(key) : (e?.message || fallback))
+  }
   const [terminalState, setTerminalState] = useState<QSTerminalState>('idle')
   const [terminalMsg, setTerminalMsg] = useState('')
   const [cashOpen, setCashOpen] = useState(false)
@@ -149,13 +159,12 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
 
   async function resolveCustomer(): Promise<string> {
     if (!bootstrapRef.current) {
-      const { customers } = await fetchBootstrap()
-      const qsc = customers.find(c => c.name === 'Quick Sales')
-      bootstrapRef.current = { customerId: qsc?.id ?? null }
+      // Account-wide: the branch selector must not hide it and cause a second one
+      bootstrapRef.current = { customerId: await getQuickSalesCustomerId() }
     }
     let { customerId } = bootstrapRef.current
     if (!customerId) {
-      const created = await createCustomer({ name: 'Quick Sales', customer_type: 'Direct', shipping_cost: 0 })
+      const created = await createCustomer({ name: 'Quick Sales', customer_type: 'Direct', shipping_cost: 0, branch_id: branch.branchId ?? undefined })
       customerId = created.id
       bootstrapRef.current = { customerId }
     }
@@ -166,6 +175,7 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
     const res = await fetch(`${BASE}/api/orders`, {
       method: 'POST', headers: getAuthHeaders(),
       body: JSON.stringify({
+        branch_id: branch.branchId ?? undefined,
         customer_id: customerId,
         date: todayYMD(timezone),
         delivered: true,
@@ -175,24 +185,26 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
     })
     if (!res.ok) { const d = await res.json(); throw new Error(d.error || `Order creation failed (${res.status})`) }
     const data = await res.json()
-    return { id: data.order_id ?? data.id, order_no: data.order_no }
+    return { id: data.order_id ?? data.id, order_no: data.order_ref ?? data.order_no }
   }
 
   async function handleCharge() {
     if (terminalState !== 'idle' || lines.length === 0) return
+    if (branch.missing) { alert(t('branchView.required')); return }
     try {
       const customerId = await resolveCustomer()
       const { id: orderId } = await createQsOrder(customerId)
       orderIdRef.current = orderId
       chargeTerminal(orderId)
     } catch (e: any) {
-      setTerminalState('idle'); alert(e?.message || 'Failed to charge')
+      setTerminalState('idle'); saleFailed(e, 'Failed to charge')
     }
   }
 
   async function handleCash() {
     if (terminalState !== 'idle' && terminalState !== 'cash-processing') return
     if (lines.length === 0) return
+    if (branch.missing) { alert(t('branchView.required')); return }
     try {
       const [customerId] = await Promise.all([resolveCustomer(), resolveCompanyInfo()])
       const snapLines = [...linesRef.current]
@@ -231,7 +243,7 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
       setTerminalMsg('Cash payment recorded')
       window.dispatchEvent(new CustomEvent('qs-sale-completed'))
     } catch (e: any) {
-      setTerminalState('idle'); alert(e?.message || 'Failed to record cash payment')
+      setTerminalState('idle'); saleFailed(e, 'Failed to record cash payment')
     }
   }
 
@@ -287,6 +299,8 @@ const QuickSalesCart = forwardRef<QuickSalesCartHandle>(function QuickSalesCart(
                 <button onClick={() => setOpen(false)} style={{ background: 'transparent', border: 'none', fontSize: 20, cursor: 'pointer', lineHeight: 1, color: 'var(--text-secondary)', padding: '0 4px' }}>✕</button>
               )}
             </div>
+
+            {terminalState === 'idle' && branch.shown && <div style={{ marginTop: -12 }}><BranchField choice={branch} /></div>}
 
             {/* Items */}
             <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>

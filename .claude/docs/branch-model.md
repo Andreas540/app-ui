@@ -213,7 +213,28 @@ The setting has a knock-on that is easy to miss: **in branch-scoped mode the cro
 
 **Decided 2026-12-15:** an order from a customer's personal order form (`/order-form/<token>`) goes to the customer's own branch. Built in the pass that makes every create path name its branch.
 
+**Customer side follows the selector (built 2026-12-16).** With some branches in view: Customers lists their own customers plus customers who have ordered from them, with only their orders, payments and returns in the totals; a customer's page shows only their orders, payments and balance (a customer outside them says so); the customer, order and advance-payment pick lists of New Order, Payments and New Booking follow the same rule, and Payments' partner and supplier order lists too. With several branches in view, orders, payments and customers carry a small branch tag. Helpers: `branchesInView`, `branchIn`, `customerVisibleIn` in `scope.mjs`. Every other page still shows all branches and says so (`BRANCH_AWARE_PATHS`).
+
+**Decided 2026-12-16 (Andreas): order numbers per branch.** Each branch numbers its own orders from 1 (short numbers: mobile views are crowded); existing branches keep their numbers. A branch can have a prefix shown in front (M12, J12); without one, numbers show as today, so one-branch accounts see no change. Supply orders have a counter of their own and a marker of their own: S plus the branch prefix (SM3, SJ3). The "hide order numbers" setting stays; presentation options come later.
+
+**Built 2026-12-16:** db/104 (a counter per branch for orders and for supply orders, assigned by the database; unique per branch; the old per-account keys dropped) and db/105 (`branches.order_prefix`, set by a SuperAdmin on the Branches tab; `order_ref()` gives the number as shown). Every screen, export and payment text shows `order_ref`; the app's `orderRef()` falls back to the plain number.
+
 **Booking page per branch (built 2026-12-15, db/101).** Each branch has its own booking link (`branches.booking_slug`) and service hours. Bookings, new customers and orders from a branch's link land in that branch; payment webhooks give the order the booking's branch. Decided: payments stay one set of credentials for the business (each payment still carries its branch). Left for the create-path pass: bookings made in the app (New booking) and the SimplyBook sync.
+
+**Decided 2026-12-15 (Andreas): an advance follows the booking's order.** When a booking made in the app uses a payment on account as an advance, the part used moves to the order's branch, like any payment for an order; a remainder stays on account in its own branch. Built in the create-path pass, with New booking (the booking takes its order's branch, else the form's, else the branch in view).
+
+**Open: the SimplyBook sync** (Andreas, 2026-12-15: decide later). One connection per account; synced bookings, customers and orders name no branch, so they go to the account's only branch, and with two branches the sync refuses to save them. Recommended when it matters: a "synced bookings go to" branch on the connection, unless one SimplyBook account serves several branches (then map its locations).
+
+**Decided 2026-12-15 (Andreas): payments on account go to a chosen branch.** Many payments come from a customer without a specific order (a lump sum toward the balance). Such a payment is directed to one branch. The branches offered are only the ones this customer uses: their own branch plus any branch they have ordered from. One such branch (most customers): no field, it goes there. Two or more: a Branch field lists only those, pre-filled with the branch in view if it is one of them, else the customer's own. A payment for a specific order always follows the order. The database rule (customer's branch) applies only when nothing names a branch. Built in the create-path pass.
+
+**Decided 2026-12-16 (Andreas): moving between branches, with when and what.** After the account merge, customers, employees and suppliers (and whatever else can be) are moved between Miami and Jersey, often because they always belonged to the other branch. The move tool chooses:
+
+- **When**, as with salary, shipping and product cost changes: from the beginning (the whole history), from now (new records only), or from a date, past or future (records from that date; a future date switches by itself). So a customer's and an employee's branch get a dated history, like shipping cost, and a new record takes the branch that applies on its date.
+- **What**, as whole groups that cannot be split. Customer: orders (with their payments, returns, delivery events, payment links); payments on account; bookings; the profile (notes, messages, links, saved cards, offers, hours); stock movements, separately. Employee: time entries (with breaks); salary history. Supplier (shared, so its records move): supply orders (with their payments); POs; received stock, separately.
+- **Stock may stay behind** (Andreas: inventory may always have been handled by the original branch, and moving it later would wreck the receiving branch's inventory figures). A stock movement in another branch than its order means "fulfilled from that branch's warehouse": the stock tables are the one place a record's branch may differ from its parent's (any branch of the same account). Step 4's checks treat it so; everywhere else a mismatch is an error.
+- **Safety:** a per-table preview before confirming; one transaction that runs the step 4 checks on everything it touched and undoes the whole move if anything does not add up.
+
+**Moved orders' numbers (decided 2026-12-16, Andreas):** a moved order is renumbered into the receiving branch's series (J204); its old number is stored, shown small ("was M115") and found by search, so old receipts and conversations can be traced. An order keeps every number it has had, per branch: moving back to a branch it was in restores that number (M115 → J204 → M115), since counters never go back and no other order can take a used number. Moves are fully reversible, numbers included. Order: step 4 (with the stock exception) first, then the move tool, before the account merge.
 
 ### The rule that makes moves safe
 
@@ -240,6 +261,12 @@ Three ways that can go, and only one is safe:
 1. **Silently default to a home branch.** Don't. Records land somewhere plausible and nobody notices for months. This is the failure mode the rest of this section exists to design out.
 2. **Block creation while no branch is selected.** Safe, but irritating for an owner who works mostly in the group view.
 3. **Show a required Branch field on the create form.** Pre-filled and read-only when a branch is active; required with no default when it isn't. This is the one to build.
+
+**Built 2026-12-15: the server rule** (`branchForCreate` in `scope.mjs`). A new record with no parent goes to the branch the form names, if the user may see it; otherwise the branch in view (the account's only branch, the one picked in the selector, or the user's only branch); otherwise the save is refused with `BRANCH_REQUIRED`. There is no home branch per user (Andreas, 2026-12-15), so nothing falls back to one. The Branch field shows exactly when several branches are in view, so a refusal means a create path that does not send the field yet.
+
+**Decided 2026-12-15 (Andreas): what the Branch field starts with.** It shows only when several branches are in view. A record tied to a customer (an order, a booking) starts with the customer's own branch, and can be changed; a payment on account follows its own rule above. A record with nothing to go on (a new customer, employee, cost, supplier payment, supply order) starts empty and must be chosen: a pre-filled "first branch" would be the silent default option 1 warns against. When editing, the field shows the record's branch read-only; moving a record to another branch is a separate decision.
+
+**Decided 2026-12-16 (Andreas): the Branch field is always the form's first field**, Payments included (there its choices follow the customer). Tested on New Order and Payments on staging. **For later:** the layout must make it clear at all times which branch the user is in; expected to get easier as more of the UI becomes branch-aware.
 
 ### `branch_id` must be NOT NULL
 
@@ -384,6 +411,19 @@ Step 2 therefore makes these references deferrable (`DEFERRABLE INITIALLY IMMEDI
 2. Dry run: the report of collisions above, resolved one by one with Andreas.
 3. The merge, in one transaction with the branch references deferred.
 4. The nightly audit and the reports checked straight after.
+
+### BLV JERSEY into BLV Miami (decided 2026-12-16, Andreas)
+
+BLV JERSEY becomes a branch of BLV Miami, intact; to users it is one account with two branches, Miami and Jersey. Afterwards customers, employees and suppliers are re-homed one by one with the move tool, so the merge itself classifies nothing.
+
+What BLV JERSEY holds (production, 2026-12-16): 17 employees, 237 time entries, 170 breaks, 31 salary history rows, 78 employee page sessions, 5 job titles, 2 cash entries, 2 524 activity log rows, 2 user memberships, 4 module quotas, 1 branch (its product rows are ignored, Andreas). Everything else is empty.
+
+- **Move, don't copy.** Every Jersey row already carries Jersey's only branch (db/93). The merge moves that branch row and every row on it to Miami's account in one transaction (branch references deferred, checked at commit): ids unchanged, nothing rewritten. Check after: no rows left under BLV JERSEY; every moved row's branch belongs to Miami.
+- **Archive:** a database snapshot right before, and the emptied BLV JERSEY account kept, deactivated.
+- **Join, not move:** job titles join Miami's list by name; module quotas stay with BLV JERSEY (Miami's apply).
+- **Settings:** Jersey's breaks, theme and timezone become the Jersey branch's own values; account-wide values (currency, language, locale) are compared with Miami's first.
+- **Employee codes** may clash with Miami's: renumber or prefix. **Employees' time-entry links must keep working (decided 2026-12-16, Andreas: important).** They are signed for BLV JERSEY's account id. After the merge, a link signed for a merged-away account is recognised through a record of the move (old account → new account) and opens the same employee in BLV Miami, so the 17 employees notice nothing and nobody re-sends links. Their open sessions carry on too (the session rows move with them). Tested before the merge with a real Jersey link on staging.
+- **Access stays as it is:** the 2 users keep exactly their Jersey features, now on the Jersey branch; anyone in both accounts keeps each account's features on that branch. This needs **feature access per branch per person** (new), and with several branches in view a page shows data only from the branches where the person has that page's feature. It depends on every page following the selector (the remaining-pages pass).
 
 ## Enforcement and verification
 

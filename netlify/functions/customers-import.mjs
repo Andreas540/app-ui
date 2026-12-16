@@ -4,6 +4,7 @@
 // Response: { ok, created, updated, skipped, errors: [{ row, message }] }
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -50,6 +51,11 @@ async function importCustomers(event) {
 
     if (rows.length === 0)    return cors(400, { error: 'No rows provided' })
     if (rows.length > 5000)   return cors(400, { error: 'Maximum 5,000 rows per import' })
+
+    // New customers from this import go to one branch: the import form's Branch
+    // field, else the branch in view. Customers matched and updated keep theirs.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
 
     // Ensure schema additions exist
     await sql`ALTER TABLE customers ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '{}'::jsonb`.catch(() => {})
@@ -174,11 +180,12 @@ async function importCustomers(event) {
             // ── INSERT ───────────────────────────────────────────────────────
             await sql`
               INSERT INTO customers
-                (tenant_id, name, email, phone, company_name, address1, address2,
+                (tenant_id, branch_id, name, email, phone, company_name, address1, address2,
                  city, state, postal_code, country, customer_type, shipping_cost,
                  sms_consent, custom_fields)
               VALUES (
                 ${tenantId}::uuid,
+                ${branch.branchId}::uuid,
                 ${name},
                 ${email         ?? null},
                 ${phone         ?? null},

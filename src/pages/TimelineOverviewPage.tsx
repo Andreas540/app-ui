@@ -9,6 +9,7 @@ import OrderDetailModal from '../components/OrderDetailModal'
 import SupplierOrderDetailModal from '../components/SupplierOrderDetailModal'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -994,14 +995,14 @@ export default function TimelineOverviewPage() {
                     {group.orders.map(o => {
                       const end            = o.delivered_at || today
                       const fullNames      = o.addon_names ? `${o.product_names} + ${o.addon_names}` : o.product_names
-                      const tip            = `#${o.order_no} · ${fullNames}\n${fmtFull(o.order_date)} → ${o.delivered ? fmtFull(end) : t('timeline.ongoing')}`
+                      const tip            = `#${orderRef(o)} · ${fullNames}\n${fmtFull(o.order_date)} → ${o.delivered ? fmtFull(end) : t('timeline.ongoing')}`
                       const isExpanded     = expandedCustOrders.has(o.id)
                       const custEvts       = custOrderEvents.get(o.id) ?? []
                       const loadingCustEvt = loadingCustEvents.has(o.id)
                       return (
                         <div key={o.id}>
                           <GanttRow
-                            label={`#${o.order_no}`}
+                            label={`#${orderRef(o)}`}
                             sublabel={custGroupBy === 'product' ? o.customer_name : o.product_names}
                             barStart={o.order_date}
                             barEnd={end}
@@ -1010,7 +1011,7 @@ export default function TimelineOverviewPage() {
                             color={CUST_COLOR[o.cust_status] ?? CUST_COLOR.not_delivered}
                             isDashed={o.cust_status === 'not_delivered'}
                             tooltip={tip}
-                            onLabelClick={() => setCustModalOrder({ id: o.id, order_no: o.order_no })}
+                            onLabelClick={() => setCustModalOrder({ id: o.id, order_no: orderRef(o) })}
                             onSublabelClick={() => toggleExpandCust(o.id)}
                             isExpanded={isExpanded}
                           />
@@ -1053,14 +1054,14 @@ export default function TimelineOverviewPage() {
                     {group.orders.map(o => {
                       const end        = o.received_date || o.delivery_date || today
                       const ds         = o.derived_status
-                      const tip        = `#${o.order_no} · ${o.product_names}\n${fmtFull(o.order_date)} → ${ds === 'received' ? fmtFull(end) : (o.est_delivery_date ? t('timeline.est') + ' ' + fmtFull(o.est_delivery_date) : t('timeline.ongoing'))}`
+                      const tip        = `#${orderRef(o)} · ${o.product_names}\n${fmtFull(o.order_date)} → ${ds === 'received' ? fmtFull(end) : (o.est_delivery_date ? t('timeline.est') + ' ' + fmtFull(o.est_delivery_date) : t('timeline.ongoing'))}`
                       const isExpanded = expandedOrders.has(o.id)
                       const evts       = orderEvents.get(o.id) ?? []
                       const loadingEvt = loadingEvents.has(o.id)
                       return (
                         <div key={o.id}>
                           <GanttRow
-                            label={`#${o.order_no}`}
+                            label={`#${orderRef(o)}`}
                             sublabel={suppGroupBy === 'product' ? o.supplier_name : o.product_names}
                             barStart={o.order_date}
                             barEnd={end}

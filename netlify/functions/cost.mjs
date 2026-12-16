@@ -1,6 +1,7 @@
 // netlify/functions/cost.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 
 // Cost category mappings
 const COST_CATEGORIES = {
@@ -138,6 +139,8 @@ async function getExistingCosts(params) {
     const authz = await resolveAuthz({ sql, event: params.event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    // Only the branches in view (null = all)
+    const branchIds = await branchesInView(sql, authz, params.event)
 
     const type = params.type || 'B'
 
@@ -166,6 +169,7 @@ async function getExistingCosts(params) {
         recur_interval
       FROM costs_recurring
       WHERE tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, branchIds, 'branch_id')}
         AND business_private = ${type}
         AND start_date <= ${windowEndDate}
         AND (end_date IS NULL OR end_date >= ${windowStartDate})
@@ -182,6 +186,7 @@ async function getExistingCosts(params) {
         amount
       FROM costs
       WHERE tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, branchIds, 'branch_id')}
         AND business_private = ${type}
         AND cost_date >= ${windowStartDate}
         AND cost_date <= ${windowEndDate}
@@ -513,6 +518,10 @@ async function createCost(event) {
     const cat = String(cost_category).toLowerCase()
     const isRecurring = cat.includes('recurring') && !cat.includes('non-recurring')
 
+    // The cost's branch: the form's, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
     if (isRecurring) {
       // Validate recurring-specific fields
       if (!start_date) {
@@ -528,6 +537,7 @@ async function createCost(event) {
       const result = await sql`
         INSERT INTO costs_recurring (
           tenant_id,
+          branch_id,
           business_private,
           cost_category,
           cost_type,
@@ -539,6 +549,7 @@ async function createCost(event) {
           amount
         ) VALUES (
           ${TENANT_ID},
+          ${branch.branchId},
           ${business_private},
           ${cost_category},
           ${cost_type},
@@ -567,6 +578,7 @@ async function createCost(event) {
       const result = await sql`
         INSERT INTO costs (
           tenant_id,
+          branch_id,
           business_private,
           cost_category,
           cost_type,
@@ -575,6 +587,7 @@ async function createCost(event) {
           amount
         ) VALUES (
           ${TENANT_ID},
+          ${branch.branchId},
           ${business_private},
           ${cost_category},
           ${cost_type},

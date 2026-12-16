@@ -1,6 +1,7 @@
 // netlify/functions/order-supplier.mjs
 import { neon }             from '@neondatabase/serverless'
 import { resolveAuthz }     from './utils/auth.mjs'
+import { branchForCreate }  from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 import { calcSupplierAvgCost, writeAvgCostHistory } from './utils/calc-supplier-avg-cost.mjs'
@@ -93,7 +94,7 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
         const orderRows = await sql`
           select 
             os.id,
-            os.order_no,
+            os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
             os.supplier_id,
             s.name as supplier_name,
             os.order_date,
@@ -228,14 +229,19 @@ export const handler = withErrorLogging('order_supplier', async (event) => {
 
       if (cleaned.length === 0) return json(400, { error: 'No valid lines' })
 
+      // The supply order's branch: the form's, else the branch in view. Its lines,
+      // stage events and deliveries take it from the order (db/102).
+      const branch = await branchForCreate(sql, authz, event, body.branch_id)
+      if (branch.error) return json(branch.status, { error: branch.error })
+
       const res = await sql`
         insert into orders_suppliers (
-          tenant_id, supplier_id, order_no, order_date, est_delivery_date,
+          tenant_id, branch_id, supplier_id, order_no, order_date, est_delivery_date,
           delivered, received, in_customs, delivery_date, discount,
           product_cost, shipping_cost, notes, tracking_number
         )
         values (
-          ${tenantId}, ${supplier_id}, default,
+          ${tenantId}, ${branch.branchId}, ${supplier_id}, default,
           ${order_date}, ${est_delivery_date},
           ${!!delivered}, ${!!received}, ${!!in_customs},
           null, 0, 0, 0, ${notes}, ${cleanTracking(tracking_number)}

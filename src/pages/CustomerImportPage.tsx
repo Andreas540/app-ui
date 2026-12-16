@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 // ── Field definitions ─────────────────────────────────────────────────────────
 
@@ -272,6 +274,8 @@ export default function CustomerImportPage() {
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
+  // Branch field: a new customer has nothing to go on, so empty and required
+  const branch = useBranchChoice()
 
   // Saved custom field defs from previous imports
   const [savedDefs, setSavedDefs] = useState<{ field_key: string; label: string }[]>([])
@@ -410,6 +414,7 @@ export default function CustomerImportPage() {
   // ── Step 4: commit ──────────────────────────────────────────────────────────
 
   async function handleImport() {
+    if (branch.missing) { setImportError(t('branchView.required')); return }
     setImporting(true)
     setImportError(null)
     try {
@@ -422,14 +427,16 @@ export default function CustomerImportPage() {
       const res = await fetch(`${BASE}/api/customers-import`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ rows: resolvedRows, customFieldDefs }),
+        // New customers go to one branch; customers it updates keep their own
+        body: JSON.stringify({ rows: resolvedRows, customFieldDefs, branch_id: branch.branchId ?? undefined }),
       })
       const data = await res.json()
       if (!res.ok || !data.ok) throw new Error(data.error || 'Import failed')
       setImportResult(data)
       setStep(4)
     } catch (err: any) {
-      setImportError(err?.message || String(err))
+      const key = branchErrorKey(err?.message)
+      setImportError(key ? t(key) : (err?.message || String(err)))
     } finally {
       setImporting(false)
     }
@@ -479,6 +486,11 @@ export default function CustomerImportPage() {
 
       <div className="card">
         <h2 style={{ margin: '0 0 24px' }}>{t('customerImport.title')}</h2>
+
+        {/* Branch field: where the new customers go. First, until the import is done. */}
+        {step < 4 && branch.shown && (
+          <div style={{ marginTop: -12, marginBottom: 24 }}><BranchField choice={branch} /></div>
+        )}
 
         {/* Step indicator */}
         <div style={{ display: 'flex', gap: 0, marginBottom: 32 }}>

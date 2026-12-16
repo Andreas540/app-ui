@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 const BASE = API_BASE
 
@@ -110,7 +111,7 @@ export default function OrderPaidPage() {
               You can safely close this page.
             </p>
             <div style={{ marginTop: 16, padding: '12px 16px', background: '#f9fafb', borderRadius: 8, fontSize: 14 }}>
-              <div><strong>Order #{data.order_no}</strong></div>
+              <div><strong>Order #{orderRef(data)}</strong></div>
               <div style={mutedStyle}>{data.customer_name}</div>
             </div>
           </>
@@ -126,7 +127,7 @@ export default function OrderPaidPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={mutedStyle}>Order</span>
-                <span>#{data.order_no}</span>
+                <span>#{orderRef(data)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={mutedStyle}>Customer</span>

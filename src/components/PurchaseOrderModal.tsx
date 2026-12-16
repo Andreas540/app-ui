@@ -11,6 +11,9 @@ import { formatDate, todayYMD } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
 import { supplierStatusLook } from '../lib/supplierOrderStatus'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from './BranchField'
+import { branchErrorKey } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 interface PurchaseOrderModalProps {
   isOpen: boolean
@@ -93,6 +96,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   const [docData, setDocData] = useState<string | null>(null)
   const [docName, setDocName] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Branch field on a new PO: empty and required with several branches in view
+  const branch = useBranchChoice()
   const [products, setProducts] = useState<any[]>([])
 
   // Existing POs state
@@ -218,6 +223,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
     if (!poNumber.trim()) { alert('PO number is required'); return }
     if (!issueDate) { alert('Issue date is required'); return }
     if (mode === 'total_only' && !parseAmount(totalOnlyStr)) { alert('Total amount is required'); return }
+    if (branch.missing) { alert(t('branchView.required')); return }
 
     const validLines = mode === 'breakdown' ? lines.filter(l => l.qty && l.unit_price) : []
     const totalAmount = mode === 'total_only' ? parseAmount(totalOnlyStr) : breakdownTotal
@@ -229,6 +235,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({
+          branch_id: branch.branchId ?? undefined,
           supplier_id: supplierId,
           po_number: poNumber.trim(),
           issue_date: issueDate,
@@ -251,7 +258,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
       onSaved()
       onClose()
     } catch (e: any) {
-      alert(e.message)
+      const key = branchErrorKey(e?.message)
+      alert(key ? t(key) : e.message)
     } finally {
       setSaving(false)
     }
@@ -417,6 +425,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
           {/* ── New PO form ── */}
           {tab === 'new' && (
             <>
+              {branch.shown && <div style={{ marginTop: -12 }}><BranchField choice={branch} /></div>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
                 <div>
                   <label>PO Number</label>
@@ -749,7 +758,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                                                 <div key={so.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 12 }}>
                                                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                                                     <button onClick={() => openOrderModal(so.id, supplierName)} disabled={isLoading} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--primary)', fontWeight: 600, fontSize: 12 }}>
-                                                      {isLoading ? '…' : `#${so.order_no}`}
+                                                      {isLoading ? '…' : `#${orderRef(so)}`}
                                                     </button>
                                                     {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
                                                     <span style={{ color: look.color }}>{look.icon ? `${look.icon} ` : ''}{t(look.key)}</span>

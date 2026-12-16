@@ -14,6 +14,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { supplierLineStatus } from '../lib/supplierOrderStatus'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 interface Supplier {
   id: string
@@ -448,7 +449,7 @@ export default function SupplierDetailPage() {
 
                     {/* ORDER NUMBER + STATUS */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, lineHeight: '1.4' }}>
-                      <span className="helper">#{o.order_no}</span>
+                      <span className="helper">#{orderRef(o)}</span>
                       {statusBadge}
                     </div>
 
@@ -599,7 +600,7 @@ export default function SupplierDetailPage() {
                     >
                       <div>{p.payment_type}</div>
                       {showOrderNumber && p.order_no && (
-                        <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>#{p.order_no}</div>
+                        <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>#{orderRef(p)}</div>
                       )}
                     </div>
 

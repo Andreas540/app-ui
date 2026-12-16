@@ -7,6 +7,8 @@ import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { formatShortMonthDayYear } from '../lib/time'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from './BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 type Kind = 'misc' | 'material'
 type Status = 'ordered' | 'shipped' | 'received'
@@ -78,6 +80,8 @@ export default function ProductionShortages({ materials, timezone }: { materials
   const [qty, setQty] = useState('')
   const [status, setStatus] = useState<Status | null>(null)
   const [saving, setSaving] = useState(false)
+  // Branch field on a new shortage: empty and required with several branches in view
+  const branch = useBranchChoice()
   const [formErr, setFormErr] = useState<string | null>(null)
 
   async function load() {
@@ -97,12 +101,14 @@ export default function ProductionShortages({ materials, timezone }: { materials
     setFormErr(null)
     if (kind === 'misc' && !description.trim()) { setFormErr(t('production.shortageDescriptionRequired')); return }
     if (kind === 'material' && !materialId) { setFormErr(t('production.shortageMaterialRequired')); return }
+    if (branch.missing) { setFormErr(t('branchView.required')); return }
     setSaving(true)
     try {
       const res = await fetch(`${apiBase()}/api/production-shortages`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
+          branch_id: branch.branchId ?? undefined,
           kind,
           description: kind === 'misc' ? description.trim() : null,
           material_id: kind === 'material' ? materialId : null,
@@ -115,7 +121,9 @@ export default function ProductionShortages({ materials, timezone }: { materials
       setDescription(''); setMaterialId(''); setQty(''); setStatus(null)
       await load()
     } catch (e) {
-      setFormErr(e instanceof Error ? e.message : String(e))
+      const msg = e instanceof Error ? e.message : String(e)
+      const key = branchErrorKey(msg)
+      setFormErr(key ? t(key) : msg)
     } finally {
       setSaving(false)
     }
@@ -167,6 +175,7 @@ export default function ProductionShortages({ materials, timezone }: { materials
 
   return (
     <div style={{ marginTop: 12 }}>
+      {branch.shown && <div style={{ marginTop: -12, marginBottom: 12 }}><BranchField choice={branch} /></div>}
       {/* Kind */}
       <div className="shortage-radios">
         {(['misc', 'material'] as const).map(k => (

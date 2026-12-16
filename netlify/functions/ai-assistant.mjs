@@ -188,7 +188,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
 
     sql`
       SELECT
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
         c.name                               AS customer_name,
         SUM(oi.qty::numeric * oi.unit_price)::float8 AS revenue

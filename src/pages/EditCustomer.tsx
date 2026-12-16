@@ -100,9 +100,9 @@ export default function EditCustomer() {
         const c = d.customer
         setName(c.name || '')
         const loaded = c.customer_type as CustomerType
-        setCustomerType(
-          (loaded === 'BLV' || loaded === 'Direct') ? directLabel : (loaded || directLabel)
-        )
+        // Keep the stored type; directLabel is only its name on screen. Anything other
+        // than Partner or BLV is a direct customer (older saves stored the label).
+        setCustomerType(loaded === 'Partner' ? 'Partner' : loaded === 'BLV' ? 'BLV' : 'Direct')
         setShippingCost(c.shipping_cost != null ? fmtInput(c.shipping_cost) : '')
         setCompanyName(c.company_name || '')
         const loadedCountry = c.country || CURRENCY_TO_COUNTRY[currency] || ''
@@ -252,7 +252,7 @@ export default function EditCustomer() {
         <div>
           <label>{t('customers.customerType')}</label>
           <select value={customerType} onChange={e=>setCustomerType(e.target.value as CustomerType)}>
-            <option value={directLabel}>{directLabel}</option>
+            <option value={customerType === 'BLV' ? 'BLV' : 'Direct'}>{directLabel}</option>
             <option value="Partner">Partner</option>
           </select>
         </div>

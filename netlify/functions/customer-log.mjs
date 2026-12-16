@@ -33,7 +33,7 @@ async function getLog(event) {
 
   const [orders, payments, notes, returns] = await Promise.all([
     sql`
-      SELECT o.id, o.order_no, o.order_date AS date,
+      SELECT o.id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.order_date AS date,
              o.delivered_at,
              MAX(o.notes) AS notes,
              COALESCE(SUM(oi.qty * oi.unit_price), 0)::float8 AS total_amount,
@@ -51,7 +51,7 @@ async function getLog(event) {
       SELECT p.id, p.payment_date AS date, p.payment_date,
              p.amount::float8 AS amount,
              p.payment_type, p.notes, p.notes AS payment_notes,
-             p.order_id, o.order_no,
+             p.order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
              'payment' AS kind
       FROM payments p
       LEFT JOIN orders o ON o.id = p.order_id AND o.tenant_id = ${TENANT_ID}
@@ -69,7 +69,7 @@ async function getLog(event) {
     `,
     sql`
       SELECT r.id, r.return_date AS date,
-             o.order_no,
+             o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
              NULLIF(STRING_AGG(DISTINCT COALESCE(p.name, ''), ', '), '') AS product_name,
              COALESCE(SUM(ri.qty_returned), 0)::float8 AS qty_returned,
              r.settlement_type,
@@ -80,7 +80,7 @@ async function getLog(event) {
       LEFT JOIN return_items ri ON ri.return_id = r.id
       LEFT JOIN products p ON p.id = ri.product_id
       WHERE r.tenant_id = ${TENANT_ID} AND r.customer_id = ${customer_id}
-      GROUP BY r.id, r.return_date, o.order_no, r.settlement_type, r.settlement_amount
+      GROUP BY r.id, r.return_date, o.order_no, o.branch_id, r.settlement_type, r.settlement_amount
       ORDER BY r.return_date DESC
     `,
   ])

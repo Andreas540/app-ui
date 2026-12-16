@@ -5,7 +5,7 @@
 import { API_BASE } from './apiBase'
 import { getSelectedBranchIds } from './branchView'
 
-export type Person = { id: string; name: string; type?: 'Customer' | 'Partner'; customer_type?: 'BLV' | 'Partner' }
+export type Person = { id: string; name: string; type?: 'Customer' | 'Partner'; customer_type?: 'BLV' | 'Partner'; branch_id?: string | null }
 export type Product = { id: string; name: string; category?: 'product' | 'service' | 'material'; product_kind?: 'standard' | 'addon'; price_amount?: number | null; unit_tracking?: 'none' | 'on_promote' | 'serialized_intake'; variant?: string | null; sku?: string | null; barcode?: string | null; product_category?: string | null }
 
 export type CoverageProduct = {
@@ -189,6 +189,17 @@ export type NewPaymentInput = {
   payment_date: string
   notes?: string | null
   order_id?: string | null
+  /** Payment on account only: one of the customer's branches (getPaymentBranchOptions). */
+  branch_id?: string | null
+}
+
+/** The branches a payment on account from this customer may go to, and the default. */
+export async function getPaymentBranchOptions(customerId: string) {
+  const res = await apiFetch(`${base}/api/payments?action=branchOptions&customer_id=${encodeURIComponent(customerId)}`, {
+    headers: getAuthHeaders(),
+  })
+  if (!res.ok) throw new Error(`Failed to load branches (status ${res.status})`)
+  return (await res.json()) as { options: { id: string; name: string }[]; default: string | null; own: string | null }
 }
 
 export async function createPayment(input: NewPaymentInput) {
@@ -201,7 +212,7 @@ export async function createPayment(input: NewPaymentInput) {
     const text = await res.text().catch(() => '')
     throw new Error(`Failed to save payment (status ${res.status}) ${text?.slice(0, 140)}`)
   }
-  return (await res.json()) as { ok: true; id: string }
+  return (await res.json()) as { ok: true; id: string; branch_id?: string | null }
 }
 
 export async function listPayments(limit = 20) {
@@ -232,6 +243,8 @@ export type NewPartnerPaymentInput = {
   payment_date: string
   notes?: string | null
   order_id?: string | null
+  /** The Branch field's choice; omitted = the order's branch, else the branch in view. */
+  branch_id?: string | null
 }
 
 export async function createPartnerPayment(input: NewPartnerPaymentInput) {
@@ -256,6 +269,8 @@ export type NewSupplierPaymentInput = {
   payment_date: string
   notes?: string | null
   order_id?: string | null
+  /** The Branch field's choice; omitted = the supply order's branch, else the branch in view. */
+  branch_id?: string | null
 }
 
 export async function createSupplierPayment(input: NewSupplierPaymentInput) {
@@ -372,6 +387,16 @@ export type NewCustomerInput = {
   state?: string | null
   postal_code?: string | null
   country?: string | null
+  /** The Branch field's choice (components/BranchField); omitted = the branch in view. */
+  branch_id?: string | null
+}
+
+/** The account's Quick Sales customer, whichever branch it belongs to (null = none yet). */
+export async function getQuickSalesCustomerId(): Promise<string | null> {
+  const res = await apiFetch(`${base}/api/customers?quick_sales=1`, { cache: 'no-store', headers: getAuthHeaders() })
+  if (!res.ok) throw new Error(`Failed to find Quick Sales customer (status ${res.status})`)
+  const data = await res.json()
+  return data.id ?? null
 }
 
 export async function createCustomer(input: NewCustomerInput) {
@@ -575,6 +600,8 @@ export async function createCost(costData: {
   end_date?: string | null
   recur_kind?: 'monthly' | 'weekly' | 'yearly'
   recur_interval?: number
+  /** The Branch field's choice; omitted = the branch in view. */
+  branch_id?: string | null
 }) {
   const res = await apiFetch(`${base}/api/cost`, {
     method: 'POST',

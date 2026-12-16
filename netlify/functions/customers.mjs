@@ -1,7 +1,8 @@
 // netlify/functions/customers.mjs
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchInView } from './utils/scope.mjs'
+import { branchForCreate, branchInView, branchesInView, branchIn, customerVisibleIn } from './utils/scope.mjs'
+import { storedCustomerType } from './utils/customer-type.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -32,8 +33,23 @@ const userId = authz.actingUserId ?? authz.userId;
 
 console.log('Loading customers for tenant:', tenantId);
 
+    // The account's Quick Sales customer (the till's shared customer), whichever
+    // branch it belongs to: Quick sales lists its orders of the branches in view,
+    // and the till must find it rather than create another one per branch view.
+    if (event.queryStringParameters?.quick_sales === '1') {
+      const [qs] = await sql`
+        SELECT id FROM customers
+         WHERE tenant_id = ${tenantId} AND name = 'Quick Sales'
+         ORDER BY created_at NULLS LAST, id LIMIT 1`;
+      return cors(200, { id: qs?.id ?? null });
+    }
+
     const q = (event.queryStringParameters?.q || '').trim();
     const like = q ? `%${q.toLowerCase()}%` : null;
+
+    // Branches in view (null = all): their customers, plus customers who ordered
+    // from them, with only their orders, payments and returns in the totals.
+    const ids = await branchesInView(sql, authz, event);
 
     // Get customer list with their order/payment totals
     const rows = await sql`
@@ -41,6 +57,7 @@ console.log('Loading customers for tenant:', tenantId);
         c.id,
         c.name,
         c.customer_type,
+        c.branch_id,
         COALESCE(t.total_orders, 0)::numeric(12,2)          AS total_orders,
         COALESCE(t.total_payments, 0)::numeric(12,2)         AS total_payments,
         COALESCE(t.total_return_credits, 0)::numeric(12,2)   AS total_return_credits,
@@ -61,28 +78,34 @@ console.log('Loading customers for tenant:', tenantId);
              FROM orders o
              JOIN order_items oi ON oi.order_id = o.id
             WHERE o.tenant_id = ${tenantId}
-              AND o.customer_id = c.id) AS total_orders,
+              AND o.customer_id = c.id
+              AND ${branchIn(sql, ids, 'o.branch_id')}) AS total_orders,
           (SELECT COALESCE(SUM(p.amount), 0)
              FROM payments p
             WHERE p.tenant_id = ${tenantId}
-              AND p.customer_id = c.id) AS total_payments,
+              AND p.customer_id = c.id
+              AND ${branchIn(sql, ids, 'p.branch_id')}) AS total_payments,
           (SELECT COALESCE(SUM(r.settlement_amount), 0)
              FROM returns r
             WHERE r.tenant_id = ${tenantId}
               AND r.customer_id = c.id
+              AND ${branchIn(sql, ids, 'r.branch_id')}
               AND r.settlement_type = 'refund') AS total_return_credits,
           (SELECT COALESCE(SUM(r.settlement_amount), 0)
              FROM returns r
             WHERE r.tenant_id = ${tenantId}
               AND r.customer_id = c.id
+              AND ${branchIn(sql, ids, 'r.branch_id')}
               AND r.settlement_type = 'store_credit') AS total_issued_store_credit,
           (SELECT COALESCE(SUM(p.amount), 0)
              FROM payments p
             WHERE p.tenant_id = ${tenantId}
               AND p.customer_id = c.id
+              AND ${branchIn(sql, ids, 'p.branch_id')}
               AND p.payment_type = 'Store Credit') AS total_redeemed_store_credit
       ) t ON TRUE
       WHERE c.tenant_id = ${tenantId}
+        AND ${customerVisibleIn(sql, ids, 'c')}
         AND NOT EXISTS (
           SELECT 1 FROM tenant_hidden_customers thc
           WHERE thc.tenant_id = ${tenantId} AND thc.customer_id = c.id
@@ -97,14 +120,14 @@ console.log('Loading customers for tenant:', tenantId);
         (SELECT COALESCE(SUM(op.amount), 0)
            FROM order_partners op
            JOIN orders o ON o.id = op.order_id
-          WHERE o.tenant_id = ${tenantId}) AS total_owed_to_partners,
+          WHERE o.tenant_id = ${tenantId} AND ${branchIn(sql, ids, 'o.branch_id')}) AS total_owed_to_partners,
         (SELECT COALESCE(SUM(pp.amount), 0)
            FROM partner_payments pp
-          WHERE pp.tenant_id = ${tenantId}) AS total_partner_payments,
+          WHERE pp.tenant_id = ${tenantId} AND ${branchIn(sql, ids, 'pp.branch_id')}) AS total_partner_payments,
         (SELECT COALESCE(SUM(rpa.amount_reversed), 0)
            FROM return_partner_adjustments rpa
            JOIN returns r ON r.id = rpa.return_id
-          WHERE r.tenant_id = ${tenantId}) AS total_partner_reversals
+          WHERE r.tenant_id = ${tenantId} AND ${branchIn(sql, ids, 'r.branch_id')}) AS total_partner_reversals
     `;
 
     const owedToPartners = Number(partnerTotals[0].total_owed_to_partners);
@@ -196,12 +219,16 @@ console.log('Creating customer for tenant:', tenantId);
       ship = n;
     }
 
+    // The customer's branch: the form's Branch field, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     const ins = await sql`
       INSERT INTO customers (
-        tenant_id, name, customer_type, shipping_cost, company_name,
+        tenant_id, branch_id, name, customer_type, shipping_cost, company_name,
         phone, email, address1, address2, city, state, postal_code, country
       ) VALUES (
-        ${tenantId}, ${name.trim()}, ${customer_type}, ${ship}, ${company_name ?? null},
+        ${tenantId}, ${branch.branchId}, ${name.trim()}, ${await storedCustomerType(sql, tenantId, customer_type)}, ${ship}, ${company_name ?? null},
         ${phone ?? null}, ${email ?? null}, ${address1 ?? null}, ${address2 ?? null},
         ${city ?? null}, ${state ?? null}, ${postal_code ?? null}, ${country ?? null}
       )

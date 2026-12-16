@@ -6,6 +6,7 @@
 // DELETE ?id=       — remove a shortage
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 const STATUSES = ['ordered', 'shipped', 'received']
@@ -70,10 +71,14 @@ async function create(sql, TENANT_ID, authz, event) {
   const status = body.status ?? null
   if (status !== null && !STATUSES.includes(status)) return cors(400, { error: 'Invalid status' })
 
+  // The shortage's branch: the form's, else the branch in view.
+  const branch = await branchForCreate(sql, authz, event, body.branch_id)
+  if (branch.error) return cors(branch.status, { error: branch.error })
+
   const createdBy = authz.userId || null
   const [row] = await sql`
-    INSERT INTO production_shortages (tenant_id, kind, description, material_id, qty, status, created_by)
-    VALUES (${TENANT_ID}, ${kind}, ${description}, ${materialId}, ${qty}, ${status}, ${createdBy})
+    INSERT INTO production_shortages (tenant_id, branch_id, kind, description, material_id, qty, status, created_by)
+    VALUES (${TENANT_ID}, ${branch.branchId}, ${kind}, ${description}, ${materialId}, ${qty}, ${status}, ${createdBy})
     RETURNING id
   `
   return cors(200, { ok: true, id: row.id })

@@ -29,7 +29,7 @@ export async function handler(event) {
       sql`
         SELECT
           o.id::text,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.order_date::text,
           o.delivered,
           o.delivered_at::text,
@@ -57,7 +57,7 @@ export async function handler(event) {
       sql`
         SELECT
           os.id::text,
-          os.order_no,
+          os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
           os.order_date::text,
           os.est_delivery_date::text,
           os.delivered,

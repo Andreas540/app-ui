@@ -5,6 +5,7 @@ import { getAuthHeaders, listProductCategories, createProductCategory } from '..
 import { useCurrency } from '../lib/useCurrency'
 import { formatDate } from '../lib/time'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 interface RowDraft {
   id: string
@@ -249,7 +250,7 @@ export default function SupplierOrderStagesModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`${t('suppliers.stagesModalTitle')} #${order?.order_no}`}>
+    <Modal isOpen={isOpen} onClose={onClose} title={`${t('suppliers.stagesModalTitle')} #${orderRef(order)}`}>
       {loading ? (
         <div className="helper" style={{ textAlign: 'center', padding: 24 }}>{t('loading')}</div>
       ) : (

@@ -59,7 +59,7 @@ async function get(event) {
       SELECT
         oi.id           AS order_item_id,
         o.id            AS order_id,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         o.order_date,
         o.customer_id,
         c.name          AS customer_name,
@@ -105,7 +105,7 @@ async function get(event) {
         uc.start_date,
         uc.end_date,
         uc.created_at,
-        o.order_no,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
         c.name AS customer_name
       FROM unit_coverage uc
       LEFT JOIN order_items oi ON oi.id = uc.order_item_id

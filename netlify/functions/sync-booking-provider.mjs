@@ -386,25 +386,11 @@ async function runSync(event) {
             if (bookingId && !orderId) {
               // Atomically get the next order number.
               // On first use, initialize to current max so we never collide with existing orders.
-              const counterRow = await sql`
-                INSERT INTO tenant_order_counters (tenant_id, last_order_no)
-                VALUES (
-                  ${TENANT_ID},
-                  (SELECT COALESCE(MAX(order_no), 0) + 1 FROM orders WHERE tenant_id = ${TENANT_ID})
-                )
-                ON CONFLICT (tenant_id) DO UPDATE
-                  SET last_order_no = GREATEST(
-                    EXCLUDED.last_order_no,
-                    tenant_order_counters.last_order_no + 1
-                  )
-                RETURNING last_order_no
-              `
-              const orderNo = counterRow[0].last_order_no
 
               const orderRow = await sql`
-                INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
+                INSERT INTO orders (tenant_id, customer_id, order_date, delivered, booking_id)
                 VALUES (
-                  ${TENANT_ID}, ${customerId}, ${orderNo},
+                  ${TENANT_ID}, ${customerId},
                   ${startAt.toISOString().slice(0, 10)},
                   FALSE, ${bookingId}
                 )
@@ -488,23 +474,10 @@ async function runSync(event) {
       `
       for (const b of unlinked) {
         try {
-          const counterRow = await sql`
-            INSERT INTO tenant_order_counters (tenant_id, last_order_no)
-            VALUES (
-              ${TENANT_ID},
-              (SELECT COALESCE(MAX(order_no), 0) + 1 FROM orders WHERE tenant_id = ${TENANT_ID})
-            )
-            ON CONFLICT (tenant_id) DO UPDATE
-              SET last_order_no = GREATEST(
-                EXCLUDED.last_order_no,
-                tenant_order_counters.last_order_no + 1
-              )
-            RETURNING last_order_no
-          `
           const orderRow = await sql`
-            INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
+            INSERT INTO orders (tenant_id, customer_id, order_date, delivered, booking_id)
             VALUES (
-              ${TENANT_ID}, ${b.customer_id}, ${counterRow[0].last_order_no},
+              ${TENANT_ID}, ${b.customer_id},
               ${new Date(b.start_at).toISOString().slice(0, 10)},
               FALSE, ${b.id}
             )

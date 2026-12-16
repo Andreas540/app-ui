@@ -10,6 +10,7 @@ import { buildGroupOptions } from '../lib/productOptions'
 import { useCurrency } from '../lib/useCurrency'
 import SupplierOrderStagesModal from '../components/SupplierOrderStagesModal'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type Product = { id: string; name: string; category: string; variant?: string | null; sku?: string | null; product_category?: string | null }
 
@@ -113,7 +114,7 @@ const pRes = await fetch(`${base}/api/product`, {
         const order = orderData.order
         
         // Populate form with order data
-        setOrderNo(order.order_no)
+        setOrderNo(orderRef(order))
         setSupplierId(order.supplier_id)
         setSupplierName(order.supplier_name)
         setDelivered(order.delivered || false)

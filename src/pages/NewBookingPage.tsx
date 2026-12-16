@@ -6,6 +6,9 @@ import { fetchBootstrap, getAuthHeaders, listProducts } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 interface ServiceOption {
   id: string
@@ -18,6 +21,7 @@ interface ServiceOption {
 interface CustomerOption {
   id: string
   name: string
+  branch_id?: string | null
 }
 
 function apiBase() {
@@ -96,6 +100,12 @@ export default function NewBookingPage() {
   const [sendConfirmation] = useState(false)
   const [linkOrderId, setLinkOrderId] = useState('')
   const [linkPaymentId, setLinkPaymentId] = useState('')
+  // Branch field: pre-filled with the customer's branch; a booking attached to an
+  // existing order follows the order (no field)
+  const branch = useBranchChoice({
+    options: linkOrderId ? [] : null,
+    customerBranchId: customers.find(c => c.id === selectedCustomerId)?.branch_id ?? null,
+  })
   const [billingOrders, setBillingOrders] = useState<{ id: string; order_no: number; order_date: string; product_name: string | null; balance: number; remaining_qty: number }[]>([])
   const [billingPayments, setBillingPayments] = useState<{ id: string; amount: number; payment_date: string; notes: string | null }[]>([])
 
@@ -137,7 +147,7 @@ export default function NewBookingPage() {
               currency: (p as any).currency ?? null,
             }))
         )
-        const customerList = (bootstrap.customers as any[]).map(c => ({ id: c.id, name: c.name }))
+        const customerList = (bootstrap.customers as any[]).map(c => ({ id: c.id, name: c.name, branch_id: c.branch_id ?? null }))
         setCustomers(customerList)
         const initialId = prefilledCustomerId || (customerList.length ? customerList[0].id : '')
         setSelectedCustomerId(initialId)
@@ -220,6 +230,7 @@ export default function NewBookingPage() {
     if (!selectedDate)      { alert(t('newBooking.selectDateFirst')); return }
     if (!selectedCustomerId){ alert(t('newBooking.selectCustomer')); return }
     if (!startTime)         { alert(t('newBooking.invalidTime')); return }
+    if (branch.missing)     { alert(t('branchView.required')); return }
 
     const price = parseAmount(priceStr || '0')
 
@@ -229,6 +240,7 @@ export default function NewBookingPage() {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          branch_id: branch.branchId ?? undefined,
           service_id: selectedServiceId,
           customer_id: selectedCustomerId,
           date: selectedDate,
@@ -245,7 +257,8 @@ export default function NewBookingPage() {
       alert(t('newBooking.saved'))
       navigate(`/bookings/${json.booking_id}`)
     } catch (e: any) {
-      alert(e?.message || t('newBooking.errorCreate'))
+      const key = branchErrorKey(e?.message)
+      alert(key ? t(key) : (e?.message || t('newBooking.errorCreate')))
     } finally {
       setSaving(false)
     }
@@ -324,6 +337,8 @@ export default function NewBookingPage() {
           </div>
         )}
       </div>
+
+      {branch.shown && <div style={{ marginTop: -12, marginBottom: 20 }}><BranchField choice={branch} /></div>}
 
       {/* Service selector */}
       <div style={{ marginBottom: 20 }}>
@@ -469,7 +484,7 @@ export default function NewBookingPage() {
                 <option value="">{t('newBooking.newOrder', 'Create new order')}</option>
                 {billingOrders.map(o => (
                   <option key={o.id} value={o.id}>
-                    #{o.order_no} · {o.product_name || t('newBooking.order', 'Order')} · {t('newBooking.remainingQty', 'Remaining')}: {o.remaining_qty}
+                    #{orderRef(o)} · {o.product_name || t('newBooking.order', 'Order')} · {t('newBooking.remainingQty', 'Remaining')}: {o.remaining_qty}
                   </option>
                 ))}
               </select>

@@ -14,6 +14,7 @@ import { todayYMD } from '../lib/time'
 import { DateInput } from '../components/DateInput'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type OrderRef = { order_id: string; order_no: number; qty: number }
 
@@ -819,8 +820,8 @@ export default function Warehouse() {
                           <div>
                             {committedOrders.map(o => (
                               <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>
-                                <button onClick={() => setCustomerModalOrder({ id: o.order_id, order_no: o.order_no })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>
-                                  #{o.order_no}
+                                <button onClick={() => setCustomerModalOrder({ id: o.order_id, order_no: orderRef(o) })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>
+                                  #{orderRef(o)}
                                 </button>
                                 <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtQty(o.qty)}</span>
                               </div>
@@ -832,7 +833,7 @@ export default function Warehouse() {
                             {onOrderOrders.map(o => (
                               <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 4px', marginBottom: 2 }}>
                                 <button onClick={() => openSupplierOrder(o.order_id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>
-                                  #{o.order_no}
+                                  #{orderRef(o)}
                                 </button>
                                 <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtQty(o.qty)}</span>
                               </div>
@@ -867,7 +868,7 @@ export default function Warehouse() {
                                     <div style={{ color: 'var(--color-warning, #e6a817)' }}>
                                       {t('warehouse.statusListed')}
                                       {' · '}
-                                      <button onClick={() => setCustomerModalOrder({ id: ni.order_id, order_no: ni.order_no })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>#{ni.order_no}</button>
+                                      <button onClick={() => setCustomerModalOrder({ id: ni.order_id, order_no: orderRef(ni) })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>#{orderRef(ni)}</button>
                                       <span style={{ color: 'var(--text-secondary)' }}> · {ni.customer_name}</span>
                                     </div>
                                     <div />
@@ -916,13 +917,13 @@ export default function Warehouse() {
                                             {u.listing_status === 'Sold' ? (
                                               <>
                                                 {t('warehouse.statusSold')}
-                                                {u.order_id && <> · <button onClick={() => setCustomerModalOrder({ id: u.order_id!, order_no: u.order_no })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>#{u.order_no}</button></>}
+                                                {u.order_id && <> · <button onClick={() => setCustomerModalOrder({ id: u.order_id!, order_no: orderRef(u) })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>#{orderRef(u)}</button></>}
                                               </>
                                             ) : isReserved ? (
                                               <>
                                                 {t('warehouse.statusListed')}
                                                 {' · '}
-                                                <button onClick={() => setCustomerModalOrder({ id: u.order_id!, order_no: u.order_no })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>#{u.order_no}</button>
+                                                <button onClick={() => setCustomerModalOrder({ id: u.order_id!, order_no: orderRef(u) })} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline', fontSize: 12 }}>#{orderRef(u)}</button>
                                                 {u.customer_name && <span style={{ color: 'var(--text-secondary)' }}> · {u.customer_name}</span>}
                                               </>
                                             ) : (
@@ -1089,8 +1090,8 @@ export default function Warehouse() {
                       </div>
                       {r.orders.map(o => (
                         <div key={o.order_id + r.product_id} className="removed-list__order">
-                          <button type="button" className="link-btn" onClick={() => setCustomerModalOrder({ id: o.order_id, order_no: o.order_no })}>
-                            #{o.order_no}
+                          <button type="button" className="link-btn" onClick={() => setCustomerModalOrder({ id: o.order_id, order_no: orderRef(o) })}>
+                            #{orderRef(o)}
                           </button>
                           <span>{o.customer}</span>
                           <span className="removed-list__qty">{fmtQty(Number(o.qty))}</span>
@@ -1286,7 +1287,7 @@ function CoveragePanel({ unitId, isExpanded, onToggle, t, isEditingThisUnit }: C
                         </span>
                         <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
                           {c.start_date} → {c.end_date}
-                          {c.order_no && <span style={{ marginLeft: 6 }}>#{c.order_no}</span>}
+                          {c.order_no && <span style={{ marginLeft: 6 }}>#{orderRef(c)}</span>}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -1328,7 +1329,7 @@ function CoveragePanel({ unitId, isExpanded, onToggle, t, isEditingThisUnit }: C
                             <span>
                               <span style={{ fontWeight: 600 }}>{line.name}</span>
                               {line.is_customer_match && <span style={{ marginLeft: 4, color: 'var(--primary)' }}>★</span>}
-                              <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>#{line.order_no}</span>
+                              <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>#{orderRef(line)}</span>
                               {line.coverage_duration_days && <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>{line.coverage_duration_days}d</span>}
                               <span style={{ color: 'var(--text-secondary)', marginLeft: 4 }}>{t('warehouse.coverageBoundCount', { count: line.bound_count })}/{line.qty}</span>
                             </span>

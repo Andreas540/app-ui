@@ -3,6 +3,7 @@
 // Creates a manual booking (not from SimplyBook) with linked order + order_item.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchFromParent } from './utils/scope.mjs'
 import { localToUtc } from './utils/tz.mjs'
 
 export async function handler(event) {
@@ -59,9 +60,14 @@ async function createBooking(event) {
     const price = total_amount != null ? Number(total_amount) : Number(svc.price_amount ?? 0)
     const currency = svc.currency || 'USD'
 
-    // Fetch tenant timezone
-    const tzRows = await sql`SELECT default_timezone FROM tenants WHERE id = ${TENANT_ID} LIMIT 1`
-    const tz = tzRows[0]?.default_timezone || 'UTC'
+    // The booking's branch: the order it is attached to, else the form's, else the
+    // branch in view. A new order for it takes the same branch.
+    const branch = await branchFromParent(sql, authz, event, body.branch_id, 'orders', link_order_id || null)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
+    // The branch's timezone (the account's when it has none of its own)
+    const tzRows = await sql`SELECT tz_for(${TENANT_ID}::uuid, ${branch.branchId}::uuid) AS tz`
+    const tz = tzRows[0]?.tz || 'UTC'
 
     // Convert local date+time to UTC
     // We treat date+start_time as being in the tenant's timezone
@@ -76,13 +82,13 @@ async function createBooking(event) {
     // Insert booking
     const bkRow = await sql`
       INSERT INTO bookings (
-        tenant_id, customer_id, service_id,
+        tenant_id, branch_id, customer_id, service_id,
         booking_status, payment_status,
         start_at, end_at,
         participant_count, total_amount, currency,
         notes
       ) VALUES (
-        ${TENANT_ID}, ${customer_id}, ${service_id},
+        ${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${service_id},
         'confirmed', ${paymentStatus},
         ${startAt.toISOString()}, ${endAt.toISOString()},
         1, ${price}, ${currency},
@@ -106,22 +112,9 @@ async function createBooking(event) {
       orderId = link_order_id
     } else {
       // Create a new order with a single line item for this booking
-      const counterRow = await sql`
-        INSERT INTO tenant_order_counters (tenant_id, last_order_no)
-        VALUES (
-          ${TENANT_ID},
-          (SELECT COALESCE(MAX(order_no), 0) + 1 FROM orders WHERE tenant_id = ${TENANT_ID})
-        )
-        ON CONFLICT (tenant_id) DO UPDATE
-          SET last_order_no = GREATEST(
-            EXCLUDED.last_order_no,
-            tenant_order_counters.last_order_no + 1
-          )
-        RETURNING last_order_no
-      `
       const orderRow = await sql`
-        INSERT INTO orders (tenant_id, customer_id, order_no, order_date, delivered, booking_id)
-        VALUES (${TENANT_ID}, ${customer_id}, ${counterRow[0].last_order_no}, ${new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)}, FALSE, ${bookingId})
+        INSERT INTO orders (tenant_id, branch_id, customer_id, order_date, delivered, booking_id)
+        VALUES (${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)}, FALSE, ${bookingId})
         RETURNING id
       `
       orderId = orderRow[0].id
@@ -142,16 +135,19 @@ async function createBooking(event) {
         if (advRows.length) {
           const advAmount = Number(advRows[0].amount)
           if (advAmount <= price) {
-            // Advance covers this booking or less — link entire advance to this order
-            await sql`UPDATE payments SET order_id = ${orderId} WHERE id = ${link_payment_id}`
+            // Advance covers this booking or less — link entire advance to this order.
+            // Once it pays for the order it belongs to the order's branch (Andreas,
+            // 2026-12-15), like any payment for an order.
+            await sql`UPDATE payments SET order_id = ${orderId}, branch_id = ${branch.branchId}::uuid WHERE id = ${link_payment_id}`
           } else {
             // Advance exceeds booking amount — split:
             // 1. Reduce the advance payment by the booking amount (remainder stays unlinked)
             await sql`UPDATE payments SET amount = ${advAmount - price} WHERE id = ${link_payment_id}`
-            // 2. Create a new payment for exactly the booking amount, linked to the new order
+            // 2. Create a new payment for exactly the booking amount, linked to the new
+            //    order and in its branch; the remainder stays on account in its own.
             await sql`
-              INSERT INTO payments (tenant_id, customer_id, payment_type, amount, payment_date, order_id, notes)
-              SELECT tenant_id, customer_id, payment_type, ${price}, payment_date, ${orderId},
+              INSERT INTO payments (tenant_id, branch_id, customer_id, payment_type, amount, payment_date, order_id, notes)
+              SELECT tenant_id, ${branch.branchId}::uuid, customer_id, payment_type, ${price}, payment_date, ${orderId},
                      'Allocated from advance payment'
               FROM payments WHERE id = ${link_payment_id}
             `

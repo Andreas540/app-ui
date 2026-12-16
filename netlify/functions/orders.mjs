@@ -1,6 +1,7 @@
 // netlify/functions/orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
 
 export async function handler(event) {
@@ -32,10 +33,13 @@ async function getOrders(event) {
       return cors(400, { error: 'customer_id, partner_id, or supplier_id required' });
     }
 
+    // Customer, partner and supplier order lists: only the branches in view (null = all)
+    const ids = await branchesInView(sql, authz, event);
+
     // Return flat order-item list for coverage dropdown in NewOrder
     if (customerId && includeItems) {
       const rows = await sql`
-        SELECT o.id AS order_id, o.order_no, o.order_date::text AS order_date,
+        SELECT o.id AS order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.order_date::text AS order_date,
                oi.id AS order_item_id,
                COALESCE(p.name, s.name) AS product_name,
                p.product_kind
@@ -44,6 +48,7 @@ async function getOrders(event) {
         LEFT JOIN products p ON p.id = oi.product_id AND p.tenant_id = o.tenant_id
         LEFT JOIN services s ON s.id = oi.service_id
         WHERE o.tenant_id = ${TENANT_ID} AND o.customer_id = ${customerId}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
           AND oi.product_id IS NOT NULL
         ORDER BY o.order_date DESC, o.order_no DESC, oi.id
       `;
@@ -56,7 +61,7 @@ async function getOrders(event) {
       orders = await sql`
         SELECT
           o.id,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.order_date,
           o.delivered_at,
           COALESCE(SUM(oi.qty * oi.unit_price), 0)::numeric(12,2) AS amount,
@@ -81,6 +86,7 @@ async function getOrders(event) {
         LEFT JOIN services s ON s.id = oi.service_id
         WHERE o.tenant_id = ${TENANT_ID}
           AND o.customer_id = ${customerId}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
         GROUP BY o.id, o.order_no, o.order_date, o.delivered_at
         ORDER BY o.order_date DESC, o.order_no DESC
       `;
@@ -89,7 +95,7 @@ async function getOrders(event) {
       orders = await sql`
         SELECT
           o.id,
-          o.order_no,
+          o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
           o.order_date,
           COALESCE(MAX(pr.name), MAX(s.name), 'Service') AS product_name,
           op.amount::numeric(12,2) AS amount,
@@ -108,6 +114,7 @@ async function getOrders(event) {
         LEFT JOIN products pr ON pr.id = oi.product_id AND pr.tenant_id = o.tenant_id
         LEFT JOIN services s ON s.id = oi.service_id
         WHERE o.tenant_id = ${TENANT_ID}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
         GROUP BY o.id, o.order_no, o.order_date, op.amount
         ORDER BY o.order_date DESC, o.order_no DESC
       `;
@@ -116,7 +123,7 @@ async function getOrders(event) {
       orders = await sql`
         SELECT
           os.id,
-          os.order_no,
+          os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
           os.order_date,
           COALESCE(MAX(p.name), 'Supply order') AS product_name,
           COALESCE(SUM(ois.qty * ois.product_cost + ois.qty * ois.shipping_cost), 0)::numeric(12,2) AS amount,
@@ -134,6 +141,7 @@ async function getOrders(event) {
         LEFT JOIN products p ON p.id = ois.product_id
         WHERE os.tenant_id = ${TENANT_ID}
           AND os.supplier_id = ${supplierId}
+          AND ${branchIn(sql, ids, 'os.branch_id')}
         GROUP BY os.id, os.order_no, os.order_date
         ORDER BY os.order_date DESC, os.order_no DESC
       `;
@@ -175,6 +183,10 @@ const TENANT_ID = authz.tenantId;
       return cors(400, { error: 'Missing fields: customer_id, date' });
     }
 
+    // The order's branch: the form's Branch field, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     // Validate each item
     const validatedItems = [];
     for (const item of rawItems) {
@@ -212,12 +224,6 @@ const TENANT_ID = authz.tenantId;
 
     const totalQty = validatedItems.reduce((s, i) => s + i.qtyNum, 0);
 
-    // Next order number per-tenant
-    const nextNo = await sql`
-      SELECT COALESCE(MAX(order_no),0) + 1 AS n FROM orders WHERE tenant_id = ${TENANT_ID}
-    `;
-    const orderNo = Number(nextNo[0].n) || 1;
-
     // Convert cost fields to numbers or null
     let productCostNum = null;
     let shippingCostNum = null;
@@ -234,19 +240,22 @@ const TENANT_ID = authz.tenantId;
 
     const hdr = await sql`
       INSERT INTO orders (
-        tenant_id, customer_id, order_no, order_date,
+        tenant_id, branch_id, customer_id, order_date,
         delivered, delivered_quantity, delivered_at, due_date,
         discount, notes, product_cost, shipping_cost, exclude_from_revenue
       )
       VALUES (
-        ${TENANT_ID}, ${customer_id}, ${orderNo}, ${date},
+        ${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${date},
         ${!!delivered}, ${deliveredQty}, ${delivered ? (delivered_at || null) : null}, ${due_date || null},
         ${discount ?? 0}, ${notes || null}, ${productCostNum}, ${shippingCostNum},
         ${exclude_from_revenue === true}
       )
-      RETURNING id
+      -- order_no: the branch's next number, assigned by the database (db/104)
+      RETURNING id, order_no, order_ref(branch_id, order_no) AS order_ref
     `;
     const orderId = hdr[0].id;
+    const orderNo = Number(hdr[0].order_no);
+    const orderRef = hdr[0].order_ref ?? String(orderNo);
 
     // Insert all line items.
     // delivered_qty is set here (not via a later UPDATE) so the trigger on
@@ -363,7 +372,7 @@ if (BLANCO_CUSTOMER_IDS.includes(customer_id)) {
 
     await syncOrderStock(sql, orderId, validatedItems.filter(i => i.stockRemoved).map(i => i.product_id));
 
-    return cors(201, { ok: true, order_no: orderNo, order_id: orderId });
+    return cors(201, { ok: true, order_no: orderNo, order_ref: orderRef, order_id: orderId });
   } catch (e) {
     console.error(e);
     return cors(500, { error: String(e?.message || e) });

@@ -679,6 +679,29 @@ input[type="number"]::-webkit-inner-spin-button {
   gap: 12px;
 }
 
+/* The Branch field on create forms (components/BranchField.tsx): always the
+   form's first field, full width, a normal label and select. Shown only when
+   several branches are in view. Empty = must be chosen: the prompt reads muted,
+   like a placeholder, until a branch is picked. */
+.branch-field { margin-top: 12px; }
+.branch-field select.branch-field__empty { color: var(--muted); }
+.branch-field select.branch-field__empty option { color: var(--text); }
+.branch-field select:disabled { opacity: 0.7; cursor: default; }
+
+/* A record's branch beside it in a list (components/BranchTag.tsx), shown only
+   while several branches are in view. Quiet: a muted outline pill. */
+.branch-tag {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
 /* 3-column row that collapses to product-full-width + qty/price 2-col on mobile */
 .row-3col {
   display: grid;
@@ -1489,6 +1512,13 @@ input.time-field--invalid { border-color: var(--color-error); }
 .branch-access__row select { min-width: 0; width: 100%; }
 
 /* Branch selector above each page (components/BranchBar.tsx) */
+/* The row above every page (App.tsx PageTopRow): back arrow, branch selector,
+   refresh, forward arrow. The selector is centred on the arrows and starts at the
+   page's left edge (left/max-width set from the page's measured position). */
+.page-top-row { position: relative; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; min-height: 36px; }
+.page-top-row__branch { position: absolute; top: 50%; transform: translateY(-50%); min-width: 0; z-index: 20; }
+.page-top-row__branch .branch-bar { margin-bottom: 0; flex-wrap: nowrap; }
+.page-top-row__branch .branch-bar__note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .branch-bar { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; min-width: 0; }
 .branch-bar__button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; max-width: 100%; min-width: 0; }
 .branch-bar__label { font-size: 12px; color: var(--text-secondary); }
@@ -1509,6 +1539,10 @@ input.time-field--invalid { border-color: var(--color-error); }
 /* Branches → Theme: one row per branch, name + skin/mode select */
 .branch-theme { display: grid; gap: 8px; max-width: 420px; font-size: 14px; }
 .branch-theme__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
+/* Order-number prefix (Branches tab): name | short prefix | example | Saved */
+.branch-prefix__row { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
+.branch-prefix__row span { min-width: 0; overflow-wrap: anywhere; }
+.branch-prefix__input { text-transform: uppercase; }
 /* Green "Saved" note beside a Branches save (same look as the other Tenant Admin tabs) */
 .branch-saved { color: var(--color-success); font-size: 13px; }
 .branch-save-row { display: flex; align-items: center; gap: 12px; }

@@ -18,6 +18,9 @@ import { getTenantConfig } from '../lib/tenantConfig'
 import { useCurrency } from '../lib/useCurrency'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
+import { orderRef } from '../lib/orderRef'
 
 type PartnerDetail = {
   /** This user has dragged this partner's orders into an order of their own */
@@ -109,6 +112,13 @@ export default function PartnerDetailPage() {
 
   // Transfer state
   const [showTransferForm, setShowTransferForm] = useState(false)
+  // Branch field on a transfer or debt payment: partners are shared, so empty and
+  // required with several branches in view (one form is open at a time)
+  const branch = useBranchChoice()
+  const branchFailed = (e: any, fallback: string) => {
+    const key = branchErrorKey(e?.message)
+    alert(key ? t(key) : fallback)
+  }
   const [transferAmount, setTransferAmount] = useState('')
   const [transferToPartnerId, setTransferToPartnerId] = useState('')
   const [transferNotes, setTransferNotes] = useState('')
@@ -211,6 +221,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       alert('Please select a partner to transfer to')
       return
     }
+    if (branch.missing) { alert(t('branchView.required')); return }
 
     setTransferring(true)
     try {
@@ -255,7 +266,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       const res = await fetch(`${base}/api/partner-transfer`, {
   method: 'POST',
   headers: getAuthHeaders(),
-  body: JSON.stringify({ payments })
+  body: JSON.stringify({ payments, branch_id: branch.branchId ?? undefined })
 })
 
       if (!res.ok) {
@@ -283,7 +294,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       }
     } catch (e: any) {
       console.error('Transfer failed:', e)
-      alert(`Transfer failed: ${e.message}`)
+      branchFailed(e, `Transfer failed: ${e.message}`)
     } finally {
       setTransferring(false)
     }
@@ -300,6 +311,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       alert('Please select a creditor partner')
       return
     }
+    if (branch.missing) { alert(t('branchView.required')); return }
 
     setPaying(true)
     try {
@@ -316,6 +328,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
   method: 'POST',
   headers: getAuthHeaders(),
   body: JSON.stringify({
+    branch_id: branch.branchId ?? undefined,
     from_partner_id: id,
     to_partner_id: paymentToPartnerId,
     amount: amount,
@@ -349,7 +362,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       }
     } catch (e: any) {
       console.error('Payment failed:', e)
-      alert(`Payment failed: ${e.message}`)
+      branchFailed(e, `Payment failed: ${e.message}`)
     } finally {
       setPaying(false)
     }
@@ -760,6 +773,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       {/* Transfer Form (collapsible) */}
       {showTransferForm && (
         <div style={{ marginTop: 12, padding: 12, background: 'var(--panel)', borderRadius: 10, border: '1px solid var(--line)' }}>
+          {branch.shown && <div style={{ marginTop: -12, marginBottom: 12 }}><BranchField choice={branch} /></div>}
           {/* First row: Amount and To Partner */}
           <div className="row row-2col-mobile" style={{ marginBottom: 12 }}>
             <div>
@@ -815,6 +829,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
       {/* Payment Form (collapsible) */}
       {showPaymentForm && (
         <div style={{ marginTop: 12, padding: 12, background: 'var(--panel)', borderRadius: 10, border: '1px solid var(--line)' }}>
+          {branch.shown && <div style={{ marginTop: -12, marginBottom: 12 }}><BranchField choice={branch} /></div>}
           {/* First row: Amount and To Partner */}
           <div className="row row-2col-mobile" style={{ marginBottom: 12 }}>
             <div>
@@ -1006,7 +1021,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
                     style={{ cursor: 'pointer' }}
                   >
                     <div>
-                      {showOrderNumber && <span className="helper" style={{ marginRight: 6 }}>#{o.order_no}</span>}
+                      {showOrderNumber && <span className="helper" style={{ marginRight: 6 }}>#{orderRef(o)}</span>}
                       <strong data-customer={o.customer_name}>{o.customer_name}</strong>
                     </div>
                     <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>
@@ -1097,7 +1112,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
                   >
                     <div>{mainLine}</div>
                     {showOrderNumber && p.order_no && (
-                      <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>#{p.order_no}</div>
+                      <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>#{orderRef(p)}</div>
                     )}
                     {!isOther && notes && (
                       <div className="helper" style={{ opacity: 0.9, marginTop: 2 }}>

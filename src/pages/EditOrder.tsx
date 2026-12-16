@@ -11,6 +11,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
 import { getTenantConfig, isEarlyRemovalEnabled, isStockRemovable } from '../lib/tenantConfig'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 type PartnerRef = { id: string; name: string }
 type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean }
@@ -94,7 +95,7 @@ export default function EditOrder() {
         const orderData = await res.json()
         const order = orderData.order
 
-        setOrderNo(order.order_no)
+        setOrderNo(orderRef(order))
         setCustomerId(order.customer_id)
         setCustomerName(order.customer_name)
         fetch(`${base}/api/customer-tokens?customer_id=${order.customer_id}`, { headers: getAuthHeaders() })

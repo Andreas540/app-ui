@@ -9,6 +9,8 @@ import { getTenantConfig } from '../lib/tenantConfig'
 import { COUNTRIES, buildPhone, CURRENCY_TO_COUNTRY, type Country } from '../lib/countries'
 import { useLocale } from '../contexts/LocaleContext'
 import { API_BASE } from '../lib/apiBase'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 export default function CreateCustomer() {
   const { t, i18n } = useTranslation()
@@ -22,7 +24,8 @@ export default function CreateCustomer() {
   const directLabel = tenantConfig.labels.directLabel
 
   const [name, setName] = useState('')
-  const [ctype, setCtype] = useState(directLabel)
+  // The stored type is 'Direct' (or 'Partner'); directLabel is only what it is called
+  const [ctype, setCtype] = useState<CustomerType>('Direct')
 
   // Company name (DB column: company_name)
   const [companyName, setCompanyName] = useState('')
@@ -74,8 +77,15 @@ export default function CreateCustomer() {
   const [copied, setCopied] = useState(false)
 
   const base = API_BASE
+  // Branch field: a new customer has nothing to go on, so empty and required
+  const branch = useBranchChoice()
+  const failed = (e: any) => {
+    const key = branchErrorKey(e?.message)
+    alert(key ? t(key) : (e?.message || t('payments.alertSaveFailed')))
+  }
 
   async function generateLink() {
+    if (branch.missing) { alert(t('branchView.required')); return }
     setGeneratingLink(true)
     try {
       const { getAuthHeaders } = await import('../lib/api')
@@ -83,6 +93,7 @@ export default function CreateCustomer() {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({
+          branch_id:     branch.branchId ?? undefined,
           name:          name.trim() || undefined,
           company_name:  companyName.trim() || undefined,
           customer_type: ctype,
@@ -103,7 +114,7 @@ export default function CreateCustomer() {
       setSharedCustomerId(data.customer_id)
       setSharedCustomerName(data.name)
     } catch (e: any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      failed(e)
     } finally {
       setGeneratingLink(false)
     }
@@ -126,6 +137,7 @@ export default function CreateCustomer() {
     if (!name.trim()) { alert(t('customers.alertNoName')); return }
     const ship = resolvedShipping()
     if (!Number.isFinite(ship)) { alert(t('customers.alertInvalidShipping')); return }
+    if (!sharedCustomerId && branch.missing) { alert(t('branchView.required')); return }
 
     const payload = {
       name: name.trim(),
@@ -146,12 +158,12 @@ export default function CreateCustomer() {
       if (sharedCustomerId) {
         await updateCustomer({ id: sharedCustomerId, ...payload })
       } else {
-        await createCustomer(payload)
+        await createCustomer({ ...payload, branch_id: branch.branchId ?? undefined })
       }
       alert(t('customers.created'))
       navigate('/customers')
     } catch (e: any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      failed(e)
     }
   }
 
@@ -200,8 +212,10 @@ export default function CreateCustomer() {
         )}
       </div>
 
+      <BranchField choice={branch} />
+
       {/* Ask customer for information */}
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 16, marginTop: branch.shown ? 12 : undefined }}>
         <button
           type="button"
           onClick={() => setShowAskCustomer(v => !v)}
@@ -267,7 +281,7 @@ export default function CreateCustomer() {
         <div>
           <label>{t('customers.customerType')}</label>
           <select value={ctype} onChange={e=>setCtype(e.target.value as CustomerType)}>
-            <option value={directLabel}>{directLabel}</option>
+            <option value="Direct">{directLabel}</option>
             <option value="Partner">Partner</option>
           </select>
         </div>

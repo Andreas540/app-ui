@@ -222,7 +222,7 @@ export const handler = async (event) => {
 
         // 5. Recent individual orders — granular, from orders table
         hasRange ? sql`
-          SELECT o.order_no,
+          SELECT o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
             TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
             SUM(oi.qty::numeric * oi.unit_price)::float8 AS revenue,
             SUM(oi.qty)::int AS qty,
@@ -235,7 +235,7 @@ export const handler = async (event) => {
           GROUP BY o.id, o.order_no, o.order_date
           ORDER BY o.order_date DESC LIMIT 10
         ` : sql`
-          SELECT o.order_no,
+          SELECT o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
             TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
             SUM(oi.qty::numeric * oi.unit_price)::float8 AS revenue,
             SUM(oi.qty)::int AS qty,

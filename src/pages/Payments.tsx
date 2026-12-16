@@ -19,6 +19,7 @@ import {
   type PartnerPaymentType,
   type SupplierPaymentType,
   createPayment,
+  getPaymentBranchOptions,
   createPartnerPayment,
   createSupplierPayment
 } from '../lib/api'
@@ -28,6 +29,9 @@ import { getTenantConfig } from '../lib/tenantConfig'
 import { useLocale } from '../contexts/LocaleContext'
 import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
+import { BRANCH_VIEW_EVENT, branchErrorKey } from '../lib/branchView'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { orderRef } from '../lib/orderRef'
 
 type CustomerLite = { id: string; name: string; customer_type?: 'BLV' | 'Direct' | 'Partner' }
 type PartnerLite = { id: string; name: string }
@@ -70,6 +74,12 @@ export default function Payments() {
   const [entityId, setEntityId] = useState('')
   const [orders, setOrders] = useState<{ id: string; order_no: number; product_name: string; amount: number; balance: number }[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState('')
+  // Payment on account: the customer's branches (own + ordered from). The field
+  // shows only with more than one; a payment for an order follows the order.
+  const [payBranches, setPayBranches] = useState<{ id: string; name: string }[]>([])
+  const [payBranchDefault, setPayBranchDefault] = useState<string | null>(null)
+  const [payBranchOwn, setPayBranchOwn] = useState<string | null>(null)
+  const [payBranchesFor, setPayBranchesFor] = useState('')
   const preselectedOrderIdRef = useRef('')
   const preselectedAmountRef = useRef('')
   const [paymentType, setPaymentType] = useState<PaymentType>('Cash payment')
@@ -188,6 +198,28 @@ useEffect(() => {
   }, [entityId, config.payments.showOrderSelection])
 
   // Fetch available store credit whenever selected customer changes
+  useEffect(() => {
+    setPayBranches([]); setPayBranchDefault(null); setPayBranchesFor('')
+    if (!entityId) return
+    let stale = false
+    const load = () => getPaymentBranchOptions(entityId)
+      .then(r => { if (!stale) { setPayBranches(r.options); setPayBranchDefault(r.default); setPayBranchOwn(r.own); setPayBranchesFor(entityId) } })
+      .catch(() => { /* the server applies the same default */ })
+    load()
+    // The default follows the branch in view
+    window.addEventListener(BRANCH_VIEW_EVENT, load)
+    return () => { stale = true; window.removeEventListener(BRANCH_VIEW_EVENT, load) }
+  }, [entityId])
+  // Partner and supplier payments: for an order they follow the order (no field);
+  // otherwise empty and required with several branches in view
+  const partnerBranch = useBranchChoice({ options: selectedPartnerOrderId ? [] : null })
+  const supplierBranch = useBranchChoice({ options: selectedSupplierOrderId ? [] : null })
+  const payBranch = useBranchChoice({
+    options: !selectedOrderId && payBranchesFor === entityId ? payBranches : [],
+    defaultId: payBranchDefault,
+    customerBranchId: payBranchOwn,
+  })
+
   useEffect(() => {
     if (!entityId) { setAvailableStoreCredit(0); return }
     ;(async () => {
@@ -430,6 +462,8 @@ useEffect(() => {
       return
     }
 
+    if (payBranch.missing) { alert(t('branchView.required')); return }
+
     if (isStoreCredit && amountNum > availableStoreCredit) {
       alert(`Store credit available: ${fmtMoney(availableStoreCredit)}. Cannot redeem more than available balance.`)
       return
@@ -437,13 +471,14 @@ useEffect(() => {
 
     try {
       // 1) Save the customer payment
-      await createPayment({
+      const saved = await createPayment({
         customer_id: customer.id,
         payment_type: paymentType,
         amount: amountNum,
         payment_date: date,
         notes: notes.trim() || null,
         order_id: selectedOrderId || null,
+        branch_id: payBranch.branchId,
       })
 
       // 2) If Partner credit, also save a partner payment (type Other, note prefixed)
@@ -455,6 +490,8 @@ useEffect(() => {
           amount: amountNum,
           payment_date: date,
           notes: partnerNote,
+          // The same branch as the customer payment it credits
+          branch_id: saved.branch_id ?? null,
         })
       }
 
@@ -473,7 +510,8 @@ useEffect(() => {
       // Reset partner-for-credit to first partner for convenience
       if (partners.length) setPartnerForCreditId(partners[0].id)
     } catch (e:any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      const branchKey = branchErrorKey(e?.message)
+      alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
     }
   }
 
@@ -484,6 +522,7 @@ useEffect(() => {
       alert(t('payments.alertEnterAmountSimple'))
       return
     }
+    if (partnerBranch.missing) { alert(t('branchView.required')); return }
     try {
       await createPartnerPayment({
         partner_id: partner.id,
@@ -492,6 +531,7 @@ useEffect(() => {
         payment_date: partnerDate,
         notes: partnerNotes.trim() || null,
         order_id: selectedPartnerOrderId || null,
+        branch_id: partnerBranch.branchId,
       })
       alert(t('payments.partnerSaved'))
       const params = new URLSearchParams(location.search)
@@ -506,7 +546,8 @@ useEffect(() => {
       setPartnerNotes('')
       setSelectedPartnerOrderId('')
     } catch (e:any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      const branchKey = branchErrorKey(e?.message)
+      alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
     }
   }
 
@@ -517,6 +558,7 @@ useEffect(() => {
     alert(t('payments.alertEnterAmountSimple'))
     return
   }
+  if (supplierBranch.missing) { alert(t('branchView.required')); return }
   try {
     await createSupplierPayment({
       supplier_id: supplier.id,
@@ -525,6 +567,7 @@ useEffect(() => {
       payment_date: supplierDate,
       notes: supplierNotes.trim() || null,
       order_id: selectedSupplierOrderId || null,
+      branch_id: supplierBranch.branchId,
     })
     alert(t('payments.supplierSaved'))
     
@@ -542,7 +585,8 @@ useEffect(() => {
     setSupplierNotes('')
     setSelectedSupplierOrderId('')
   } catch (e:any) {
-    alert(e?.message || t('payments.alertSaveFailed'))
+    const branchKey = branchErrorKey(e?.message)
+    alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
   }
 }
 
@@ -597,6 +641,8 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
 
       {paymentDirection === 'customer' ? (
         <>
+          {/* Payment on account: one of the customer's branches. First, as on every form. */}
+          <BranchField choice={payBranch} />
           <div className="row row-2col-mobile" style={{marginTop:12}}>
             <div>
               <label>{t('customer')}</label>
@@ -645,13 +691,14 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                   <option value="">{t('payments.chooseOrder')}</option>
                   {orders.map(o => (
                     <option key={o.id} value={o.id}>
-                      {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                      {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
                     </option>
                   ))}
                 </select>
               </div>
             </div>
           )}
+
 
           <div className="row row-2col-mobile" style={{marginTop:12}}>
             <div>
@@ -748,6 +795,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
             <p className="helper" style={{marginTop:12}}>{t('payments.noPartners')}</p>
           ) : (
             <>
+              <BranchField choice={partnerBranch} />
               <div className="row row-2col-mobile" style={{marginTop:12}}>
                 <div>
                   <label>{t('partner')}</label>
@@ -785,7 +833,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                       <option value="">{t('payments.chooseOrder')}</option>
                       {partnerOrders.map(o => (
                         <option key={o.id} value={o.id}>
-                          {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                          {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
                         </option>
                       ))}
                     </select>
@@ -841,6 +889,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
             <p className="helper" style={{marginTop:12}}>{t('payments.noSuppliers')}</p>
           ) : (
             <>
+              <BranchField choice={supplierBranch} />
               <div className="row row-2col-mobile" style={{marginTop:12}}>
                 <div>
                   <label>{t('supplier')}</label>
@@ -878,7 +927,7 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                       <option value="">{t('payments.chooseOrder')}</option>
                       {supplierOrders.map(o => (
                         <option key={o.id} value={o.id}>
-                          {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                          {`#${orderRef(o)} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
                         </option>
                       ))}
                     </select>

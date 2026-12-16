@@ -2,6 +2,8 @@
 // POST: app auth required — creates a short share link for a customer-specific page.
 import crypto from 'crypto'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
+import { storedCustomerType } from './utils/customer-type.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {}, event)
@@ -87,6 +89,10 @@ async function createLink(event) {
     }
 
     // ── Otherwise create a new customer ───────────────────────────────────
+    // Its branch: the form's Branch field, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error }, event)
+
     let name        = body.name         ? String(body.name).trim()         : ''
     let companyName = body.company_name ? String(body.company_name).trim() : ''
 
@@ -99,7 +105,8 @@ async function createLink(event) {
       if (!companyName) companyName = tempName
     }
 
-    const customerType = body.customer_type ? String(body.customer_type) : 'Direct'
+    // Partner, or the account's direct type (BLV where the account uses it)
+    const customerType = await storedCustomerType(sql, TENANT_ID, body.customer_type)
     const shippingCost = body.shipping_cost != null ? Number(body.shipping_cost) : 0
     const phone      = body.phone       ? String(body.phone).trim()       : null
     const address1   = body.address1    ? String(body.address1).trim()    : null
@@ -111,11 +118,11 @@ async function createLink(event) {
 
     const [customer] = await sql`
       INSERT INTO customers (
-        tenant_id, name, customer_type, shipping_cost,
+        tenant_id, branch_id, name, customer_type, shipping_cost,
         company_name, phone, address1, address2,
         city, state, postal_code, country
       ) VALUES (
-        ${TENANT_ID}::uuid, ${name}, ${customerType}, ${shippingCost},
+        ${TENANT_ID}::uuid, ${branch.branchId}::uuid, ${name}, ${customerType}, ${shippingCost},
         ${companyName}, ${phone}, ${address1}, ${address2},
         ${city}, ${state}, ${postalCode}, ${country}
       )

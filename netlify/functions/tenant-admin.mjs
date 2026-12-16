@@ -167,7 +167,7 @@ async function handleGet(event) {
     if (action === 'getEarlyRemoval') {
       const cfg = await sql`SELECT (ui_config ->> 'inventoryEarlyRemoval') = 'true' AS on FROM tenants WHERE id = ${tenantId}::uuid`
       const affected = await sql`
-        SELECT o.id AS order_id, o.order_no, c.name AS customer, p.name AS product,
+        SELECT o.id AS order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, c.name AS customer, p.name AS product,
                (oi.qty - GREATEST(oi.delivered_qty, 0)) AS qty
         FROM order_items oi
         JOIN orders o    ON o.id = oi.order_id
@@ -481,6 +481,7 @@ async function handleGet(event) {
           id: r.id, name: r.name, overrides: overriddenSettings(r),
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
           timezone: r.default_timezone || null,
+          orderPrefix: r.order_prefix || null,
         })),
         overridable: BRANCH_SETTING_KEYS,
       })
@@ -1111,6 +1112,29 @@ if (action === 'toggleUserStatus') {
       `
       if (rows.length === 0) return cors(404, { error: 'Branch not found' })
       return cors(200, { ok: true })
+    }
+
+    // A branch's order-number prefix (db/105): 1-3 capital letters or digits, unique
+    // in the account, or null = plain numbers. Shown in front of every order number
+    // (M12; supply orders SM3). SuperAdmin only, like adding a branch.
+    if (action === 'setBranchOrderPrefix') {
+      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const raw = String(body.prefix ?? '').trim().toUpperCase()
+      const prefix = raw || null
+      if (prefix !== null && !/^[A-Z0-9]{1,3}$/.test(prefix)) return cors(400, { error: 'PREFIX_INVALID' })
+      try {
+        const rows = await sql`
+          UPDATE branches SET order_prefix = ${prefix}
+           WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+          RETURNING id, order_prefix
+        `
+        if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+        return cors(200, { ok: true, orderPrefix: rows[0].order_prefix })
+      } catch (e) {
+        if (e?.code === '23505') return cors(409, { error: 'PREFIX_TAKEN' })
+        throw e
+      }
     }
 
     // Replace one user's branch access. [] = every branch again.

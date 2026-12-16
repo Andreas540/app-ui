@@ -12,6 +12,7 @@ import { useCurrency } from '../lib/useCurrency'
 import { SUPPLIER_STATUS_LOOK, SUPPLIER_STATUS_ORDER, supplierLineStatus, supplierStatusLook, type SupplierOrderStatus } from '../lib/supplierOrderStatus'
 import SupplierStatusLegend from '../components/SupplierStatusLegend'
 import { API_BASE } from '../lib/apiBase'
+import { orderRef } from '../lib/orderRef'
 
 const BASE = API_BASE
 
@@ -270,7 +271,7 @@ export default function SupplyTracking() {
                   <tr className="supply-track__head">
                     <td style={{ color: look.color, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
                     <td className="supply-track__wide">{o.order_date ? formatDate(o.order_date) : '—'}</td>
-                    <td className="supply-track__wide">{o.order_no}</td>
+                    <td className="supply-track__wide">{orderRef(o)}</td>
                     <td className="supply-track__wide">
                       {o.supplier_name ?? '—'}
                       {o.tracking_number && <div className="supply-track__tracking">{t('supplyTracking.tracking')}: {o.tracking_number}</div>}
@@ -283,7 +284,7 @@ export default function SupplyTracking() {
                         {badge(o)}
                       </div>
                       <div className="supply-track__meta">
-                        #{o.order_no}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}
+                        #{orderRef(o)}{o.order_date ? ` · ${formatDate(o.order_date)}` : ''}
                         {o.tracking_number && <> · <span className="supply-track__tracking-inline">{t('supplyTracking.tracking')}: {o.tracking_number}</span></>}
                       </div>
                     </td>
