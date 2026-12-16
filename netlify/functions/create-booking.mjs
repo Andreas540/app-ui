@@ -148,16 +148,19 @@ async function createBooking(event) {
         if (advRows.length) {
           const advAmount = Number(advRows[0].amount)
           if (advAmount <= price) {
-            // Advance covers this booking or less — link entire advance to this order
-            await sql`UPDATE payments SET order_id = ${orderId} WHERE id = ${link_payment_id}`
+            // Advance covers this booking or less — link entire advance to this order.
+            // Once it pays for the order it belongs to the order's branch (Andreas,
+            // 2026-12-15), like any payment for an order.
+            await sql`UPDATE payments SET order_id = ${orderId}, branch_id = ${branch.branchId}::uuid WHERE id = ${link_payment_id}`
           } else {
             // Advance exceeds booking amount — split:
             // 1. Reduce the advance payment by the booking amount (remainder stays unlinked)
             await sql`UPDATE payments SET amount = ${advAmount - price} WHERE id = ${link_payment_id}`
-            // 2. Create a new payment for exactly the booking amount, linked to the new order
+            // 2. Create a new payment for exactly the booking amount, linked to the new
+            //    order and in its branch; the remainder stays on account in its own.
             await sql`
-              INSERT INTO payments (tenant_id, customer_id, payment_type, amount, payment_date, order_id, notes)
-              SELECT tenant_id, customer_id, payment_type, ${price}, payment_date, ${orderId},
+              INSERT INTO payments (tenant_id, branch_id, customer_id, payment_type, amount, payment_date, order_id, notes)
+              SELECT tenant_id, ${branch.branchId}::uuid, customer_id, payment_type, ${price}, payment_date, ${orderId},
                      'Allocated from advance payment'
               FROM payments WHERE id = ${link_payment_id}
             `

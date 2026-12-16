@@ -215,6 +215,10 @@ The setting has a knock-on that is easy to miss: **in branch-scoped mode the cro
 
 **Booking page per branch (built 2026-12-15, db/101).** Each branch has its own booking link (`branches.booking_slug`) and service hours. Bookings, new customers and orders from a branch's link land in that branch; payment webhooks give the order the booking's branch. Decided: payments stay one set of credentials for the business (each payment still carries its branch). Left for the create-path pass: bookings made in the app (New booking) and the SimplyBook sync.
 
+**Decided 2026-12-15 (Andreas): an advance follows the booking's order.** When a booking made in the app uses a payment on account as an advance, the part used moves to the order's branch, like any payment for an order; a remainder stays on account in its own branch. Built in the create-path pass, with New booking (the booking takes its order's branch, else the form's, else the branch in view).
+
+**Open: the SimplyBook sync** (Andreas, 2026-12-15: decide later). One connection per account; synced bookings, customers and orders name no branch, so they go to the account's only branch, and with two branches the sync refuses to save them. Recommended when it matters: a "synced bookings go to" branch on the connection, unless one SimplyBook account serves several branches (then map its locations).
+
 **Decided 2026-12-15 (Andreas): payments on account go to a chosen branch.** Many payments come from a customer without a specific order (a lump sum toward the balance). Such a payment is directed to one branch. The branches offered are only the ones this customer uses: their own branch plus any branch they have ordered from. One such branch (most customers): no field, it goes there. Two or more: a Branch field lists only those, pre-filled with the branch in view if it is one of them, else the customer's own. A payment for a specific order always follows the order. The database rule (customer's branch) applies only when nothing names a branch. Built in the create-path pass.
 
 ### The rule that makes moves safe
