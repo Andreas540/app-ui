@@ -1,6 +1,7 @@
 // netlify/functions/cost.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 
 // Cost category mappings
 const COST_CATEGORIES = {
@@ -513,6 +514,10 @@ async function createCost(event) {
     const cat = String(cost_category).toLowerCase()
     const isRecurring = cat.includes('recurring') && !cat.includes('non-recurring')
 
+    // The cost's branch: the form's, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
     if (isRecurring) {
       // Validate recurring-specific fields
       if (!start_date) {
@@ -528,6 +533,7 @@ async function createCost(event) {
       const result = await sql`
         INSERT INTO costs_recurring (
           tenant_id,
+          branch_id,
           business_private,
           cost_category,
           cost_type,
@@ -539,6 +545,7 @@ async function createCost(event) {
           amount
         ) VALUES (
           ${TENANT_ID},
+          ${branch.branchId},
           ${business_private},
           ${cost_category},
           ${cost_type},
@@ -567,6 +574,7 @@ async function createCost(event) {
       const result = await sql`
         INSERT INTO costs (
           tenant_id,
+          branch_id,
           business_private,
           cost_category,
           cost_type,
@@ -575,6 +583,7 @@ async function createCost(event) {
           amount
         ) VALUES (
           ${TENANT_ID},
+          ${branch.branchId},
           ${business_private},
           ${cost_category},
           ${cost_type},

@@ -1,6 +1,7 @@
 // netlify/functions/partner-payment.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchFromParent } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -87,10 +88,14 @@ async function createPartnerPayment(event) {
       return cors(404, { error: 'Partner not found' });
     }
 
+    // For an order, the order's branch; otherwise the form's, else the branch in view.
+    const branch = await branchFromParent(sql, authz, event, body.branch_id, 'orders', order_id || null);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     // Insert partner payment
     const result = await sql`
-      INSERT INTO partner_payments (tenant_id, partner_id, payment_type, amount, payment_date, notes, order_id)
-      VALUES (${TENANT_ID}, ${partner_id}, ${payment_type}, ${amtNum}, ${payment_date}, ${notes || null}, ${order_id || null})
+      INSERT INTO partner_payments (tenant_id, branch_id, partner_id, payment_type, amount, payment_date, notes, order_id)
+      VALUES (${TENANT_ID}, ${branch.branchId}, ${partner_id}, ${payment_type}, ${amtNum}, ${payment_date}, ${notes || null}, ${order_id || null})
       RETURNING id
     `;
 

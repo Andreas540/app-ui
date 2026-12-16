@@ -1,6 +1,7 @@
 // netlify/functions/partner-transfer.mjs
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -39,13 +40,18 @@ async function createPartnerTransfer(event) {
       }
     }
 
+    // Both legs of the transfer go to one branch: the form's, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     // Insert both payments with the same ID
     for (const payment of payments) {
       await sql`
-        INSERT INTO partner_payments (id, tenant_id, partner_id, payment_date, payment_type, amount, notes)
+        INSERT INTO partner_payments (id, tenant_id, branch_id, partner_id, payment_date, payment_type, amount, notes)
         VALUES (
           ${payment.id},
           ${TENANT_ID},
+          ${branch.branchId},
           ${payment.partner_id},
           ${payment.payment_date},
           ${payment.payment_type},

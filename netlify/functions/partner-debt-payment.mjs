@@ -1,5 +1,6 @@
 // netlify/functions/partner-debt-payment.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -50,6 +51,11 @@ async function createDebtPayment(event) {
       return cors(400, { error: 'Invalid partner IDs' });
     }
 
+    // Partners are shared by all branches; the payment goes to the form's branch,
+    // else the branch in view. Both rows below carry it.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id);
+    if (branch.error) return cors(branch.status, { error: branch.error });
+
     const fromPartner = partners.find(p => p.id === from_partner_id);
     const toPartner = partners.find(p => p.id === to_partner_id);
 
@@ -62,9 +68,10 @@ async function createDebtPayment(event) {
     // Positive amount reduces their "Owed to partner" balance
     const paymentRecord = await sql`
       INSERT INTO partner_payments (
-        tenant_id, partner_id, payment_date, payment_type, amount, notes
+        tenant_id, branch_id, partner_id, payment_date, payment_type, amount, notes
       ) VALUES (
         ${TENANT_ID},
+        ${branch.branchId},
         ${from_partner_id},
         ${payment_date},
         'Partner debt payment',
@@ -79,9 +86,10 @@ async function createDebtPayment(event) {
     // 2. Insert into partner_to_partner_debt_payments with link to partner_payments
     await sql`
       INSERT INTO partner_to_partner_debt_payments (
-        tenant_id, from_partner_id, to_partner_id, amount, payment_date, notes, partner_payment_id
+        tenant_id, branch_id, from_partner_id, to_partner_id, amount, payment_date, notes, partner_payment_id
       ) VALUES (
         ${TENANT_ID},
+        ${branch.branchId},
         ${from_partner_id},
         ${to_partner_id},
         ${amountNum},

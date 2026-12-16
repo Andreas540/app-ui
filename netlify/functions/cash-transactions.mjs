@@ -13,6 +13,7 @@
 // - read: admins and Cash Overview users everyone's, others their own.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchForCreate } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 const TYPES = ['cash_pickup', 'salary', 'expense', 'remittance']
@@ -312,12 +313,17 @@ async function createTransaction(event) {
     `
     if (!userCheck.length) return cors(403, { error: 'User not authorised to report cash' })
 
+    // The entry's branch: the form's, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
     // One statement, so the entry and its log row are stored together or not at all.
     const row = await sql`
       WITH ins AS (
-        INSERT INTO cash_transactions (tenant_id, user_id, transaction_date, transaction_type, amount, comment)
+        INSERT INTO cash_transactions (tenant_id, branch_id, user_id, transaction_date, transaction_type, amount, comment)
         VALUES (
           ${TENANT_ID}::uuid,
+          ${branch.branchId}::uuid,
           ${user_id}::uuid,
           ${entry.transaction_date}::date,
           ${entry.transaction_type},

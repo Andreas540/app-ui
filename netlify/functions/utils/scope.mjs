@@ -117,6 +117,26 @@ export async function branchForCreate(sql, authz, event, given) {
   return { error: 'BRANCH_REQUIRED', status: 400 }
 }
 
+/** Tables whose rows a new record may take its branch from (branchFromParent). */
+const PARENT_TABLES = new Set(['orders', 'orders_suppliers', 'customers'])
+
+/**
+ * The branch for a record that may hang off a parent the database trigger does not
+ * know (a partner payment for an order, a supplier payment for a supply order):
+ * the parent's branch when a parent is given, else branchForCreate. The parent
+ * must belong to the account. Same return shape as branchForCreate.
+ */
+export async function branchFromParent(sql, authz, event, given, table, parentId) {
+  if (!parentId) return branchForCreate(sql, authz, event, given)
+  if (!PARENT_TABLES.has(table)) throw new Error(`branchFromParent: table "${table}" not allowed`)
+  if (!UUID_RE.test(String(parentId))) return { error: 'Invalid parent id', status: 400 }
+  const [p] = await sql`
+    SELECT branch_id::text AS branch_id FROM ${sql.unsafe(table)}
+     WHERE id = ${String(parentId)}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+  if (!p) return { error: 'Not found', status: 404 }
+  return { branchId: p.branch_id }
+}
+
 /**
  * The branches a payment on account (no order) from this customer may go to: the
  * customer's own branch, plus every branch the customer has ordered from, limited
