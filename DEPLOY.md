@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/106_restore_tenants_booking_slug.sql` — puts `tenants.booking_slug` back, empty, for the Power BI model "BLV reports" (its refresh failed after db/104 dropped it). Not used by the app; do not drop again without updating Power BI. No code change; run on production and staging.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/105_order_prefix.sql`.
+- Believed current through `db/106_restore_tenants_booking_slug.sql`.
+- `db/106_restore_tenants_booking_slug.sql` — applied 2026-12-16 (no code change) so the Power BI model "BLV reports" refreshes again; Andreas pasted the check: column_back 1. Do not drop `tenants.booking_slug` without updating Power BI first.
 - `db/105_order_prefix.sql` — applied 2026-12-16 before merge (PR #68); Andreas pasted the check: plain 12, plain_supply 3, prefix_column 1.
 - `db/104_order_numbers_per_branch.sql` — applied 2026-12-16 before merge (PR #68), the before-check skipped (the unique keys would have refused a duplicate); Andreas pasted the check: counters 46 = expected 46, triggers 2, old_keys_left 0.
 - `db/103_customer_type_from_label.sql` — 2026-12-16 (PR #68): production had nothing to repair; Andreas pasted the check: label_types 0.
