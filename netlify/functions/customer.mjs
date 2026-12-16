@@ -2,6 +2,7 @@
 
 import { resolveAuthz } from './utils/auth.mjs'
 import { branchesInView, branchIn, customerVisibleIn } from './utils/scope.mjs'
+import { storedCustomerType } from './utils/customer-type.mjs'
 
 // ---------------------------------------------------------------------------
 // Helper: any customer_type that isn't 'Partner' is a "direct" customer.
@@ -241,6 +242,8 @@ async function updateCustomer(event) {
     if (authz.error) return cors(403, { error: authz.error })
 
     const TENANT_ID = authz.tenantId
+    // Partner, or the account's direct type (BLV where the account uses it)
+    const storedType = customer_type !== undefined ? await storedCustomerType(sql, TENANT_ID, customer_type) : null
 
     // Get current shipping cost to check if it changed
     const current = await sql`
@@ -277,7 +280,7 @@ async function updateCustomer(event) {
     const res = await sql`
       UPDATE customers SET
         name = ${name},
-        customer_type = ${customer_type ?? null},
+        customer_type = COALESCE(${storedType}, customer_type),
         shipping_cost = CASE 
           WHEN ${shouldUpdateShippingCostNow} THEN ${sc}
           ELSE shipping_cost

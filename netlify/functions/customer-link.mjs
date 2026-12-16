@@ -3,6 +3,7 @@
 import crypto from 'crypto'
 import { resolveAuthz } from './utils/auth.mjs'
 import { branchForCreate } from './utils/scope.mjs'
+import { storedCustomerType } from './utils/customer-type.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {}, event)
@@ -104,7 +105,8 @@ async function createLink(event) {
       if (!companyName) companyName = tempName
     }
 
-    const customerType = body.customer_type ? String(body.customer_type) : 'Direct'
+    // Partner, or the account's direct type (BLV where the account uses it)
+    const customerType = await storedCustomerType(sql, TENANT_ID, body.customer_type)
     const shippingCost = body.shipping_cost != null ? Number(body.shipping_cost) : 0
     const phone      = body.phone       ? String(body.phone).trim()       : null
     const address1   = body.address1    ? String(body.address1).trim()    : null

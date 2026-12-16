@@ -2,6 +2,7 @@
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { resolveAuthz } from './utils/auth.mjs'
 import { branchForCreate, branchInView, branchesInView, branchIn, customerVisibleIn } from './utils/scope.mjs'
+import { storedCustomerType } from './utils/customer-type.mjs'
 
 export async function handler(event) {
   // 🔴 FIRST LINE - before any other code
@@ -227,7 +228,7 @@ console.log('Creating customer for tenant:', tenantId);
         tenant_id, branch_id, name, customer_type, shipping_cost, company_name,
         phone, email, address1, address2, city, state, postal_code, country
       ) VALUES (
-        ${tenantId}, ${branch.branchId}, ${name.trim()}, ${customer_type}, ${ship}, ${company_name ?? null},
+        ${tenantId}, ${branch.branchId}, ${name.trim()}, ${await storedCustomerType(sql, tenantId, customer_type)}, ${ship}, ${company_name ?? null},
         ${phone ?? null}, ${email ?? null}, ${address1 ?? null}, ${address2 ?? null},
         ${city ?? null}, ${state ?? null}, ${postal_code ?? null}, ${country ?? null}
       )
