@@ -2615,6 +2615,11 @@
     "count": "{{count}} branches",
     "only": "Only",
     "pageNotFiltered": "This page shows all branches",
-    "pageNotFilteredHint": "This page doesn't filter by branch yet, so it still shows every branch's data."
+    "pageNotFilteredHint": "This page doesn't filter by branch yet, so it still shows every branch's data.",
+    "field": "Branch",
+    "choose": "Choose branch",
+    "customersBranch": "{{name}} (customer's branch)",
+    "required": "Choose a branch.",
+    "notAllowed": "You can't save to that branch."
   }
 }

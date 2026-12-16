@@ -189,6 +189,17 @@ export type NewPaymentInput = {
   payment_date: string
   notes?: string | null
   order_id?: string | null
+  /** Payment on account only: one of the customer's branches (getPaymentBranchOptions). */
+  branch_id?: string | null
+}
+
+/** The branches a payment on account from this customer may go to, and the default. */
+export async function getPaymentBranchOptions(customerId: string) {
+  const res = await apiFetch(`${base}/api/payments?action=branchOptions&customer_id=${encodeURIComponent(customerId)}`, {
+    headers: getAuthHeaders(),
+  })
+  if (!res.ok) throw new Error(`Failed to load branches (status ${res.status})`)
+  return (await res.json()) as { options: { id: string; name: string }[]; default: string | null; own: string | null }
 }
 
 export async function createPayment(input: NewPaymentInput) {

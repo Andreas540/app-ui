@@ -2626,6 +2626,11 @@
     "count": "{{count}} sucursales",
     "only": "Solo",
     "pageNotFiltered": "Esta página muestra todas las sucursales",
-    "pageNotFilteredHint": "Esta página aún no filtra por sucursal, así que sigue mostrando los datos de todas las sucursales."
+    "pageNotFilteredHint": "Esta página aún no filtra por sucursal, así que sigue mostrando los datos de todas las sucursales.",
+    "field": "Sucursal",
+    "choose": "Elige sucursal",
+    "customersBranch": "{{name}} (sucursal del cliente)",
+    "required": "Elige una sucursal.",
+    "notAllowed": "No puedes guardar en esa sucursal."
   }
 }

@@ -36,6 +36,14 @@ function userData(): any {
   try { return JSON.parse(localStorage.getItem('userData') || 'null') } catch { return null }
 }
 
+/** A save refused for its branch (server: branchForCreate), as a message to show. */
+export function branchErrorKey(message: string | undefined): string | null {
+  if (!message) return null
+  if (message.includes('BRANCH_REQUIRED')) return 'branchView.required'
+  if (message.includes('BRANCH_NOT_ALLOWED')) return 'branchView.notAllowed'
+  return null
+}
+
 export function getViewableBranches(): ViewableBranch[] {
   const b = userData()?.branches
   return Array.isArray(b) ? b : []

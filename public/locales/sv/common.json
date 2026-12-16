@@ -2626,6 +2626,11 @@
     "count": "{{count}} filialer",
     "only": "Bara",
     "pageNotFiltered": "Den här sidan visar alla filialer",
-    "pageNotFilteredHint": "Den här sidan filtrerar inte på filial ännu, så den visar fortfarande alla filialers data."
+    "pageNotFilteredHint": "Den här sidan filtrerar inte på filial ännu, så den visar fortfarande alla filialers data.",
+    "field": "Filial",
+    "choose": "Välj filial",
+    "customersBranch": "{{name}} (kundens filial)",
+    "required": "Välj en filial.",
+    "notAllowed": "Du kan inte spara till den filialen."
   }
 }

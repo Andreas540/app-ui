@@ -19,6 +19,7 @@ import {
   type PartnerPaymentType,
   type SupplierPaymentType,
   createPayment,
+  getPaymentBranchOptions,
   createPartnerPayment,
   createSupplierPayment
 } from '../lib/api'
@@ -28,6 +29,7 @@ import { getTenantConfig } from '../lib/tenantConfig'
 import { useLocale } from '../contexts/LocaleContext'
 import { useCurrency } from '../lib/useCurrency'
 import { API_BASE } from '../lib/apiBase'
+import { BRANCH_VIEW_EVENT, branchErrorKey } from '../lib/branchView'
 
 type CustomerLite = { id: string; name: string; customer_type?: 'BLV' | 'Direct' | 'Partner' }
 type PartnerLite = { id: string; name: string }
@@ -70,6 +72,12 @@ export default function Payments() {
   const [entityId, setEntityId] = useState('')
   const [orders, setOrders] = useState<{ id: string; order_no: number; product_name: string; amount: number; balance: number }[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState('')
+  // Payment on account: the customer's branches (own + ordered from). The field
+  // shows only with more than one; a payment for an order follows the order.
+  const [payBranches, setPayBranches] = useState<{ id: string; name: string }[]>([])
+  const [payBranchId, setPayBranchId] = useState('')
+  const [payBranchOwn, setPayBranchOwn] = useState<string | null>(null)
+  const [payBranchesFor, setPayBranchesFor] = useState('')
   const preselectedOrderIdRef = useRef('')
   const preselectedAmountRef = useRef('')
   const [paymentType, setPaymentType] = useState<PaymentType>('Cash payment')
@@ -188,6 +196,20 @@ useEffect(() => {
   }, [entityId, config.payments.showOrderSelection])
 
   // Fetch available store credit whenever selected customer changes
+  useEffect(() => {
+    setPayBranches([]); setPayBranchId(''); setPayBranchesFor('')
+    if (!entityId) return
+    let stale = false
+    const load = () => getPaymentBranchOptions(entityId)
+      .then(r => { if (!stale) { setPayBranches(r.options); setPayBranchId(r.default || ''); setPayBranchOwn(r.own); setPayBranchesFor(entityId) } })
+      .catch(() => { /* the server applies the same default */ })
+    load()
+    // The default follows the branch in view
+    window.addEventListener(BRANCH_VIEW_EVENT, load)
+    return () => { stale = true; window.removeEventListener(BRANCH_VIEW_EVENT, load) }
+  }, [entityId])
+  const showPayBranch = payBranches.length > 1 && !selectedOrderId && payBranchesFor === entityId
+
   useEffect(() => {
     if (!entityId) { setAvailableStoreCredit(0); return }
     ;(async () => {
@@ -430,6 +452,8 @@ useEffect(() => {
       return
     }
 
+    if (showPayBranch && !payBranchId) { alert(t('branchView.required')); return }
+
     if (isStoreCredit && amountNum > availableStoreCredit) {
       alert(`Store credit available: ${fmtMoney(availableStoreCredit)}. Cannot redeem more than available balance.`)
       return
@@ -444,6 +468,7 @@ useEffect(() => {
         payment_date: date,
         notes: notes.trim() || null,
         order_id: selectedOrderId || null,
+        branch_id: showPayBranch ? payBranchId : null,
       })
 
       // 2) If Partner credit, also save a partner payment (type Other, note prefixed)
@@ -473,7 +498,8 @@ useEffect(() => {
       // Reset partner-for-credit to first partner for convenience
       if (partners.length) setPartnerForCreditId(partners[0].id)
     } catch (e:any) {
-      alert(e?.message || t('payments.alertSaveFailed'))
+      const branchKey = branchErrorKey(e?.message)
+      alert(branchKey ? t(branchKey) : (e?.message || t('payments.alertSaveFailed')))
     }
   }
 
@@ -646,6 +672,22 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
                   {orders.map(o => (
                     <option key={o.id} value={o.id}>
                       {`#${o.order_no} · ${o.product_name} · ${fmtMoney(Number(o.amount))} · Due: ${fmtMoney(Number(o.balance))}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {showPayBranch && (
+            <div className="row" style={{ marginTop: 12 }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label>{t('branchView.field')}</label>
+                <select value={payBranchId} onChange={e => setPayBranchId(e.target.value)} style={{ height: CONTROL_H }}>
+                  {!payBranchId && <option value="">{t('branchView.choose')}</option>}
+                  {payBranches.map(b => (
+                    <option key={b.id} value={b.id}>
+                      {b.id === payBranchOwn ? t('branchView.customersBranch', { name: b.name }) : b.name}
                     </option>
                   ))}
                 </select>

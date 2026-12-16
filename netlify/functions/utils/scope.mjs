@@ -118,6 +118,68 @@ export async function branchForCreate(sql, authz, event, given) {
 }
 
 /**
+ * The branches a payment on account (no order) from this customer may go to: the
+ * customer's own branch, plus every branch the customer has ordered from, limited
+ * to the branches the user may see. Own branch first, then by name.
+ * Decided 2026-12-15 (Andreas), .claude/docs/branch-model.md.
+ *
+ * Returns { options: [{ id, name }], ownId, defaultId } or { error, status }.
+ * defaultId: the branch in view if it is an option, else the customer's own if it
+ * is one, else the only option, else null (the form must ask).
+ */
+export async function customerPaymentBranches(sql, authz, event, customerId) {
+  if (!authz?.tenantId) return { error: 'No tenant selected', status: 400 }
+  if (!customerId || !UUID_RE.test(String(customerId))) return { error: 'customer_id required', status: 400 }
+  const [c] = await sql`
+    SELECT branch_id::text AS branch_id FROM customers
+     WHERE id = ${String(customerId)}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+  if (!c) return { error: 'Customer not found', status: 404 }
+  const rows = await sql`
+    SELECT b.id::text AS id, b.name
+      FROM branches b
+     WHERE b.tenant_id = ${authz.tenantId}::uuid
+       AND (b.id = ${c.branch_id}::uuid
+            OR EXISTS (SELECT 1 FROM orders o
+                        WHERE o.tenant_id = b.tenant_id AND o.branch_id = b.id
+                          AND o.customer_id = ${String(customerId)}::uuid))
+     ORDER BY (b.id = ${c.branch_id}::uuid) DESC, b.name`
+  const access = await loadBranchIds(sql, {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+  })
+  const options = access ? rows.filter(r => access.includes(r.id)) : rows
+  const ids = options.map(o => o.id)
+  const inView = await branchInView(sql, authz, event)
+  const defaultId = ids.includes(inView) ? inView
+    : ids.includes(c.branch_id) ? c.branch_id
+    : ids.length === 1 ? ids[0]
+    : null
+  return { options, ownId: c.branch_id, defaultId }
+}
+
+/**
+ * The branch for a payment on account (no order; a payment for an order takes the
+ * order's branch in the database, db/102). The form's choice if it is one of the
+ * customer's branches, else the default above, else refuse.
+ */
+export async function branchForCustomerPayment(sql, authz, event, customerId, given) {
+  const r = await customerPaymentBranches(sql, authz, event, customerId)
+  if (r.error) return r
+  const named = given == null || given === '' ? null : String(given)
+  if (named) {
+    return r.options.some(o => o.id === named) ? { branchId: named } : { error: 'BRANCH_NOT_ALLOWED', status: 403 }
+  }
+  if (r.defaultId) return { branchId: r.defaultId }
+  if (r.options.length === 0) {
+    // No branch at all (none on the account): insert as before. Otherwise none of
+    // this customer's branches is one the user may see.
+    return r.ownId ? { error: 'BRANCH_NOT_ALLOWED', status: 403 } : { branchId: null }
+  }
+  return { error: 'BRANCH_REQUIRED', status: 400 }
+}
+
+/**
  * The timezone of what the user is looking at, for "today" on a screen: the branch
  * in view's own zone if it has one, else the account's (several branches in view
  * use the account's). Records carry their own branch, so a query about one record
