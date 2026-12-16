@@ -422,7 +422,7 @@ What BLV JERSEY holds (production, 2026-12-16): 17 employees, 237 time entries, 
 - **Archive:** a database snapshot right before, and the emptied BLV JERSEY account kept, deactivated.
 - **Join, not move:** job titles join Miami's list by name; module quotas stay with BLV JERSEY (Miami's apply).
 - **Settings:** Jersey's breaks, theme and timezone become the Jersey branch's own values; account-wide values (currency, language, locale) are compared with Miami's first.
-- **Employee codes** may clash with Miami's: renumber or prefix. **Employees' time-entry links** are signed for BLV JERSEY: re-send (17 employees) or keep the old links working.
+- **Employee codes** may clash with Miami's: renumber or prefix. **Employees' time-entry links must keep working (decided 2026-12-16, Andreas: important).** They are signed for BLV JERSEY's account id. After the merge, a link signed for a merged-away account is recognised through a record of the move (old account → new account) and opens the same employee in BLV Miami, so the 17 employees notice nothing and nobody re-sends links. Their open sessions carry on too (the session rows move with them). Tested before the merge with a real Jersey link on staging.
 - **Access stays as it is:** the 2 users keep exactly their Jersey features, now on the Jersey branch; anyone in both accounts keeps each account's features on that branch. This needs **feature access per branch per person** (new), and with several branches in view a page shows data only from the branches where the person has that page's feature. It depends on every page following the selector (the remaining-pages pass).
 
 ## Enforcement and verification
