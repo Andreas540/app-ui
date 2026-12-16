@@ -1,7 +1,7 @@
 // netlify/functions/cost.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchForCreate } from './utils/scope.mjs'
+import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 
 // Cost category mappings
 const COST_CATEGORIES = {
@@ -139,6 +139,8 @@ async function getExistingCosts(params) {
     const authz = await resolveAuthz({ sql, event: params.event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    // Only the branches in view (null = all)
+    const branchIds = await branchesInView(sql, authz, params.event)
 
     const type = params.type || 'B'
 
@@ -167,6 +169,7 @@ async function getExistingCosts(params) {
         recur_interval
       FROM costs_recurring
       WHERE tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, branchIds, 'branch_id')}
         AND business_private = ${type}
         AND start_date <= ${windowEndDate}
         AND (end_date IS NULL OR end_date >= ${windowStartDate})
@@ -183,6 +186,7 @@ async function getExistingCosts(params) {
         amount
       FROM costs
       WHERE tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, branchIds, 'branch_id')}
         AND business_private = ${type}
         AND cost_date >= ${windowStartDate}
         AND cost_date <= ${windowEndDate}

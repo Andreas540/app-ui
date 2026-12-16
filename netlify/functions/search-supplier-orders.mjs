@@ -15,6 +15,7 @@
 // from supplier_payments.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 import { deriveSupplierOrderStatus, SUPPLIER_ORDER_STATUSES } from './utils/supplier-order-status.mjs'
 
@@ -45,6 +46,9 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
   const productId  = UUID_RE.test(p.product_id ?? '')  ? p.product_id  : null
   const status     = SUPPLIER_ORDER_STATUSES.includes(p.status) ? p.status : null
 
+  // Only the branches in view (null = all)
+  const ids = await branchesInView(sql, authz, event)
+
   const hasSearch = q || fromDate || toDate || minAmount != null || maxAmount != null || supplierId || productId || status
 
   const orders = await sql`
@@ -70,6 +74,7 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
     SELECT
       os.id,
       os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
+      os.branch_id,
       os.order_date::text,
       os.delivered,
       os.in_customs,
@@ -92,6 +97,7 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
     LEFT JOIN totals t    ON t.order_id = os.id
     LEFT JOIN paid pd     ON pd.order_id = os.id
     WHERE os.tenant_id = ${TENANT_ID}
+      AND ${branchIn(sql, ids, 'os.branch_id')}
       ${q ? sql`AND (
         s.name            ILIKE ${'%' + q + '%'} OR
         os.order_no::text ILIKE ${'%' + q + '%'} OR

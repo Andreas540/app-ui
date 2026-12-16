@@ -1,5 +1,6 @@
 // netlify/functions/search-orders.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -18,6 +19,8 @@ async function searchOrders(event) {
     const authz = await resolveAuthz({ sql, event });
     if (authz.error) return cors(403, { error: authz.error });
     const TENANT_ID = authz.tenantId;
+    // Only the branches in view (null = all)
+    const ids = await branchesInView(sql, authz, event);
 
     const params = event.queryStringParameters ?? {};
     const q          = params.q?.trim() || null;
@@ -47,6 +50,7 @@ async function searchOrders(event) {
       SELECT
         o.id,
         o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
+        o.branch_id,
         o.order_date::text,
         o.delivered,
         o.delivered_quantity,
@@ -64,6 +68,7 @@ async function searchOrders(event) {
       LEFT JOIN customers    c  ON c.id = o.customer_id
       LEFT JOIN order_totals ot ON ot.order_id = o.id
       WHERE o.tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, ids, 'o.branch_id')}
         ${q ? sql`AND (
           c.name           ILIKE ${'%' + q + '%'} OR
           o.order_no::text ILIKE ${'%' + q + '%'} OR

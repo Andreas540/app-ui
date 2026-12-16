@@ -31,9 +31,14 @@ export interface ViewableBranch {
  *
  * The customer side (2026-12-16): Customers, a customer's page, and the customer,
  * order and payment pick lists of New Order, Payments and New Booking.
+ * Search (2026-12-16): every tab (customers, customer orders, supply orders and
+ * POs, costs; products are shared), and the lists built on the same searches:
+ * Quick sales and Supply tracking; and the pages whose lists use them: New supply
+ * order (its order list and PO pick list) and New cost (its list of costs).
  */
 export const BRANCH_AWARE_PATHS: string[] = [
   '/customers', '/customers/:id', '/orders/new', '/payments', '/bookings/new',
+  '/search', '/supply-tracking', '/pos/quick-sales', '/supplier-orders/new', '/costs/new',
 ]
 
 export const BRANCH_VIEW_EVENT = 'branch-view-change'
