@@ -8,7 +8,8 @@
 //   - pre-filled with the customer's branch when the record has a customer,
 //     otherwise empty and required;
 //   - read-only when editing an existing record (moving it is a separate decision).
-// Forms place it as their first field and send choice.branchId as branch_id.
+// Forms place it as their first field, always (Andreas, 2026-12-16; Payments too,
+// although its choices follow the customer), and send choice.branchId as branch_id.
 //
 //   const branch = useBranchChoice({ customerBranchId: person?.branch_id })
 //   <BranchField choice={branch} />

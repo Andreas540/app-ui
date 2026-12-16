@@ -251,6 +251,8 @@ Three ways that can go, and only one is safe:
 
 **Decided 2026-12-15 (Andreas): what the Branch field starts with.** It shows only when several branches are in view. A record tied to a customer (an order, a booking) starts with the customer's own branch, and can be changed; a payment on account follows its own rule above. A record with nothing to go on (a new customer, employee, cost, supplier payment, supply order) starts empty and must be chosen: a pre-filled "first branch" would be the silent default option 1 warns against. When editing, the field shows the record's branch read-only; moving a record to another branch is a separate decision.
 
+**Decided 2026-12-16 (Andreas): the Branch field is always the form's first field**, Payments included (there its choices follow the customer). Tested on New Order and Payments on staging. **For later:** the layout must make it clear at all times which branch the user is in; expected to get easier as more of the UI becomes branch-aware.
+
 ### `branch_id` must be NOT NULL
 
 This is what makes option 1 impossible by accident rather than merely discouraged. A nullable `branch_id` eventually produces records that appear in the group total but in no branch view at all — rows that are invisible in exactly the place someone would look for them, and that no branch report will ever surface. Nullable during the backfill, `NOT NULL` immediately after it completes.

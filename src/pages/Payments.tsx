@@ -628,6 +628,8 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
 
       {paymentDirection === 'customer' ? (
         <>
+          {/* Payment on account: one of the customer's branches. First, as on every form. */}
+          <BranchField choice={payBranch} />
           <div className="row row-2col-mobile" style={{marginTop:12}}>
             <div>
               <label>{t('customer')}</label>
@@ -684,9 +686,6 @@ const hasCustomerType = directCustomers.length + viaPartner.length > 0
             </div>
           )}
 
-          {/* Payment on account: the customer's branches (follows the customer, so it
-              sits after the customer and order, not first like other forms) */}
-          <BranchField choice={payBranch} />
 
           <div className="row row-2col-mobile" style={{marginTop:12}}>
             <div>
