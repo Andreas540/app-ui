@@ -1,6 +1,6 @@
 // src/App.tsx
 import MaintenanceGate from './components/MaintenanceGate'
-import { Fragment, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Link, Route, Routes, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { RefreshIcon, ChevronIcon } from './components/RefreshIcon'
 import { hasRefreshHandlers, runRefreshHandlers } from './lib/appRefresh'
@@ -76,6 +76,7 @@ import { useIdleLock, clearIdleLockActivity } from './hooks/useIdleLock'
 import LockOverlay from './components/LockOverlay'
 import TenantSwitcher from './components/TenantSwitcher'
 import BranchBar from './components/BranchBar'
+import { getViewableBranches } from './lib/branchView'
 import ProductDetailModal from './components/ProductDetailModal'
 import Contact from './pages/Contact'
 import Messages from './pages/Messages'
@@ -377,15 +378,62 @@ const SPIN_MS = 500 // one full, fast turn
 // The row above every page: ‹ back, ⟳ refresh, › forward (each per UI Settings).
 // Refresh reloads the page's data: quietly where the page supports it
 // (lib/appRefresh), otherwise by remounting the page.
-function PageTopRow({ showArrows, showRefresh, onRemount }: {
+/**
+ * The row above every page: back arrow, branch selector, refresh, forward arrow.
+ * The selector sits on the arrows' centre line and starts at the left edge of the
+ * page below it (.page-narrow/.page-normal/.page-wide), measured live so it follows
+ * each page's width, window resizes and loading states; it never overlaps the
+ * arrows (narrow screens: just right of the back arrow).
+ */
+function useBranchSlot(rowRef: React.RefObject<HTMLDivElement | null>, leftRef: React.RefObject<HTMLElement | null>,
+                       rightRef: React.RefObject<HTMLElement | null>, active: boolean) {
+  const location = useLocation()
+  const [slot, setSlot] = useState<{ left: number; maxWidth: number } | null>(null)
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    if (!row || !active) return
+    const main = row.parentElement
+    let frame = 0
+    const measure = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const box = row.getBoundingClientRect()
+        const page = main?.querySelector('.page-narrow, .page-normal, .page-wide') as HTMLElement | null
+        const afterLeft = leftRef.current ? leftRef.current.getBoundingClientRect().right - box.left + 8 : 0
+        const beforeRight = rightRef.current ? rightRef.current.getBoundingClientRect().left - box.left - 8 : box.width
+        const pageLeft = page ? page.getBoundingClientRect().left - box.left : afterLeft
+        const left = Math.round(Math.max(afterLeft, pageLeft))
+        const maxWidth = Math.max(0, Math.round(beforeRight - left))
+        setSlot(s => (s && s.left === left && s.maxWidth === maxWidth) ? s : { left, maxWidth })
+      })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(row)
+    if (main) ro.observe(main)
+    // The page renders after the row (and again after loading): watch for it
+    const mo = new MutationObserver(measure)
+    if (main) mo.observe(main, { childList: true, subtree: true })
+    window.addEventListener('resize', measure)
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', measure) }
+  }, [rowRef, leftRef, rightRef, active, location.pathname])
+  return slot
+}
+
+function PageTopRow({ showArrows, showRefresh, onRemount, branchBar }: {
   showArrows: { mobile: boolean; desktop: boolean }
   showRefresh: { mobile: boolean; desktop: boolean }
   onRemount: () => void
+  /** The branch selector (renders nothing with fewer than two branches) */
+  branchBar?: ReactNode
 }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
   const [spinning, setSpinning] = useState(false)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const leftRef = useRef<HTMLButtonElement>(null)
+  const rightRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 768)
     window.addEventListener('resize', handler)
@@ -393,7 +441,8 @@ function PageTopRow({ showArrows, showRefresh, onRemount }: {
   }, [])
   const arrows = isMobile ? showArrows.mobile : showArrows.desktop
   const refresh = (isMobile ? showRefresh.mobile : showRefresh.desktop) && refreshAvailable(location.pathname)
-  if (!arrows && !refresh) return null
+  const slot = useBranchSlot(rowRef, leftRef, rightRef, !!branchBar)
+  if (!arrows && !refresh && !branchBar) return null
 
   async function onRefresh() {
     if (spinning) return
@@ -414,9 +463,15 @@ function PageTopRow({ showArrows, showRefresh, onRemount }: {
     lineHeight: 1, display: 'flex', alignItems: 'center',
   }
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-      {arrows ? <button onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}><ChevronIcon dir="left" /></button> : <span />}
-      <div style={{ display: 'flex', alignItems: 'center' }}>
+    <div ref={rowRef} className="page-top-row">
+      {arrows ? <button ref={leftRef} onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}><ChevronIcon dir="left" /></button> : <span />}
+      {branchBar && (
+        <div className="page-top-row__branch"
+          style={slot ? { left: slot.left, maxWidth: slot.maxWidth } : { visibility: 'hidden' }}>
+          {branchBar}
+        </div>
+      )}
+      <div ref={rightRef} style={{ display: 'flex', alignItems: 'center' }}>
         {refresh && (
           <button onClick={onRefresh} aria-label="Refresh" title="Refresh"
             style={{ ...btnStyle, justifyContent: 'center', marginRight: -6 }}>
@@ -1196,14 +1251,14 @@ function MainApp() {
 
         <main className="content">
           <TenantSwitcher />
-          {/* A new selection remounts the page so it refetches with the new branches. */}
-          <BranchBar onChange={() => setRoutesKey(k => k + 1)} />
           {(() => {
             const cfg = getTenantConfig(activeTenantId)
             return <PageTopRow
               showArrows={{ mobile: cfg.ui.showNavArrowsMobile, desktop: cfg.ui.showNavArrowsDesktop }}
               showRefresh={{ mobile: cfg.ui.showRefreshMobile, desktop: cfg.ui.showRefreshDesktop }}
               onRemount={() => setRoutesKey(k => k + 1)}
+              // A new selection remounts the page so it refetches with the new branches.
+              branchBar={getViewableBranches().length > 1 ? <BranchBar onChange={() => setRoutesKey(k => k + 1)} /> : null}
             />
           })()}
           <Routes key={routesKey}>
