@@ -412,6 +412,10 @@ Step 2 therefore makes these references deferrable (`DEFERRABLE INITIALLY IMMEDI
 3. The merge, in one transaction with the branch references deferred.
 4. The nightly audit and the reports checked straight after.
 
+### Creating a branch (planned, 2026-12-16)
+
+After the first merge, new branches are created in the app: Branches tab, SuperAdmin only at first (billing and module quotas may follow a branch), account admins later. It asks for a name (and lets the original branch be renamed, so the account reads as e.g. "BLV" with branches "Miami" and "Jersey"), an order-number prefix for every branch once there are two or more, optional own settings (timezone, theme, breaks, booking link, order page; otherwise the whole business's), and who works there. A branch can be deleted only while it has no records at all. Built after step 4, the remaining pages and per-branch feature access; the BLV JERSEY merge and the move tool use the same setup.
+
 ### BLV JERSEY into BLV Miami (decided 2026-12-16, Andreas)
 
 BLV JERSEY becomes a branch of BLV Miami, intact; to users it is one account with two branches, Miami and Jersey. Afterwards customers, employees and suppliers are re-homed one by one with the move tool, so the merge itself classifies nothing.
