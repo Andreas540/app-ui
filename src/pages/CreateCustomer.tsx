@@ -24,7 +24,8 @@ export default function CreateCustomer() {
   const directLabel = tenantConfig.labels.directLabel
 
   const [name, setName] = useState('')
-  const [ctype, setCtype] = useState(directLabel)
+  // The stored type is 'Direct' (or 'Partner'); directLabel is only what it is called
+  const [ctype, setCtype] = useState<CustomerType>('Direct')
 
   // Company name (DB column: company_name)
   const [companyName, setCompanyName] = useState('')
@@ -280,7 +281,7 @@ export default function CreateCustomer() {
         <div>
           <label>{t('customers.customerType')}</label>
           <select value={ctype} onChange={e=>setCtype(e.target.value as CustomerType)}>
-            <option value={directLabel}>{directLabel}</option>
+            <option value="Direct">{directLabel}</option>
             <option value="Partner">Partner</option>
           </select>
         </div>
