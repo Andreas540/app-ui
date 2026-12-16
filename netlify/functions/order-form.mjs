@@ -179,14 +179,6 @@ async function submitForm(event) {
     // (decided 2026-12-15, .claude/docs/branch-model.md).
     const branchId = customerRows[0].branch_id
 
-    // Next order number per-tenant
-    const nextNo = await sql`
-      SELECT COALESCE(MAX(order_no),0) + 1 AS n
-      FROM orders
-      WHERE tenant_id = ${verified.tenantId}::uuid
-    `
-    const orderNo = Number(nextNo[0].n) || 1
-
     const tzRows = await sql`SELECT tz_for(${verified.tenantId}::uuid, ${branchId}::uuid) AS tz`.catch(() => [])
     const tz    = tzRows[0]?.tz || 'UTC'
     const today = new Date().toLocaleString('en-CA', { timeZone: tz }).slice(0, 10)
@@ -194,20 +186,21 @@ async function submitForm(event) {
 
     // Create order header
     const hdr = await sql`
-      INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
+      -- order_no: the branch's next number, assigned by the database (db/104)
+      INSERT INTO orders (tenant_id, branch_id, customer_id, order_date, delivered, delivered_quantity, notes)
       VALUES (
         ${verified.tenantId}::uuid,
         ${branchId}::uuid,
         ${verified.customerId}::uuid,
-        ${orderNo},
         ${today},
         false,
         0,
         ${notes}
       )
-      RETURNING id
+      RETURNING id, order_no
     `
     const orderId = hdr[0].id
+    const orderNo = Number(hdr[0].order_no)
 
     // Insert order items — look up price_amount from products for each
     for (const item of validItems) {

@@ -295,10 +295,6 @@ async function handlePost(event) {
         customerId = newCustomer.id
       }
 
-      // Next order number
-      const nextNo = await sql`SELECT COALESCE(MAX(order_no), 0) + 1 AS n FROM orders WHERE tenant_id = ${tenantId}::uuid`
-      const orderNo = Number(nextNo[0].n) || 1
-
       // The branch's timezone, else the account's (tz_for, db/96).
       const tzRows = await sql`SELECT tz_for(${tenantId}::uuid, ${branchId}::uuid) AS tz`.catch(() => [])
       const tz     = tzRows[0]?.tz || 'UTC'
@@ -306,11 +302,13 @@ async function handlePost(event) {
       const notes  = body.notes ? `From order page: ${String(body.notes).trim()}` : null
 
       const [hdr] = await sql`
-        INSERT INTO orders (tenant_id, branch_id, customer_id, order_no, order_date, delivered, delivered_quantity, notes)
-        VALUES (${tenantId}::uuid, ${branchId}::uuid, ${customerId}::uuid, ${orderNo}, ${today}, false, 0, ${notes})
-        RETURNING id
+        -- order_no: the branch's next number, assigned by the database (db/104)
+        INSERT INTO orders (tenant_id, branch_id, customer_id, order_date, delivered, delivered_quantity, notes)
+        VALUES (${tenantId}::uuid, ${branchId}::uuid, ${customerId}::uuid, ${today}, false, 0, ${notes})
+        RETURNING id, order_no
       `
       const orderId = hdr.id
+      const orderNo = Number(hdr.order_no)
 
       for (const item of validItems) {
         const productId = String(item.product_id)

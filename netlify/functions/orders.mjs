@@ -224,12 +224,6 @@ const TENANT_ID = authz.tenantId;
 
     const totalQty = validatedItems.reduce((s, i) => s + i.qtyNum, 0);
 
-    // Next order number per-tenant
-    const nextNo = await sql`
-      SELECT COALESCE(MAX(order_no),0) + 1 AS n FROM orders WHERE tenant_id = ${TENANT_ID}
-    `;
-    const orderNo = Number(nextNo[0].n) || 1;
-
     // Convert cost fields to numbers or null
     let productCostNum = null;
     let shippingCostNum = null;
@@ -246,19 +240,21 @@ const TENANT_ID = authz.tenantId;
 
     const hdr = await sql`
       INSERT INTO orders (
-        tenant_id, branch_id, customer_id, order_no, order_date,
+        tenant_id, branch_id, customer_id, order_date,
         delivered, delivered_quantity, delivered_at, due_date,
         discount, notes, product_cost, shipping_cost, exclude_from_revenue
       )
       VALUES (
-        ${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${orderNo}, ${date},
+        ${TENANT_ID}, ${branch.branchId}, ${customer_id}, ${date},
         ${!!delivered}, ${deliveredQty}, ${delivered ? (delivered_at || null) : null}, ${due_date || null},
         ${discount ?? 0}, ${notes || null}, ${productCostNum}, ${shippingCostNum},
         ${exclude_from_revenue === true}
       )
-      RETURNING id
+      -- order_no: the branch's next number, assigned by the database (db/104)
+      RETURNING id, order_no
     `;
     const orderId = hdr[0].id;
+    const orderNo = Number(hdr[0].order_no);
 
     // Insert all line items.
     // delivered_qty is set here (not via a later UPDATE) so the trigger on
