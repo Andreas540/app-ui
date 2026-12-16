@@ -267,7 +267,9 @@ export default function TenantAdmin() {
     setManagingUserRole(targetUser.role)
     const allFeatures: FeatureId[] = MODULES.flatMap(m => m.features)
     if (targetUser.features === null) {
-      setManagingUserFeatures(allFeatures)
+      // No list of their own = every feature, except Account Admin for a regular
+      // user: that follows the role
+      setManagingUserFeatures(targetUser.role === 'tenant_user' ? allFeatures.filter(f => f !== 'tenant-admin') : allFeatures)
     } else {
       const stored = targetUser.features
       const expanded = [...stored]
@@ -385,7 +387,8 @@ export default function TenantAdmin() {
         body: JSON.stringify({
           action: 'updateUserFeatures',
           userId: managingUserId,
-          features: managingUserFeatures,
+          // Account Admin follows the role; never stored for a regular user
+          features: managingUserRole === 'tenant_user' ? managingUserFeatures.filter(f => f !== 'tenant-admin') : managingUserFeatures,
           modules: MODULES
             .filter(mod => !mod.alwaysIncluded && mod.features.some(f => managingUserFeatures.includes(f)))
             .map(mod => mod.id)
@@ -2065,7 +2068,7 @@ export default function TenantAdmin() {
                           >
                             <input
                               type="checkbox"
-                              checked={managingUserFeatures.includes(featureId)}
+                              checked={managingUserFeatures.includes(featureId) && !(featureId === 'tenant-admin' && managingUserRole === 'tenant_user')}
                               onChange={() => toggleFeature(featureId, false)}
                               disabled={disabled}
                               style={{ width: 20, height: 20 }}

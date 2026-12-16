@@ -1209,7 +1209,8 @@ function MainApp() {
                   {!hiddenNav.has('contact') && (
                     <NavLink to="/contact" onClick={() => setNavOpen(false)}>{t('contact')}</NavLink>
                   )}
-                  {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || canAccess('tenant-admin') || branchAdminOnly) && (
+                  {/* Account Admin follows the role, never a feature (a regular user's features never include it) */}
+                  {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || branchAdminOnly) && (
                     <NavLink to="/admin" onClick={() => setNavOpen(false)}>{t('accountAdmin')}</NavLink>
                   )}
                   {canAccess('settings') && (
@@ -1345,10 +1346,10 @@ function MainApp() {
                 {hasFeature('supply-tracking') && <Route path="/supply-tracking" element={<SupplyTracking />} />}
                 {branchAdminOnly ? (
                   <Route path="/admin" element={<BranchAdmin />} />
-                ) : (effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (
+                ) : (effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin') && (
                   <Route path="/admin" element={<TenantAdmin />} />
                 )}
-                {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin' || hasFeature('tenant-admin')) && (
+                {(effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin') && (
                   <Route path="/admin/import/customers" element={<CustomerImportPage />} />
                 )}
                 {effectiveRole === 'super_admin' && <Route path="/super-admin" element={<SuperAdmin />} />}
