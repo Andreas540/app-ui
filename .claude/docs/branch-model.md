@@ -459,6 +459,8 @@ The same script is how the initial backfill gets verified in the first place —
 
 A read-only cross-account audit already exists: `db/audit_cross_tenant.sql`, 54 checks. The branch checks belong in the same script, so one nightly run covers both boundaries.
 
+**Built 2026-12-16 (db/107, scheduled-audit.mjs).** `audit_checks()` runs the 54 cross-account checks and 29 branch checks, each on its own (a broken check reports itself instead of stopping the run). Nightly at 07:00 UTC; silent when clean, an email to the SuperAdmins when a check finds rows or fails. The branch checks follow the move-tool decisions: records that move as a group must share a branch (an order with its lines, payments, returns, deliveries and links; a booking with its order and payment records; a time entry with its breaks; a supply order with its lines, stage events and payments; a customer with their profile records). Not checked, by decision: stock vs its order, orders vs their customer, time entries vs their employee (these may differ after a dated move). A branch from another account or a missing branch cannot be stored at all (db/92, db/94).
+
 ## Limits
 
 **Installed app identity cannot differ per branch.** `app_name`, `app_icon_192`, `app_icon_512` and `favicon` are PWA identity, and a PWA installs per origin. Colours, skins and everything inside the app can differ per branch instantly. The home-screen icon and the installed app name cannot, because the browser installed one app from one URL.

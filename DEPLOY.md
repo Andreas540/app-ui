@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- (none)
+- `db/107_audit_checks.sql` — `audit_checks()`, every consistency check in one read-only function (54 cross-account + 29 branch), for the nightly `scheduled-audit` and for running by hand. Additive (one function). Run before the code that schedules the audit. Not yet applied to staging.
 
 **Applied to production:**
 - Believed current through `db/106_restore_tenants_booking_slug.sql`.

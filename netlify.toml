@@ -25,6 +25,10 @@
   to = "/index.html"
   status = 200
 
+  # Nightly consistency audit (db/107 audit_checks), 07:00 UTC; emails SuperAdmins only on problems
+[functions."scheduled-audit"]
+  schedule = "0 7 * * *"
+
   # Scheduled function to update product costs hourly
 [functions."scheduled-update-product-costs"]
   schedule = "0 * * * *"
