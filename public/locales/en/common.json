@@ -2620,6 +2620,7 @@
     "choose": "Choose branch",
     "customersBranch": "{{name}} (customer's branch)",
     "required": "Choose a branch.",
-    "notAllowed": "You can't save to that branch."
+    "notAllowed": "You can't save to that branch.",
+    "customerNotInView": "This customer has no history in the branches you're viewing. Choose another branch, or all branches, in the branch selector."
   }
 }

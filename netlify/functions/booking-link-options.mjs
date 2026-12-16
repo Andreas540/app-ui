@@ -3,6 +3,7 @@
 // Returns orders and unlinked payments for a customer, used when creating a manual booking.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -23,6 +24,9 @@ async function getOptions(event) {
 
     const customer_id = event.queryStringParameters?.customer_id
     if (!customer_id) return cors(400, { error: 'customer_id is required' })
+
+    // Only the branches in view (null = all): their orders and advance payments
+    const ids = await branchesInView(sql, authz, event)
 
     // All orders for the customer, regardless of paid status
     const orders = await sql`
@@ -57,6 +61,7 @@ async function getOptions(event) {
       LEFT JOIN services s ON s.id = oi.service_id
       WHERE o.tenant_id = ${TENANT_ID}
         AND o.customer_id = ${customer_id}
+        AND ${branchIn(sql, ids, 'o.branch_id')}
       GROUP BY o.id, o.order_no, o.order_date
       ORDER BY o.order_date DESC, o.order_no DESC
       LIMIT 20
@@ -73,6 +78,7 @@ async function getOptions(event) {
       FROM payments py
       WHERE py.tenant_id = ${TENANT_ID}
         AND py.customer_id = ${customer_id}
+        AND ${branchIn(sql, ids, 'py.branch_id')}
         AND py.order_id IS NULL
       ORDER BY py.payment_date DESC
       LIMIT 20

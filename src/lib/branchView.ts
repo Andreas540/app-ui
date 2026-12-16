@@ -26,9 +26,15 @@ export interface ViewableBranch {
 /**
  * Pages whose data follows the branch selector. Every other page shows all
  * branches, and says so while a narrower selection is active (BranchBar).
- * Add a page here once its queries go through scopeFilter.
+ * Add a page here once its queries filter by the branches in view. Route
+ * patterns as in App.tsx (':id' matches one segment).
+ *
+ * The customer side (2026-12-16): Customers, a customer's page, and the customer,
+ * order and payment pick lists of New Order, Payments and New Booking.
  */
-export const BRANCH_AWARE_PATHS: string[] = []
+export const BRANCH_AWARE_PATHS: string[] = [
+  '/customers', '/customers/:id', '/orders/new', '/payments', '/bookings/new',
+]
 
 export const BRANCH_VIEW_EVENT = 'branch-view-change'
 

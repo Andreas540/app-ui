@@ -21,6 +21,8 @@ import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
+import BranchTag from '../components/BranchTag'
+import { getSelectedBranchIds } from '../lib/branchView'
 
 type Platform = 'ios' | 'android' | 'mac' | 'windows' | 'other'
 
@@ -431,6 +433,10 @@ export default function CustomerDetailPage() {
   }
 
   if (loading) return <div className="card page-normal"><p>{t('loading')}</p></div>
+  // Not visible in the branches in view (neither theirs nor ordered from them)
+  if (err && err.includes('status 404') && getSelectedBranchIds()) {
+    return <div className="card page-normal"><p className="helper">{t('branchView.customerNotInView')}</p></div>
+  }
   if (err) return <div className="card page-normal"><p style={{color:'var(--color-error)'}}>{t('error')} {err}</p></div>
   if (!data) return null
 
@@ -1346,6 +1352,7 @@ export default function CustomerDetailPage() {
                     {showOrderNumber
                       ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                           <span className="helper" style={{ whiteSpace: 'nowrap' }}>#{(o as any).order_no}</span>
+                          <BranchTag branchId={(o as any).branch_id} />
                           {(o as any).return_count > 0 && (() => {
                             const totalQtyReturned = Number((o as any).total_qty_returned) || 0
                             const totalQty = Number((o as any).total_qty) || 1
@@ -1357,6 +1364,7 @@ export default function CustomerDetailPage() {
                           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--panel)'}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                           style={{ cursor: 'pointer', lineHeight: '1.4' }}>
+                          <BranchTag branchId={(o as any).branch_id} />{' '}
                           {items.length > 0 ? itemLine(items[0]) : t('customerDetail.orderLines', { count: 0 })}
                           {(o as any).return_count > 0 && (() => {
                             const totalQtyReturned = Number((o as any).total_qty_returned) || 0
@@ -1569,6 +1577,7 @@ export default function CustomerDetailPage() {
                       style={{ cursor: 'pointer', lineHeight: '1.4' }}
                     >
                       {tPaymentType((p as any).payment_type, t)}{!showOrderNumber && (p as any).order_no ? ` · #${(p as any).order_no}` : ''}
+                      {' '}<BranchTag branchId={(p as any).branch_id} />
                     </div>
 
                     {/* AMOUNT with conditional sign, 2 decimals */}

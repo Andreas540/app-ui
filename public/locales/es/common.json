@@ -2631,6 +2631,7 @@
     "choose": "Elige sucursal",
     "customersBranch": "{{name}} (sucursal del cliente)",
     "required": "Elige una sucursal.",
-    "notAllowed": "No puedes guardar en esa sucursal."
+    "notAllowed": "No puedes guardar en esa sucursal.",
+    "customerNotInView": "Este cliente no tiene historial en las sucursales que estás viendo. Elige otra sucursal, o todas, en el selector de sucursales."
   }
 }

@@ -5,7 +5,7 @@
 // the selector never claims more than the page delivers.
 
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { matchPath, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { applyTheme, getMode, getSkin } from '../lib/theme'
@@ -63,7 +63,8 @@ export default function BranchBar({ onChange }: { onChange: () => void }) {
     : inView.length <= 2
       ? inView.map(b => b.name).join(' + ')
       : t('branchView.count', { count: inView.length })
-  const pageIgnoresSelection = !!selected && !BRANCH_AWARE_PATHS.includes(location.pathname)
+  const pageIgnoresSelection = !!selected
+    && !BRANCH_AWARE_PATHS.some(p => matchPath({ path: p, end: true }, location.pathname))
 
   return (
     <div className="branch-bar no-print" ref={ref}>

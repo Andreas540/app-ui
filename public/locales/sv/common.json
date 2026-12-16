@@ -2631,6 +2631,7 @@
     "choose": "Välj filial",
     "customersBranch": "{{name}} (kundens filial)",
     "required": "Välj en filial.",
-    "notAllowed": "Du kan inte spara till den filialen."
+    "notAllowed": "Du kan inte spara till den filialen.",
+    "customerNotInView": "Den här kunden har ingen historik i filialerna du tittar på. Välj en annan filial, eller alla, i filialväljaren."
   }
 }

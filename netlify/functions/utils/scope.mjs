@@ -213,6 +213,48 @@ export async function tzInView(sql, authz, event) {
 
 /** Table aliases and column names that may be interpolated raw. */
 const IDENT_RE = /^[a-z_][a-z0-9_]*$/
+const COLUMN_RE = /^([a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*$/
+
+/**
+ * The branches in view for a read: the selector's choice within the user's
+ * access, or null for every branch. The same answer resolveScope gives, for
+ * handlers that resolve authz themselves.
+ */
+export async function branchesInView(sql, authz, event) {
+  const access = await loadBranchIds(sql, {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+  })
+  return narrowToSelection(access, event)
+}
+
+/**
+ * A WHERE fragment: the column is one of the branches in view (TRUE for every
+ * branch, FALSE for none). col: 'branch_id' or 'alias.branch_id'.
+ */
+export function branchIn(sql, ids, col = 'branch_id') {
+  if (!COLUMN_RE.test(col)) throw new Error(`branchIn: bad column "${col}"`)
+  if (ids == null) return sql`TRUE`
+  if (!Array.isArray(ids) || ids.length === 0) return sql`FALSE`
+  return sql`${sql.unsafe(col)} = ANY(${ids}::uuid[])`
+}
+
+/**
+ * A WHERE fragment for customers: the branches in view see their own customers,
+ * plus another branch's customers once those have ordered from them (decided
+ * 2026-12-15, .claude/docs/branch-model.md). TRUE for every branch.
+ */
+export function customerVisibleIn(sql, ids, alias = 'c') {
+  if (!IDENT_RE.test(alias)) throw new Error(`customerVisibleIn: bad alias "${alias}"`)
+  if (ids == null) return sql`TRUE`
+  if (!Array.isArray(ids) || ids.length === 0) return sql`FALSE`
+  const a = col => sql.unsafe(`${alias}.${col}`)
+  return sql`(${a('branch_id')} = ANY(${ids}::uuid[])
+              OR EXISTS (SELECT 1 FROM orders vo
+                          WHERE vo.tenant_id = ${a('tenant_id')} AND vo.customer_id = ${a('id')}
+                            AND vo.branch_id = ANY(${ids}::uuid[])))`
+}
 
 /**
  * Resolve the request's scope from the session, never from the request body.

@@ -1,7 +1,7 @@
 // netlify/functions/orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchForCreate } from './utils/scope.mjs'
+import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
 
 export async function handler(event) {
@@ -33,6 +33,9 @@ async function getOrders(event) {
       return cors(400, { error: 'customer_id, partner_id, or supplier_id required' });
     }
 
+    // Customer, partner and supplier order lists: only the branches in view (null = all)
+    const ids = await branchesInView(sql, authz, event);
+
     // Return flat order-item list for coverage dropdown in NewOrder
     if (customerId && includeItems) {
       const rows = await sql`
@@ -45,6 +48,7 @@ async function getOrders(event) {
         LEFT JOIN products p ON p.id = oi.product_id AND p.tenant_id = o.tenant_id
         LEFT JOIN services s ON s.id = oi.service_id
         WHERE o.tenant_id = ${TENANT_ID} AND o.customer_id = ${customerId}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
           AND oi.product_id IS NOT NULL
         ORDER BY o.order_date DESC, o.order_no DESC, oi.id
       `;
@@ -82,6 +86,7 @@ async function getOrders(event) {
         LEFT JOIN services s ON s.id = oi.service_id
         WHERE o.tenant_id = ${TENANT_ID}
           AND o.customer_id = ${customerId}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
         GROUP BY o.id, o.order_no, o.order_date, o.delivered_at
         ORDER BY o.order_date DESC, o.order_no DESC
       `;
@@ -109,6 +114,7 @@ async function getOrders(event) {
         LEFT JOIN products pr ON pr.id = oi.product_id AND pr.tenant_id = o.tenant_id
         LEFT JOIN services s ON s.id = oi.service_id
         WHERE o.tenant_id = ${TENANT_ID}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
         GROUP BY o.id, o.order_no, o.order_date, op.amount
         ORDER BY o.order_date DESC, o.order_no DESC
       `;
@@ -135,6 +141,7 @@ async function getOrders(event) {
         LEFT JOIN products p ON p.id = ois.product_id
         WHERE os.tenant_id = ${TENANT_ID}
           AND os.supplier_id = ${supplierId}
+          AND ${branchIn(sql, ids, 'os.branch_id')}
         GROUP BY os.id, os.order_no, os.order_date
         ORDER BY os.order_date DESC, os.order_no DESC
       `;

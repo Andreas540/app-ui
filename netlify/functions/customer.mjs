@@ -1,6 +1,7 @@
 // netlify/functions/customer.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn, customerVisibleIn } from './utils/scope.mjs'
 
 // ---------------------------------------------------------------------------
 // Helper: any customer_type that isn't 'Partner' is a "direct" customer.
@@ -38,11 +39,17 @@ async function getCustomer(event) {
 
     await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at DATE`
 
+    // Branches in view (null = all): the customer must be visible to them (own, or
+    // has ordered from them), and only their orders, payments and returns count.
+    const ids = await branchesInView(sql, authz, event)
+
     const cust = await sql`
-      SELECT id, name, customer_type, shipping_cost, company_name, phone, email,
-             address1, address2, city, state, postal_code, country, sms_consent
-      FROM customers
-      WHERE tenant_id = ${TENANT_ID} AND id = ${id}
+      SELECT c.id, c.name, c.customer_type, c.shipping_cost, c.company_name, c.phone, c.email,
+             c.address1, c.address2, c.city, c.state, c.postal_code, c.country, c.sms_consent,
+             c.branch_id
+      FROM customers c
+      WHERE c.tenant_id = ${TENANT_ID} AND c.id = ${id}
+        AND ${customerVisibleIn(sql, ids, 'c')}
       LIMIT 1
     `
     if (cust.length === 0) return cors(404, { error: 'Not found' })
@@ -54,11 +61,13 @@ async function getCustomer(event) {
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
         WHERE o.tenant_id = ${TENANT_ID} AND o.customer_id = ${id}
+          AND ${branchIn(sql, ids, 'o.branch_id')}
       ),
       p AS (
         SELECT SUM(amount)::numeric(12,2) AS total_payments
         FROM payments
         WHERE tenant_id = ${TENANT_ID} AND customer_id = ${id}
+          AND ${branchIn(sql, ids, 'branch_id')}
       ),
       r AS (
         SELECT
@@ -66,12 +75,14 @@ async function getCustomer(event) {
           COALESCE(SUM(CASE WHEN settlement_type = 'store_credit' THEN settlement_amount ELSE 0 END),0)::numeric(12,2) AS total_issued_store_credit
         FROM returns
         WHERE tenant_id = ${TENANT_ID} AND customer_id = ${id}
+          AND ${branchIn(sql, ids, 'branch_id')}
           AND settlement_type IN ('refund', 'store_credit')
       ),
       sc_used AS (
         SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total_redeemed_store_credit
         FROM payments
         WHERE tenant_id = ${TENANT_ID} AND customer_id = ${id}
+          AND ${branchIn(sql, ids, 'branch_id')}
           AND payment_type = 'Store Credit'
       ),
       dr AS (
@@ -82,6 +93,7 @@ async function getCustomer(event) {
         JOIN orders o ON o.id = ret.order_id
         WHERE ret.tenant_id = ${TENANT_ID}
           AND ret.customer_id = ${id}
+          AND ${branchIn(sql, ids, 'ret.branch_id')}
           AND ret.settlement_type = 'refund'
       )
       SELECT COALESCE(o.total_orders,0)                  AS total_orders,
@@ -99,6 +111,7 @@ async function getCustomer(event) {
     const orders = await sql`
       SELECT
         o.id,
+        o.branch_id,
         o.order_no,
         o.order_date,
         o.delivered,
@@ -148,8 +161,10 @@ async function getCustomer(event) {
       ) ret ON true
       WHERE o.tenant_id = ${TENANT_ID}
         AND o.customer_id = ${id}
+        AND ${branchIn(sql, ids, 'o.branch_id')}
       GROUP BY
         o.id,
+        o.branch_id,
         o.order_no,
         o.order_date,
         o.delivered,
@@ -167,10 +182,11 @@ async function getCustomer(event) {
 
     const payments = await sql`
       SELECT p.id, p.payment_date, p.payment_type, p.amount, p.notes, p.created_at,
-             p.order_id, o.order_no
+             p.order_id, o.order_no, p.branch_id
       FROM payments p
       LEFT JOIN orders o ON o.id = p.order_id AND o.tenant_id = ${TENANT_ID}
       WHERE p.tenant_id = ${TENANT_ID} AND p.customer_id = ${id}
+        AND ${branchIn(sql, ids, 'p.branch_id')}
       -- No limit: Show all payments, the per-order paid colours and the printout
       -- all need every payment (orders above are not limited either).
       ORDER BY p.payment_date DESC, p.created_at DESC
