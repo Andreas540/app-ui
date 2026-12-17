@@ -27,6 +27,11 @@ interface Counts {
   invoices: number; stock_rows: number
 }
 
+interface Staying {
+  orders: number; orders_revenue: number; bookings: number; returns: number
+  payments_on_account: number; payments_on_account_amount: number; invoices: number; stock_rows: number
+}
+
 interface Move {
   id: string; mode: 'all' | 'none' | 'date'; from_date: string | null; status: string
   from_branch_name: string | null; to_branch_name: string | null
@@ -61,7 +66,7 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
   const [when, setWhen] = useState<When>('all')
   const [fromDate, setFromDate] = useState('')
   const [stock, setStock] = useState(false)
-  const [preview, setPreview] = useState<{ counts: Counts; scheduled: boolean } | null>(null)
+  const [preview, setPreview] = useState<{ counts: Counts; staying: Staying; scheduled: boolean } | null>(null)
   const [previewErr, setPreviewErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [moves, setMoves] = useState<Move[]>([])
@@ -79,7 +84,7 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
     if (!ready) return
     let stale = false
     call('POST', { action: 'preview', entity: 'customer', id: customerId, to_branch: to, when, from_date: fromDate || undefined, include_stock: stock })
-      .then(d => { if (!stale) setPreview({ counts: d.counts, scheduled: d.scheduled }) })
+      .then(d => { if (!stale) setPreview({ counts: d.counts, staying: d.staying, scheduled: d.scheduled }) })
       .catch(e => { if (!stale) setPreviewErr(e.message) })
     return () => { stale = true }
   }, [to, when, fromDate, stock, ready])
@@ -102,6 +107,7 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
   }
 
   const c = preview?.counts
+  const st = preview?.staying
   const fromName = nameOf(c?.from_branch ?? currentBranchId)
   const toName = nameOf(to)
 
@@ -160,9 +166,15 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
             <div className="branch-move__col">
               <strong>{t('branchMove.stays', { branch: fromName })}</strong>
               <ul>
-                <li>{t('branchMove.p_orders', { count: c.orders_staying, amount: fmtMoney(Number(c.orders_staying_revenue)) })}</li>
-                {!stock && c.stock_rows > 0 && <li>{t('branchMove.p_stock', { count: c.stock_rows })}</li>}
-                <li>{t('branchMove.p_never')}</li>
+                {st && st.orders > 0 && <li>{t('branchMove.p_orders', { count: st.orders, amount: fmtMoney(Number(st.orders_revenue)) })}</li>}
+                {st && st.bookings > 0 && <li>{t('branchMove.p_bookings', { count: st.bookings })}</li>}
+                {st && st.returns > 0 && <li>{t('branchMove.p_returns', { count: st.returns })}</li>}
+                {st && st.payments_on_account > 0 && <li>{t('branchMove.p_payments', { count: st.payments_on_account, amount: fmtMoney(Number(st.payments_on_account_amount)) })}</li>}
+                {st && st.invoices > 0 && <li>{t('branchMove.p_invoices', { count: st.invoices })}</li>}
+                {st && st.stock_rows > 0 && <li>{t('branchMove.p_stock', { count: st.stock_rows })}</li>}
+                {(!st || (st.orders + st.bookings + st.returns + st.payments_on_account + st.invoices + st.stock_rows) === 0) && (
+                  <li>{t('branchMove.p_nothingStays')}</li>
+                )}
               </ul>
             </div>
           </div>

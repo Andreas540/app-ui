@@ -115,7 +115,27 @@ export const handler = withErrorLogging('branch_move', async (event) => {
   } catch (e) {
     return cors(400, { error: String(e?.message || e) })
   }
-  if (body.action === 'preview') return cors(200, { counts, scheduled, today })
+  if (body.action === 'preview') {
+    // What stays: everything the customer has outside the receiving branch, less
+    // what this choice moves, kind by kind, so both sides of the preview list the
+    // same things.
+    const [all] = await sql`
+      SELECT branch_move_customer(${TENANT_ID}::uuid, ${body.id}::uuid, ${body.to_branch}::uuid,
+                                  'all', NULL, false, false) AS counts`
+    const a = all.counts
+    const staying = {
+      orders: a.orders - counts.orders,
+      orders_revenue: Number(a.orders_revenue) - Number(counts.orders_revenue),
+      bookings: a.bookings - counts.bookings,
+      returns: a.returns - counts.returns,
+      payments_on_account: a.payments_on_account - counts.payments_on_account,
+      payments_on_account_amount: Number(a.payments_on_account_amount) - Number(counts.payments_on_account_amount),
+      invoices: a.invoices - counts.invoices,
+      // Deliveries of orders that stay, plus those of moved orders when not moved.
+      stock_rows: a.stock_rows - counts.stock_rows + (stock ? 0 : counts.stock_rows),
+    }
+    return cors(200, { counts, staying, scheduled, today })
+  }
 
   const who = await sql`SELECT name FROM users WHERE id = ${authz.userId}::uuid`.catch(() => [])
   const byName = authz.role === 'super_admin' ? 'SuperAdmin' : (who[0]?.name ?? null)
