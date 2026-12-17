@@ -1,6 +1,7 @@
 // netlify/functions/suppliers.mjs
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 function json(statusCode, bodyObj) {
   return {
@@ -44,6 +45,8 @@ export const handler = async (event) => {
 
       const url = new URL(event.rawUrl || `http://x${event.path}${event.rawQuery ? '?' + event.rawQuery : ''}`)
       const q = (url.searchParams.get('q') || '').trim().toLowerCase()
+      // Suppliers are shared; what is owed counts the branches in view only.
+      const ids = await branchesInView(sql, authz, event)
 
       const rows = await sql/*sql*/`
         select
@@ -56,13 +59,13 @@ export const handler = async (event) => {
                 select sum(ois.qty * ois.product_cost + ois.qty * ois.shipping_cost)
                 from orders_suppliers os
                 join order_items_suppliers ois on ois.order_id = os.id
-                where os.supplier_id = s.id and os.tenant_id = ${tenantId}
+                where os.supplier_id = s.id and os.tenant_id = ${tenantId} and ${branchIn(sql, ids, 'os.branch_id')}
               ), 0
             ) - coalesce(
               (
                 select sum(amount)
                 from supplier_payments
-                where supplier_id = s.id and tenant_id = ${tenantId}
+                where supplier_id = s.id and tenant_id = ${tenantId} and ${branchIn(sql, ids, 'branch_id')}
               ), 0
             )
           )::numeric(12,2) as owed_to_supplier

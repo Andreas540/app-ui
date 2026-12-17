@@ -1,5 +1,6 @@
 // netlify/functions/partner.mjs
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -35,21 +36,25 @@ async function getPartner(event) {
     if (partnerRow.length === 0) return cors(404, { error: 'Partner not found' });
     const partner = partnerRow[0];
 
+    // Partners are shared; their money is per branch. Everything below counts only
+    // the branches in view (null = all, exactly as before).
+    const ids = await branchesInView(sql, authz, event);
+
     // Totals for this partner
     const totals = await sql`
       SELECT
         (SELECT COALESCE(SUM(op.amount), 0)
            FROM order_partners op
-          WHERE op.partner_id = ${id}) AS total_owed,
+          WHERE op.partner_id = ${id} AND ${branchIn(sql, ids, 'op.branch_id')}) AS total_owed,
         (SELECT COALESCE(SUM(pp.amount), 0)
            FROM partner_payments pp
           WHERE pp.tenant_id = ${TENANT_ID}
-            AND pp.partner_id = ${id}) AS total_paid,
+            AND pp.partner_id = ${id} AND ${branchIn(sql, ids, 'pp.branch_id')}) AS total_paid,
         (SELECT COALESCE(SUM(rpa.amount_reversed), 0)
            FROM return_partner_adjustments rpa
            JOIN returns r ON r.id = rpa.return_id
           WHERE rpa.partner_id = ${id}
-            AND r.tenant_id = ${TENANT_ID}) AS total_reversals
+            AND r.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'r.branch_id')}) AS total_reversals
     `;
     const totalOwed = Number(totals[0].total_owed);
     const totalPaid = Number(totals[0].total_paid);
@@ -71,7 +76,8 @@ async function getPartner(event) {
            FROM partner_to_partner_debt_payments 
            WHERE tenant_id = ${TENANT_ID}
              AND from_partner_id = c.partner_id 
-             AND to_partner_id = ${id}), 
+             AND to_partner_id = ${id}
+             AND ${branchIn(sql, ids, 'branch_id')}), 
           0
         ) as total_paid
       FROM order_partners op
@@ -79,7 +85,7 @@ async function getPartner(event) {
       JOIN customers c ON c.id = o.customer_id
       LEFT JOIN partners p ON p.id = c.partner_id
       WHERE op.partner_id = ${id}
-        AND o.tenant_id = ${TENANT_ID}
+        AND o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
         AND c.partner_id IS NOT NULL
       GROUP BY c.partner_id, p.name
       HAVING SUM(op.from_customer_amount) > 0
@@ -102,7 +108,8 @@ async function getPartner(event) {
            FROM partner_to_partner_debt_payments 
            WHERE tenant_id = ${TENANT_ID}
              AND from_partner_id = ${id}
-             AND to_partner_id = op.partner_id), 
+             AND to_partner_id = op.partner_id
+             AND ${branchIn(sql, ids, 'branch_id')}), 
           0
         ) as total_paid
       FROM order_partners op
@@ -110,7 +117,7 @@ async function getPartner(event) {
       JOIN customers c ON c.id = o.customer_id
       LEFT JOIN partners p ON p.id = op.partner_id
       WHERE c.partner_id = ${id}
-        AND c.tenant_id = ${TENANT_ID}
+        AND c.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
       GROUP BY op.partner_id, p.name
       HAVING SUM(op.from_customer_amount) > 0
     `;
@@ -158,7 +165,7 @@ async function getPartner(event) {
           AND op2.partner_id = ${id}
       ) pa ON TRUE
       WHERE op.partner_id = ${id}
-        AND o.tenant_id = ${TENANT_ID}
+        AND o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
       GROUP BY
         o.id, o.order_no, o.order_date, c.name,
         fl.product_name, fl.qty, fl.unit_price,
@@ -172,7 +179,7 @@ async function getPartner(event) {
              pp.order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref
       FROM partner_payments pp
       LEFT JOIN orders o ON o.id = pp.order_id
-      WHERE pp.tenant_id = ${TENANT_ID}
+      WHERE pp.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'pp.branch_id')}
         AND pp.partner_id = ${id}
       -- No limit: Partner Detail's Show all and its printout need every payment
       -- (orders above are not limited either).

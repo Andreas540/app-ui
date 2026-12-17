@@ -1,6 +1,6 @@
 // netlify/functions/partners.mjs
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchInView } from './utils/scope.mjs'
+import { branchInView, branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -26,6 +26,10 @@ async function listPartners(event) {
     const q = (event.queryStringParameters?.q || '').trim();
     const like = q ? `%${q.toLowerCase()}%` : null;
 
+    // Partners are shared: every branch lists them all. What is owed counts only the
+    // branches in view (their orders' partner shares and their payments).
+    const ids = await branchesInView(sql, authz, event);
+
     const rows = await sql`
       SELECT
         p.id,
@@ -45,12 +49,12 @@ async function listPartners(event) {
           (
             (SELECT COALESCE(SUM(op.amount), 0)
                FROM order_partners op
-              WHERE op.partner_id = p.id)
+              WHERE op.partner_id = p.id AND ${branchIn(sql, ids, 'op.branch_id')})
             -
             (SELECT COALESCE(SUM(pp.amount), 0)
                FROM partner_payments pp
               WHERE pp.tenant_id = ${TENANT_ID}
-                AND pp.partner_id = p.id)
+                AND pp.partner_id = p.id AND ${branchIn(sql, ids, 'pp.branch_id')})
           ) AS total_owed
       ) t ON TRUE
       WHERE p.tenant_id = ${TENANT_ID}

@@ -1,6 +1,7 @@
 // netlify/functions/supplier.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
@@ -36,18 +37,22 @@ async function getSupplier(event) {
     if (supp.length === 0) return cors(404, { error: 'Not found' })
     const supplier = supp[0]
 
+    // Suppliers are shared; orders, payments and what is owed are per branch: the
+    // branches in view only (null = all, exactly as before).
+    const ids = await branchesInView(sql, authz, event)
+
     // Calculate totals: orders - payments = owed to supplier
     const totals = await sql`
       WITH o AS (
         SELECT COALESCE(SUM(ois.qty * ois.product_cost + ois.qty * ois.shipping_cost),0)::numeric(12,2) AS total_orders
         FROM orders_suppliers os
         JOIN order_items_suppliers ois ON ois.order_id = os.id
-        WHERE os.tenant_id = ${TENANT_ID} AND os.supplier_id = ${id}
+        WHERE os.tenant_id = ${TENANT_ID} AND os.supplier_id = ${id} AND ${branchIn(sql, ids, 'os.branch_id')}
       ),
       p AS (
         SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total_payments
         FROM supplier_payments
-        WHERE tenant_id = ${TENANT_ID} AND supplier_id = ${id}
+        WHERE tenant_id = ${TENANT_ID} AND supplier_id = ${id} AND ${branchIn(sql, ids, 'branch_id')}
       )
       SELECT 
         o.total_orders,
@@ -79,7 +84,7 @@ async function getSupplier(event) {
         COALESCE(SUM(ois.qty_received), 0)   AS agg_received
       FROM orders_suppliers os
       LEFT JOIN order_items_suppliers ois ON ois.order_id = os.id
-      WHERE os.tenant_id = ${TENANT_ID}
+      WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
         AND os.supplier_id = ${id}
       GROUP BY os.id, os.order_no, os.order_date, os.notes, os.delivered, os.delivery_date, os.received, os.received_date, os.in_customs, os.in_customs_date, os.est_delivery_date, os.tracking_number
       ORDER BY os.order_date DESC, os.order_no DESC
@@ -146,7 +151,7 @@ async function getSupplier(event) {
         os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref
       FROM supplier_payments sp
       LEFT JOIN orders_suppliers os ON os.id = sp.order_id
-      WHERE sp.tenant_id = ${TENANT_ID}
+      WHERE sp.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'sp.branch_id')}
         AND sp.supplier_id = ${id}
       ORDER BY sp.payment_date DESC, sp.created_at DESC
       LIMIT 100

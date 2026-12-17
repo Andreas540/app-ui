@@ -3,7 +3,7 @@
 // Returns booking counts per day for the requested month.
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { tzInView } from './utils/scope.mjs'
+import { tzInView, branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -22,6 +22,7 @@ async function getCalendar(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    const ids = await branchesInView(sql, authz, event) // bookings of the branches in view
 
     const params = event.queryStringParameters || {}
     const month = params.month  // expected: YYYY-MM
@@ -40,7 +41,7 @@ async function getCalendar(event) {
         to_char(start_at AT TIME ZONE ${tenantTz}, 'YYYY-MM-DD') AS day,
         COUNT(*)::int AS count
       FROM bookings
-      WHERE tenant_id = ${TENANT_ID}
+      WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
         AND booking_status NOT IN ('canceled')
         AND start_at >= (${monthStart}::date)
         AND start_at <  (${monthStart}::date + interval '1 month')

@@ -3,7 +3,7 @@
 // Returns bookings for a specific date (includes payment_status on each row).
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { tzInView } from './utils/scope.mjs'
+import { tzInView, branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -22,6 +22,7 @@ async function getDateDetail(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    const ids = await branchesInView(sql, authz, event) // bookings of the branches in view
 
     const params = event.queryStringParameters || {}
     const date = params.date  // expected: YYYY-MM-DD
@@ -44,7 +45,7 @@ async function getDateDetail(event) {
       FROM bookings b
       LEFT JOIN customers c ON c.id = b.customer_id
       LEFT JOIN services  s ON s.id = b.service_id
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND b.booking_status NOT IN ('canceled')
         AND (b.start_at AT TIME ZONE ${tenantTz})::date = ${date}::date
       ORDER BY b.start_at ASC
