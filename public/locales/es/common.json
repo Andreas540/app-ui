@@ -2667,6 +2667,7 @@
     "pageNoAccessHint": "No tienes esta página en esa sucursal, así que sus datos no se muestran aquí.",
     "noAccessHere": "No tienes acceso a {{page}} para {{names}}.",
     "noAccessHereHint": "Selecciona otra sucursal.",
+    "noAccessAnywhere": "No tienes acceso a {{page}}.",
     "thisPage": "esta página",
     "field": "Sucursal",
     "choose": "Elige sucursal",

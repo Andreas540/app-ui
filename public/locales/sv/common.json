@@ -2667,6 +2667,7 @@
     "pageNoAccessHint": "Du har inte den här sidan i den filialen, så dess data visas inte här.",
     "noAccessHere": "Du har inte tillgång till {{page}} för {{names}}.",
     "noAccessHereHint": "Välj en annan filial.",
+    "noAccessAnywhere": "Du har inte tillgång till {{page}}.",
     "thisPage": "den här sidan",
     "field": "Filial",
     "choose": "Välj filial",

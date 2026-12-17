@@ -2656,6 +2656,7 @@
     "pageNoAccessHint": "You don't have this page in that branch, so its data is left out here.",
     "noAccessHere": "You don't have access to {{page}} for {{names}}.",
     "noAccessHereHint": "Select a different branch.",
+    "noAccessAnywhere": "You don't have access to {{page}}.",
     "thisPage": "this page",
     "field": "Branch",
     "choose": "Choose branch",
