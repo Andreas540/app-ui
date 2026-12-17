@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/108_cash_edit_off_by_default.sql` — Cash "Edit & delete" starts unticked for new users (default false); existing users unchanged. No code change. Not yet applied to staging.
+- (none)
 
 **Applied to production:**
-- Believed current through `db/107_audit_checks.sql` (db/108 pending).
+- Believed current through `db/108_cash_edit_off_by_default.sql`.
+- `db/108_cash_edit_off_by_default.sql` — applied 2026-12-17 to staging and production (no code change); Andreas pasted the check: column_default false on both.
 - `db/107_audit_checks.sql` — applied 2026-12-17 before merge; Andreas pasted the check: checks 83, with_problems 0, broken 0 (production data clean on all cross-account and branch checks).
 - `db/106_restore_tenants_booking_slug.sql` — applied 2026-12-16 (no code change) so the Power BI model "BLV reports" refreshes again; Andreas pasted the check: column_back 1. Do not drop `tenants.booking_slug` without updating Power BI first.
 - `db/105_order_prefix.sql` — applied 2026-12-16 before merge (PR #68); Andreas pasted the check: plain 12, plain_supply 3, prefix_column 1.
