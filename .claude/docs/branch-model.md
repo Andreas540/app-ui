@@ -101,6 +101,17 @@ Keeping them independent is what stops the admin screen becoming a grid of every
 
 A user with no rows in `user_branches`, or an account-level role, spans all branches. A user with one row is scoped to that branch.
 
+### Feature access per branch (built 2026-12-17)
+
+Needed for the BLV JERSEY merge, so its users keep exactly their Jersey features. A person's branch row can carry their own features for that branch (`user_branches.features`, db/111); empty means the same as their account features, which is every row until an admin sets one. Account Admins span every branch with one set.
+
+- **Menu:** a page shows if the person has it in at least one of their branches (login/verify send the union, and each branch's list).
+- **Pages:** with several branches selected, a page asks only for the branches where the person has it (`branchesForPage`, src/lib/branchView.ts). The selector names any selected branch left out ("Not shown here: Jersey"). The Branch field on create forms offers the same branches.
+- **Server:** endpoints that serve one area (cash, time, employees, production, stock, reports, bookings lists; `utils/endpoint-features.mjs`) return data only from branches where the person has one of that area's pages. Shared endpoints (customers, orders, payments, partners, suppliers, search) keep branch access only. Account-level features are still not checked on the server at all; that is a separate hardening item.
+- **Tenant Admin:** Manage permissions has "Features for: The whole account / <branch>" for someone who works in some branches, with "Same as the account features" per branch. Saving branch access keeps each kept branch's features.
+
+**Decided 2026-12-17 (Andreas):** a BLV JERSEY Account Admin becomes **branch admin of Jersey** at the account merge, not Account Admin of the merged account, so today's boundaries hold.
+
 ### A branch-only admin
 
 This works and falls out of the model: one row in `user_branches` with `role = 'admin'`. That person administers their own branch and sees only their own branch's data. It does require the admin settings to be split into two tiers, which the next section covers — without that split there is nothing for a branch admin to administer.

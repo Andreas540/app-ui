@@ -65,8 +65,31 @@ export function validTimezone(tz) {
  */
 export async function loadViewableBranches(sql, { tenantId, userId, all = false }) {
   if (!tenantId) return []
-  const rows = await sql`
+  const rows = await viewableRows(sql, { tenantId, userId, all, withFeatures: true })
+    .catch(() => viewableRows(sql, { tenantId, userId, all, withFeatures: false })) // before db/111
+    .catch(() => [])
+  return rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
+    timezone: r.default_timezone || null,
+    // This user is that branch's admin (user_branches role 'admin'). Account
+    // admins are not marked: they administer everything anyway.
+    admin: r.is_admin === true,
+    // This person's own features in that branch (db/111), null = their account
+    // features. Turned into effective features by withBranchFeatures (user-features.mjs).
+    ownFeatures: Array.isArray(r.own_features) ? r.own_features : null,
+  }))
+}
+
+function viewableRows(sql, { tenantId, userId, all, withFeatures }) {
+  const own = withFeatures
+    ? sql`(SELECT ub.features FROM user_branches ub
+            WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid AND ub.branch_id = b.id)`
+    : sql`NULL::jsonb`
+  return sql`
     SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode, b.default_timezone,
+           ${own} AS own_features,
            EXISTS (SELECT 1 FROM user_branches ub
                     WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid
                       AND ub.branch_id = b.id AND ub.role = 'admin') AS is_admin
@@ -84,16 +107,7 @@ export async function loadViewableBranches(sql, { tenantId, userId, all = false 
                        AND ub.branch_id = b.id)
        )
      ORDER BY b.created_at, b.name
-  `.catch(() => [])
-  return rows.map(r => ({
-    id: r.id,
-    name: r.name,
-    theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
-    timezone: r.default_timezone || null,
-    // This user is that branch's admin (user_branches role 'admin'). Account
-    // admins are not marked: they administer everything anyway.
-    admin: r.is_admin === true,
-  }))
+  `
 }
 
 /**

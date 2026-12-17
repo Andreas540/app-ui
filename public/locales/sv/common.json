@@ -1577,6 +1577,13 @@
     "permissionsLabel": "Behörigheter",
     "selectAll": "Välj alla",
     "clearAll": "Rensa alla",
+    "branchFeatures": {
+      "editing": "Funktioner för",
+      "account": "Hela kontot",
+      "same": "Samma som kontots funktioner",
+      "accountHelp": "Gäller i varje filial som inte har egna funktioner.",
+      "branchHelp": "Det den här personen får i den här filialen. Med rutan ikryssad gäller kontots funktioner."
+    },
     "managePermissionsTitle": "Hantera behörigheter: {{name}}",
     "featureSelectHelp": "Välj vilka funktioner den här användaren kan komma åt. Bara funktioner som är aktiverade för din organisation är tillgängliga.",
     "savePermissions": "Spara behörigheter",
@@ -2633,6 +2640,8 @@
     "only": "Bara",
     "pageNotFiltered": "Den här sidan visar alla filialer",
     "pageNotFilteredHint": "Den här sidan filtrerar inte på filial ännu, så den visar fortfarande alla filialers data.",
+    "pageNoAccess": "Visas inte här: {{names}}",
+    "pageNoAccessHint": "Du har inte den här sidan i den filialen, så dess data visas inte här.",
     "field": "Filial",
     "choose": "Välj filial",
     "customersBranch": "{{name}} (kundens filial)",

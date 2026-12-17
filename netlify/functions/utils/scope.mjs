@@ -19,6 +19,8 @@
 // returns exactly what it returns today.
 
 import { resolveAuthz } from './auth.mjs'
+import { effectiveFeaturesFor } from './user-features.mjs'
+import { ENDPOINT_FEATURES, endpointOf } from './endpoint-features.mjs'
 
 /** Roles that span the whole account whatever user_branches says. */
 const ACCOUNT_ROLES = new Set(['tenant_admin', 'super_admin'])
@@ -29,13 +31,31 @@ const ACCOUNT_ROLES = new Set(['tenant_admin', 'super_admin'])
  * A failed read (db/95 not applied yet) means no rows, which is every branch:
  * the same answer as before branch access existed.
  */
-export async function loadBranchIds(sql, { tenantId, userId, role }) {
+export async function loadBranchIds(sql, { tenantId, userId, role }, event = null) {
   if (ACCOUNT_ROLES.has(role) || !userId) return null
   const rows = await sql`
+    SELECT ub.branch_id, ub.features AS own, tm.features AS mine, t.features AS account
+      FROM user_branches ub
+      LEFT JOIN tenant_memberships tm ON tm.tenant_id = ub.tenant_id AND tm.user_id = ub.user_id
+      LEFT JOIN tenants t ON t.id = ub.tenant_id
+     WHERE ub.tenant_id = ${tenantId}::uuid AND ub.user_id = ${userId}::uuid
+  `.catch(() => sql`
     SELECT branch_id FROM user_branches
      WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
-  `.catch(() => [])
-  return rows.length ? rows.map(r => String(r.branch_id)) : null
+  `.catch(() => [])) // before db/111: branch access only
+  if (!rows.length) return null
+  const ids = rows.map(r => String(r.branch_id))
+
+  // Feature access per branch (db/111): an endpoint that serves one area returns
+  // data only from the branches where this person has one of its pages. Only for
+  // someone with features of their own on a branch; otherwise every branch has the
+  // same (account) features and nothing narrows.
+  const pages = ENDPOINT_FEATURES[endpointOf(event)]
+  if (!pages || !rows.some(r => Array.isArray(r.own))) return ids
+  return rows
+    .filter(r => effectiveFeaturesFor(r.account, Array.isArray(r.own) ? r.own : r.mine, role)
+      .some(f => pages.includes(f)))
+    .map(r => String(r.branch_id))
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,6 +70,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function narrowToSelection(branchIds, event) {
   const h = event?.headers || {}
   const raw = h['x-active-branches'] || h['X-Active-Branches'] || ''
+  // 'none': the page is not one the person has in any selected branch (feature
+  // access per branch, src/lib/branchView.ts branchesForPage).
+  if (String(raw).trim() === 'none') return []
   const picked = [...new Set(String(raw).split(',').map(x => x.trim()).filter(x => UUID_RE.test(x)))]
   if (picked.length === 0) return branchIds
   const allowed = branchIds === null ? picked : picked.filter(id => branchIds.includes(id))
@@ -69,7 +92,7 @@ export async function branchInView(sql, authz, event) {
     tenantId: authz.tenantId,
     userId: authz.actingUserId || authz.userId,
     role: authz.role,
-  })
+  }, event)
   const ids = narrowToSelection(access, event)
   if (ids) return ids.length === 1 ? ids[0] : null
   // Every branch: in view as one only if the account has just one.
@@ -106,7 +129,7 @@ export async function branchForCreate(sql, authz, event, given) {
       tenantId: authz.tenantId,
       userId: authz.actingUserId || authz.userId,
       role: authz.role,
-    })
+    }, event)
     if (!b || (access && !access.includes(b.id))) return { error: 'BRANCH_NOT_ALLOWED', status: 403 }
     return { branchId: b.id }
   }
@@ -167,7 +190,7 @@ export async function customerPaymentBranches(sql, authz, event, customerId) {
     tenantId: authz.tenantId,
     userId: authz.actingUserId || authz.userId,
     role: authz.role,
-  })
+  }, event)
   const options = access ? rows.filter(r => access.includes(r.id)) : rows
   const ids = options.map(o => o.id)
   const inView = await branchInView(sql, authz, event)
@@ -225,7 +248,7 @@ export async function branchesInView(sql, authz, event) {
     tenantId: authz.tenantId,
     userId: authz.actingUserId || authz.userId,
     role: authz.role,
-  })
+  }, event)
   return narrowToSelection(access, event)
 }
 
@@ -291,7 +314,7 @@ export async function resolveScope({ sql, event }) {
     tenantId: authz.tenantId,
     userId: authz.actingUserId || authz.userId,
     role: authz.role,
-  })
+  }, event)
   const branchIds = narrowToSelection(access, event)
   return { authz, tenantId: authz.tenantId, branchIds }
 }

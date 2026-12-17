@@ -1577,6 +1577,13 @@
     "permissionsLabel": "Permisos",
     "selectAll": "Seleccionar Todo",
     "clearAll": "Limpiar Todo",
+    "branchFeatures": {
+      "editing": "Funciones para",
+      "account": "Toda la cuenta",
+      "same": "Igual que las funciones de la cuenta",
+      "accountHelp": "Se usan en cada sucursal que no tiene funciones propias.",
+      "branchHelp": "Lo que esta persona tiene en esta sucursal. Con la casilla marcada se aplican las funciones de la cuenta."
+    },
     "managePermissionsTitle": "Gestionar Permisos: {{name}}",
     "featureSelectHelp": "Selecciona qué funciones puede acceder este usuario. Solo las funciones habilitadas para tu organización están disponibles.",
     "savePermissions": "Guardar Permisos",
@@ -2633,6 +2640,8 @@
     "only": "Solo",
     "pageNotFiltered": "Esta página muestra todas las sucursales",
     "pageNotFilteredHint": "Esta página aún no filtra por sucursal, así que sigue mostrando los datos de todas las sucursales.",
+    "pageNoAccess": "No se muestra aquí: {{names}}",
+    "pageNoAccessHint": "No tienes esta página en esa sucursal, así que sus datos no se muestran aquí.",
     "field": "Sucursal",
     "choose": "Elige sucursal",
     "customersBranch": "{{name}} (sucursal del cliente)",

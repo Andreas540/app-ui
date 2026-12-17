@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { applyTheme, getMode, getSkin } from '../lib/theme'
 import {
-  BRANCH_AWARE_PATHS, BRANCH_VIEW_EVENT,
+  BRANCH_AWARE_PATHS, BRANCH_VIEW_EVENT, branchesHiddenOnPage,
   getSelectedBranchIds, getViewableBranches, setSelectedBranchIds,
 } from '../lib/branchView'
 
@@ -65,6 +65,8 @@ export default function BranchBar({ onChange }: { onChange: () => void }) {
       : t('branchView.count', { count: inView.length })
   const pageIgnoresSelection = !!selected
     && !BRANCH_AWARE_PATHS.some(p => matchPath({ path: p, end: true }, location.pathname))
+  // Feature access per branch: selected branches where this person lacks the page.
+  const hiddenHere = branchesHiddenOnPage(location.pathname)
 
   return (
     <div className="branch-bar no-print" ref={ref}>
@@ -83,6 +85,12 @@ export default function BranchBar({ onChange }: { onChange: () => void }) {
       {pageIgnoresSelection && (
         <span className="branch-bar__note" title={t('branchView.pageNotFilteredHint')}>
           {t('branchView.pageNotFiltered')}
+        </span>
+      )}
+
+      {hiddenHere.length > 0 && (
+        <span className="branch-bar__note" title={t('branchView.pageNoAccessHint')}>
+          {t('branchView.pageNoAccess', { names: hiddenHere.map(b => b.name).join(', ') })}
         </span>
       )}
 

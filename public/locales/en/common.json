@@ -1577,6 +1577,13 @@
     "permissionsLabel": "Permissions",
     "selectAll": "Select All",
     "clearAll": "Clear All",
+    "branchFeatures": {
+      "editing": "Features for",
+      "account": "The whole account",
+      "same": "Same as the account features",
+      "accountHelp": "Used in every branch that has no features of its own.",
+      "branchHelp": "What this person gets in this branch. With the box ticked, the account features apply."
+    },
     "managePermissionsTitle": "Manage Permissions: {{name}}",
     "featureSelectHelp": "Select which features this user can access. Only features enabled for your tenant are available.",
     "savePermissions": "Save Permissions",
@@ -2622,6 +2629,8 @@
     "only": "Only",
     "pageNotFiltered": "This page shows all branches",
     "pageNotFilteredHint": "This page doesn't filter by branch yet, so it still shows every branch's data.",
+    "pageNoAccess": "Not shown here: {{names}}",
+    "pageNoAccessHint": "You don't have this page in that branch, so its data is left out here.",
     "field": "Branch",
     "choose": "Choose branch",
     "customersBranch": "{{name}} (customer's branch)",

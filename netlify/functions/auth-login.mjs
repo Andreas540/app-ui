@@ -1,5 +1,5 @@
 // netlify/functions/auth-login.mjs
-import { effectiveFeaturesFor } from './utils/user-features.mjs'
+import { effectiveFeaturesFor, withBranchFeatures } from './utils/user-features.mjs'
 import { checkMaintenance } from './utils/maintenance.mjs'
 import bcrypt from 'bcryptjs'
 import { signToken } from './utils/jwt.mjs'
@@ -252,7 +252,11 @@ async function handleLogin(event) {
 
     console.log('Primary tenant:', primaryMembership.tenant_name)
 
-    const branches = await loadViewableBranches(sql, { tenantId: primaryMembership.tenant_id, userId: user.id })
+    // Features per branch (db/111): each branch's, and overall the union over them.
+    const { branches, features: branchAwareFeatures } = withBranchFeatures({
+      branches: await loadViewableBranches(sql, { tenantId: primaryMembership.tenant_id, userId: user.id }),
+      tenantFeatures, role: primaryMembership.role, accountFeatures: effectiveFeatures,
+    })
 
     // Generate JWT token (identity only - tenant comes from DB memberships)
     const token = signToken({ userId: user.id, email: user.email })
@@ -269,7 +273,7 @@ async function handleLogin(event) {
         tenantName: primaryMembership.tenant_name,
         businessType: primaryMembership.business_type,
         businessTypeConfig: primaryMembership.business_type_config || {},
-        features: effectiveFeatures,
+        features: branchAwareFeatures,
         preferred_language: user.preferred_language,
         preferred_locale: user.preferred_locale,
         preferred_currency: user.preferred_currency,
