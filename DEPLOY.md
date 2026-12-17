@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/109_branch_report_functions.sql` — `costs_all_for`, `revenue_profit_surplus_for`, `customer_product_monthly_for`: per-branch copies of the report views (the views are unchanged; Power BI reads them). Additive. The app calls them only while a narrower branch selection is active, so with one branch nothing depends on them; still run before the code. Not yet applied to staging.
+- `db/109_branch_report_functions.sql` — `costs_all_for`, `revenue_profit_surplus_for`, `customer_product_monthly_for`: per-branch copies of the report views (the views are unchanged; Power BI reads them). Additive. The app calls them only while a narrower branch selection is active, so with one branch nothing depends on them; still run before the code. Applied to staging 2026-12-17 (check: rps_diff 0, cpm_diff 0 on real data).
 
 **Applied to production:**
 - Believed current through `db/108_cash_edit_off_by_default.sql`.
