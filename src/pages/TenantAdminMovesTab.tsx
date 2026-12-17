@@ -10,7 +10,7 @@ import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import BranchMovePanel from '../components/BranchMovePanel'
 
-interface CustomerRow { id: string; name: string; branch_id: string | null; branch_name: string | null }
+interface CustomerRow { id: string; name: string; branch_id: string | null; branch_name: string | null; active?: boolean }
 interface RecentMove {
   id: string; entity: string; entity_name: string | null; mode: 'all' | 'none' | 'date'; from_date: string | null
   status: string; error: string | null; created_by_name: string | null; created_at: string
@@ -26,44 +26,64 @@ async function get(query: string) {
 
 export default function TenantAdminMovesTab() {
   const { t } = useTranslation()
+  const [entity, setEntity] = useState<'customer' | 'employee'>('customer')
   const [customers, setCustomers] = useState<CustomerRow[]>([])
+  const [employees, setEmployees] = useState<CustomerRow[]>([])
   const [recent, setRecent] = useState<RecentMove[]>([])
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [panelKey, setPanelKey] = useState(0)
 
   async function load() {
-    const [c, r] = await Promise.all([get('?list=customers').catch(() => ({})), get('?list=recent').catch(() => ({}))])
+    const [c, e, r] = await Promise.all([
+      get('?list=customers').catch(() => ({})), get('?list=employees').catch(() => ({})), get('?list=recent').catch(() => ({})),
+    ])
     setCustomers(c.customers || [])
+    setEmployees(e.employees || [])
     setRecent(r.moves || [])
   }
   useEffect(() => { load() }, [])
 
+  const list = entity === 'employee' ? employees : customers
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return q ? customers.filter(c => c.name.toLowerCase().includes(q)) : customers
-  }, [customers, search])
-  const selected = customers.find(c => c.id === selectedId) ?? null
+    return q ? list.filter(c => c.name.toLowerCase().includes(q)) : list
+  }, [list, search])
+  const selected = list.find(c => c.id === selectedId) ?? null
 
   return (
     <div className="branch-moves-tab">
       <p className="helper" style={{ marginTop: 0 }}>{t('branchMove.tabDesc')}</p>
 
+      <div className="seg-bar" style={{ marginBottom: 12 }}>
+        {(['customer', 'employee'] as const).map(k => (
+          <button key={k} type="button" className={entity === k ? 'seg active' : 'seg'}
+            onClick={() => { setEntity(k); setSelectedId(''); setSearch('') }}>
+            {t(k === 'customer' ? 'branchMove.customers' : 'branchMove.employees')}
+          </button>
+        ))}
+      </div>
+
       <div className="branch-move__field" style={{ maxWidth: 620 }}>
-        <span>{t('branchMove.customer')}</span>
+        <span>{t(entity === 'customer' ? 'branchMove.customer' : 'branchMove.employee')}</span>
         <input value={search} placeholder={t('branchMove.searchCustomer')} onChange={e => setSearch(e.target.value)} />
         <select value={selectedId} onChange={e => { setSelectedId(e.target.value); setPanelKey(k => k + 1) }}>
-          <option value="">{t('branchMove.chooseCustomer', { count: matches.length })}</option>
-          {matches.map(c => <option key={c.id} value={c.id}>{c.name} · {c.branch_name ?? '—'}</option>)}
+          <option value="">{t(entity === 'customer' ? 'branchMove.chooseCustomer' : 'branchMove.chooseEmployee', { count: matches.length })}</option>
+          {matches.map(c => (
+            <option key={c.id} value={c.id}>
+              {c.name} · {c.branch_name ?? '—'}{c.active === false ? ` (${t('branchMove.inactive')})` : ''}
+            </option>
+          ))}
         </select>
       </div>
 
       {selected && (
         <div style={{ marginTop: 16 }}>
           <BranchMovePanel
-            key={panelKey}
-            customerId={selected.id}
-            customerName={selected.name}
+            key={`${entity}-${panelKey}`}
+            entity={entity}
+            id={selected.id}
+            name={selected.name}
             currentBranchId={selected.branch_id}
             onClose={() => setSelectedId('')}
             onMoved={async () => { await load(); setPanelKey(k => k + 1) }}

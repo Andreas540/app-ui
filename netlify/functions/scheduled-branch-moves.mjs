@@ -6,6 +6,7 @@
 // reason and left for an admin, never retried silently.
 
 import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { moveCall } from './utils/branch-move-call.mjs'
 
 export const handler = withErrorLogging('scheduled_branch_moves', async () => {
   const { neon } = await import('@neondatabase/serverless')
@@ -21,11 +22,10 @@ export const handler = withErrorLogging('scheduled_branch_moves', async () => {
      ORDER BY from_date, created_at`
   let done = 0, failed = 0
   for (const m of due) {
-    if (m.entity !== 'customer') continue
+    if (m.entity !== 'customer' && m.entity !== 'employee') continue
     try {
       await sql.transaction([
-        sql`SELECT branch_move_customer(${m.tenant_id}::uuid, ${m.entity_id}::uuid, ${m.to_branch}::uuid,
-                                        ${m.mode}, ${m.from_date}::date, ${m.include_stock}, true)`,
+        sql`SELECT ${moveCall(sql, m.entity, m.tenant_id, m.entity_id, m.to_branch, m.mode, m.from_date, m.include_stock, true)}`,
         sql`UPDATE branch_moves SET status = 'done', applied_at = now()
              WHERE id = ${m.id}::uuid AND status = 'scheduled'`,
       ])

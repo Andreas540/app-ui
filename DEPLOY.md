@@ -175,6 +175,8 @@ files.
 
 **Pending for production:**
 - `db/112_branch_move_customer.sql` — the move tool, part 1: `order_number_history`, `branch_moves`, `branch_check_total()`, `branch_move_customer()`. Additive (new tables and functions); nothing runs until an admin moves a customer. Run before the code. Applied to staging 2026-12-17 (check: true, true, 2, 0).
+- `db/113_payroll_move_safeguard.sql` — the payroll safeguard: `calculate_time_entry_totals` and `recalculate_time_entries_on_salary_change` replaced with their live bodies (read from staging 2026-12-17) plus one guard line, so a branch move or account merge never recalculates recorded hours or pay; `payroll_fingerprint()` proves it. Run its BEFORE check first (both functions plain). Normal saves unchanged. Applied to staging 2026-12-17 (before: false, v, NULL on both; after: 2, 2).
+- `db/114_branch_move_employee.sql` — the move tool, part 2: `branch_move_employee()`. Needs db/112 and db/113. Applied to staging 2026-12-17 (check: 1).
 
 **Applied to production:**
 - Believed current through `db/111_branch_features.sql`.

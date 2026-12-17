@@ -1,7 +1,9 @@
 // src/components/BranchMovePanel.tsx
-// The move tool for a customer, shown in Tenant Admin → Branch moves (branch model, db/112, netlify/functions/branch-move.mjs):
-// to which branch, when (the whole history, from now, or from a date), and whether
-// the stock of the moved orders goes too. A preview from the server shows what
+// The move tool for a customer or an employee, shown in Tenant Admin → Branch moves
+// (branch model, db/112 and db/114, netlify/functions/branch-move.mjs): to which
+// branch, when (the whole history, from now, or from a date), and for a customer
+// whether the stock of the moved orders goes too. An employee's recorded hours and
+// pay never change (db/113). A preview from the server shows what
 // moves and what stays before anything is changed; a date after today is
 // scheduled and applied on that date. Moves are reversible: moving back restores
 // the order numbers.
@@ -15,6 +17,13 @@ import { useCurrency } from '../lib/useCurrency'
 import { DateInput } from './DateInput'
 
 type When = 'all' | 'now' | 'date'
+
+interface EmployeeCounts {
+  from_branch: string | null
+  employee_moves: boolean
+  time_entries: number; hours: number; salary: number; breaks: number; salary_rows: number
+}
+interface EmployeeStaying { time_entries: number; hours: number; salary: number; salary_rows: number }
 
 interface Counts {
   from_branch: string | null
@@ -49,9 +58,10 @@ async function call(method: 'GET' | 'POST', body?: object, query = '') {
   return data
 }
 
-export default function BranchMovePanel({ customerId, customerName, currentBranchId, onClose, onMoved }: {
-  customerId: string
-  customerName: string
+export default function BranchMovePanel({ entity, id, name, currentBranchId, onClose, onMoved }: {
+  entity: 'customer' | 'employee'
+  id: string
+  name: string
   currentBranchId: string | null
   onClose: () => void
   onMoved: () => void
@@ -66,7 +76,7 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
   const [when, setWhen] = useState<When>('all')
   const [fromDate, setFromDate] = useState('')
   const [stock, setStock] = useState(false)
-  const [preview, setPreview] = useState<{ counts: Counts; staying: Staying; scheduled: boolean } | null>(null)
+  const [preview, setPreview] = useState<{ counts: any; staying: any; scheduled: boolean } | null>(null)
   const [previewErr, setPreviewErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [moves, setMoves] = useState<Move[]>([])
@@ -74,16 +84,16 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
   const ready = !!to && (when !== 'date' || !!fromDate)
 
   async function loadMoves() {
-    try { setMoves((await call('GET', undefined, `?entity=customer&id=${customerId}`)).moves || []) } catch { /* history is optional */ }
+    try { setMoves((await call('GET', undefined, `?entity=${entity}&id=${id}`)).moves || []) } catch { /* history is optional */ }
   }
-  useEffect(() => { loadMoves() }, [customerId])
+  useEffect(() => { loadMoves() }, [id])
 
   // The preview follows every choice, so what is shown is what will happen.
   useEffect(() => {
     setPreview(null); setPreviewErr(null)
     if (!ready) return
     let stale = false
-    call('POST', { action: 'preview', entity: 'customer', id: customerId, to_branch: to, when, from_date: fromDate || undefined, include_stock: stock })
+    call('POST', { action: 'preview', entity, id, to_branch: to, when, from_date: fromDate || undefined, include_stock: stock })
       .then(d => { if (!stale) setPreview({ counts: d.counts, staying: d.staying, scheduled: d.scheduled }) })
       .catch(e => { if (!stale) setPreviewErr(e.message) })
     return () => { stale = true }
@@ -92,7 +102,7 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
   async function confirm() {
     setBusy(true)
     try {
-      const d = await call('POST', { action: 'apply', entity: 'customer', id: customerId, to_branch: to, when, from_date: fromDate || undefined, include_stock: stock })
+      const d = await call('POST', { action: 'apply', entity, id, to_branch: to, when, from_date: fromDate || undefined, include_stock: stock })
       alert(d.scheduled ? t('branchMove.scheduledDone', { date: fromDate }) : t('branchMove.done'))
       onMoved()
     } catch (e: any) {
@@ -106,14 +116,18 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
     try { await call('POST', { action: 'cancel', move_id: m.id }); await loadMoves() } catch (e: any) { alert(e?.message) }
   }
 
-  const c = preview?.counts
-  const st = preview?.staying
-  const fromName = nameOf(c?.from_branch ?? currentBranchId)
+  const isEmp = entity === 'employee'
+  const c: Counts | undefined = !isEmp ? preview?.counts : undefined
+  const st: Staying | undefined = !isEmp ? preview?.staying : undefined
+  const ec: EmployeeCounts | undefined = isEmp ? preview?.counts : undefined
+  const es: EmployeeStaying | undefined = isEmp ? preview?.staying : undefined
+  const hrs = (n: number) => (Math.round(Number(n) * 100) / 100).toString()
+  const fromName = nameOf(preview?.counts?.from_branch ?? currentBranchId)
   const toName = nameOf(to)
 
   return (
     <div className="branch-move">
-        <h3 style={{ marginTop: 0 }}>{t('branchMove.title', { name: customerName })}</h3>
+        <h3 style={{ marginTop: 0 }}>{t('branchMove.title', { name })}</h3>
         <p className="helper" style={{ marginTop: 0 }}>{t('branchMove.currently', { branch: nameOf(currentBranchId) })}</p>
 
         <label className="branch-move__field">
@@ -133,17 +147,17 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
               </button>
             ))}
           </div>
-          <span className="helper">{t(`branchMove.when_${when}_help`)}</span>
+          <span className="helper">{t(isEmp ? `branchMove.emp_when_${when}_help` : `branchMove.when_${when}_help`)}</span>
           {when === 'date' && <DateInput value={fromDate} onChange={setFromDate} />}
         </div>
 
-        {when !== 'now' && (
+        {!isEmp && when !== 'now' && (
           <label className="branch-move__check">
             <input type="checkbox" checked={stock} onChange={e => setStock(e.target.checked)} />
             <span>{t('branchMove.stock')}</span>
           </label>
         )}
-        {when !== 'now' && !stock && <p className="helper" style={{ margin: 0 }}>{t('branchMove.stockStays', { branch: fromName })}</p>}
+        {!isEmp && when !== 'now' && !stock && <p className="helper" style={{ margin: 0 }}>{t('branchMove.stockStays', { branch: fromName })}</p>}
 
         {previewErr && <p className="branch-move__error">{previewErr}</p>}
         {c && (
@@ -179,12 +193,34 @@ export default function BranchMovePanel({ customerId, customerName, currentBranc
             </div>
           </div>
         )}
-        {c && <p className="helper" style={{ margin: 0 }}>
-          {preview?.scheduled ? t('branchMove.scheduledNote', { date: fromDate }) + ' ' : ''}{t('branchMove.reversible')}
+        {ec && (
+          <div className="branch-move__preview">
+            <div className="branch-move__col">
+              <strong>{t('branchMove.moves', { branch: toName })}</strong>
+              <ul>
+                {ec.employee_moves && <li>{t('branchMove.p_employee')}</li>}
+                {ec.time_entries > 0 && <li>{t('branchMove.p_shifts', { count: ec.time_entries, hours: hrs(ec.hours), amount: fmtMoney(Number(ec.salary)) })}</li>}
+                {ec.salary_rows > 0 && <li>{t('branchMove.p_salaryRows', { count: ec.salary_rows })}</li>}
+                {!ec.employee_moves && ec.time_entries === 0 && ec.salary_rows === 0 && <li>{t('branchMove.p_nothing')}</li>}
+              </ul>
+            </div>
+            <div className="branch-move__col">
+              <strong>{t('branchMove.stays', { branch: fromName })}</strong>
+              <ul>
+                {es && es.time_entries > 0 && <li>{t('branchMove.p_shifts', { count: es.time_entries, hours: hrs(es.hours), amount: fmtMoney(Number(es.salary)) })}</li>}
+                {es && es.salary_rows > 0 && <li>{t('branchMove.p_salaryRows', { count: es.salary_rows })}</li>}
+                {(!es || es.time_entries + es.salary_rows === 0) && <li>{t('branchMove.p_nothingStays')}</li>}
+              </ul>
+            </div>
+          </div>
+        )}
+        {preview && <p className="helper" style={{ margin: 0 }}>
+          {preview.scheduled ? t('branchMove.scheduledNote', { date: fromDate }) + ' ' : ''}
+          {isEmp ? t('branchMove.empReversible') : t('branchMove.reversible')}
         </p>}
 
         <div className="branch-move__actions">
-          <button className="primary" disabled={!c || busy} onClick={confirm}>
+          <button className="primary" disabled={!preview || busy} onClick={confirm}>
             {busy ? t('saving') : preview?.scheduled ? t('branchMove.schedule') : t('branchMove.confirm')}
           </button>
           <button onClick={onClose}>{t('cancel')}</button>
