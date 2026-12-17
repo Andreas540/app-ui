@@ -88,8 +88,10 @@ export default function BranchBar({ onChange }: { onChange: () => void }) {
         </span>
       )}
 
-      {hiddenHere.length > 0 && (
-        <span className="branch-bar__note" title={t('branchView.pageNoAccessHint')}>
+      {/* Only when some selected branches have the page; with none, App shows a
+          message instead of the page. */}
+      {hiddenHere.length > 0 && hiddenHere.length < inView.length && (
+        <span className="branch-bar__note branch-bar__note--warn" title={t('branchView.pageNoAccessHint')}>
           {t('branchView.pageNoAccess', { names: hiddenHere.map(b => b.name).join(', ') })}
         </span>
       )}
