@@ -4,11 +4,12 @@ import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
 import { TimezoneOptions } from '../lib/timezones'
+import { useAuth } from '../contexts/AuthContext'
 
-// Branch model step 3: the account's branches and who works in which.
+// Branch model: the account's branches and which users have access to which.
 // No access rows = every branch; account admins always span every branch.
-// Adding a branch is not offered here yet: with two branches every save would have
-// to name its branch, and the app does not send one until the later steps.
+// SuperAdmins create branches here (name + order-number prefix; existing branches
+// without a prefix get one at the same time) and delete one while it has no records.
 
 export interface Branch {
   id: string; name: string; overrides: string[]
@@ -35,7 +36,7 @@ async function post(body: object) {
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || String(res.status))
+  if (!res.ok) throw Object.assign(new Error(data.error || String(res.status)), { tables: data.tables })
   return data
 }
 
@@ -64,6 +65,13 @@ export default function TenantAdminBranchesTab() {
   const [savedTz, setSavedTz] = useState<string | null>(null)
   const [savedPrefix, setSavedPrefix] = useState<string | null>(null)
   const [prefixDraft, setPrefixDraft] = useState<Record<string, string>>({})
+  const { verifyAuth } = useAuth()
+  // New branch form
+  const [newOpen, setNewOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newPrefix, setNewPrefix] = useState('')
+  const [existingPrefixes, setExistingPrefixes] = useState<Record<string, string>>({})
+  const [creating, setCreating] = useState(false)
 
   async function load() {
     try {
@@ -85,6 +93,71 @@ export default function TenantAdminBranchesTab() {
   }
 
   useEffect(() => { load() }, [])
+
+  const cleanPrefix = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3)
+  const withoutPrefix = branches.filter(b => !b.orderPrefix)
+  const canCreate = newName.trim() !== '' && newPrefix !== ''
+    && withoutPrefix.every(b => (existingPrefixes[b.id] ?? '') !== '')
+
+  async function createBranch() {
+    setCreating(true)
+    try {
+      await post({ action: 'createBranch', name: newName.trim(), prefix: newPrefix, existing_prefixes: existingPrefixes })
+      setNewName(''); setNewPrefix(''); setExistingPrefixes({}); setNewOpen(false)
+      await load()
+      // The selector and everyone's branch list come from login/verify.
+      await verifyAuth()
+      alert(t('tenantAdmin.branches.created'))
+    } catch (e: any) {
+      const m = String(e?.message || '')
+      alert(m === 'BRANCH_NAME_TAKEN' ? t('tenantAdmin.branches.nameTaken')
+        : m === 'PREFIX_TAKEN' ? t('tenantAdmin.branches.prefixTaken')
+        : m === 'PREFIX_INVALID' ? t('tenantAdmin.branches.prefixInvalid')
+        : m === 'PREFIXES_REQUIRED' ? t('tenantAdmin.branches.prefixesRequired')
+        : t('tenantAdmin.employees.saveFailed'))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  // What a branch still holds, in plain words, from the tables the server names.
+  function recordKinds(tables: string[]): string {
+    const kinds: Array<[string, RegExp]> = [
+      ['supply', /^(orders_suppliers|order_items_suppliers|order_supplier_|purchase_orders|supplier_payments)/],
+      ['orders', /^(orders|order_|returns|invoices)/],
+      ['customers', /^(customers|customer_|tenant_customer|tenant_hidden_customers)/],
+      ['payments', /^(payments|payment_)/],
+      ['bookings', /^(bookings|booking_)/],
+      ['employees', /^(employees|employee_|time_entr|salary_)/],
+      ['stock', /^(warehouse_|inventory_|labor_production|unit_coverage|production_shortages)/],
+      ['money', /^(costs|cash_|partner_|tenant_partner|tenant_hidden_partners)/],
+    ]
+    const found = new Set<string>()
+    for (const tb of tables) {
+      const k = kinds.find(([, re]) => re.test(tb))
+      found.add(k ? k[0] : 'other')
+    }
+    return [...found].map(k => t(`tenantAdmin.branches.kind.${k}`)).join(', ')
+  }
+
+  async function deleteBranch(b: Branch) {
+    const fail = (e: any) => {
+      const m = String(e?.message || '')
+      alert(m === 'BRANCH_HAS_RECORDS' ? t('tenantAdmin.branches.deleteHasRecords', { name: b.name, kinds: recordKinds(e.tables || []) })
+        : m === 'LAST_BRANCH' ? t('tenantAdmin.branches.lastBranch')
+        : t('tenantAdmin.employees.saveFailed'))
+    }
+    // Ask the server first, so the question matches what is on the branch.
+    try {
+      await post({ action: 'deleteBranch', branch_id: b.id, check_only: true })
+    } catch (e) { fail(e); return }
+    if (!confirm(t('tenantAdmin.branches.deleteConfirm', { name: b.name }))) return
+    try {
+      await post({ action: 'deleteBranch', branch_id: b.id })
+      await load()
+      await verifyAuth()
+    } catch (e) { fail(e) }
+  }
 
   async function rename(b: Branch) {
     const name = (names[b.id] ?? '').trim()
@@ -189,9 +262,57 @@ export default function TenantAdminBranchesTab() {
                 {t('save')}
               </button>
               {savedName === b.id && <span className="branch-saved">{t('saved')}</span>}
+              {branches.length > 1 && (
+                <button className="branch-list__delete" onClick={() => deleteBranch(b)}>
+                  {t('tenantAdmin.branches.delete')}
+                </button>
+              )}
             </div>
           )
         })}
+      </div>
+
+      <div className="branch-new">
+        <button type="button" className="branch-new__toggle" onClick={() => setNewOpen(o => !o)}>
+          <span aria-hidden="true">{newOpen ? '▼' : '▶'}</span> {t('tenantAdmin.branches.newTitle')}
+        </button>
+        {newOpen && (
+          <div className="branch-new__form">
+            <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.branches.newDesc')}</p>
+            <label>
+              <span>{t('tenantAdmin.branches.name')}</span>
+              <input value={newName} maxLength={100} onChange={e => setNewName(e.target.value)} />
+            </label>
+            <label>
+              <span>{t('tenantAdmin.branches.newPrefix')}</span>
+              <input
+                className="branch-prefix__input"
+                value={newPrefix}
+                maxLength={3}
+                onChange={e => setNewPrefix(cleanPrefix(e.target.value))}
+              />
+            </label>
+            {withoutPrefix.map(b => (
+              <label key={b.id}>
+                <span>{t('tenantAdmin.branches.existingPrefix', { name: b.name })}</span>
+                <input
+                  className="branch-prefix__input"
+                  value={existingPrefixes[b.id] ?? ''}
+                  maxLength={3}
+                  onChange={e => setExistingPrefixes(prev => ({ ...prev, [b.id]: cleanPrefix(e.target.value) }))}
+                />
+              </label>
+            ))}
+            {withoutPrefix.length > 0 && (
+              <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.branches.existingPrefixHelp')}</p>
+            )}
+            <div>
+              <button className="primary" disabled={!canCreate || creating} onClick={createBranch}>
+                {creating ? t('saving') : t('tenantAdmin.branches.create')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* A branch theme only matters once there is a second branch to differ from. */}

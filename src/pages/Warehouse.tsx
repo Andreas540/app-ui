@@ -15,6 +15,8 @@ import { DateInput } from '../components/DateInput'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
+import { BranchField, useBranchChoice } from '../components/BranchField'
+import { branchErrorKey } from '../lib/branchView'
 
 type OrderRef = { order_id: string; order_no: number; qty: number }
 
@@ -200,9 +202,9 @@ export default function Warehouse() {
       const res = await fetch('/.netlify/functions/inventory-units', {
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
-        body: JSON.stringify({ product_id: productId, serial_number: addForm.serial_number || null, condition: addForm.condition || null, notes: addForm.notes || null, acquired_at: addForm.acquired_at || null }),
+        body: JSON.stringify({ product_id: productId, serial_number: addForm.serial_number || null, condition: addForm.condition || null, notes: addForm.notes || null, acquired_at: addForm.acquired_at || null, branch_id: branch.branchId ?? undefined }),
       })
-      if (!res.ok) { const d = await res.json(); alert(d.error ?? 'Save failed'); return }
+      if (!res.ok) { const d = await res.json(); const key = branchErrorKey(d.error); alert(key ? t(key) : (d.error ?? 'Save failed')); return }
       setAddingForProduct(null)
       setAddForm({ serial_number: '', condition: '', notes: '', acquired_at: '' })
       await refreshUnits(productId)
@@ -256,6 +258,8 @@ export default function Warehouse() {
   const [qtyStr, setQtyStr] = useState('')
   const [date, setDate] = useState<string>(todayYMD(timezone))
   const [flag, setFlag] = useState<'M' | 'P' | 'material'>(isRetail ? 'P' : 'M')
+  // The branch a manual stock entry goes to: first field, shown with several in view.
+  const branch = useBranchChoice()
   const [productCostStr, setProductCostStr] = useState('')
   const [laborCostStr, setLaborCostStr] = useState('')
   const [notes, setNotes] = useState('')
@@ -407,6 +411,7 @@ export default function Warehouse() {
         </div>
 
         {adjustOpen && <>
+        {branch.shown && <div style={{ marginTop: 12 }}><BranchField choice={branch} /></div>}
         {/* Row 1: Stage (M or P) - MOVED TO TOP */}
         <div style={{ marginTop: 12 }}>
           <label style={{ display: 'block', marginBottom: 8 }}>{t('warehouse.stage')}</label>
@@ -610,12 +615,14 @@ export default function Warehouse() {
                     product_cost: productCostToSend,
                     labor_cost: laborCostToSend,
                     notes: notes.trim() || undefined,
+                    branch_id: branch.branchId ?? undefined,
                   }),
                 })
 
                 if (!res.ok) {
                   const errData = await res.json().catch(() => ({}))
-                  throw new Error(errData.error || `Save failed (${res.status})`)
+                  const key = branchErrorKey(errData.error)
+                  throw new Error(key ? t(key, { ns: 'common' }) : (errData.error || `Save failed (${res.status})`))
                 }
 
                 alert(t('warehouse.saved'))

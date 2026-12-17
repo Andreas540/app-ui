@@ -124,8 +124,8 @@ export async function handler(event) {
           const name = (bk.client_name || bk.client?.name || bk.client?.full_name || 'Unknown').trim()
           const phone = bk.client_phone || bk.client?.phone || bk.client?.phone1 || null
           const newCust = await sql`
-            INSERT INTO customers (tenant_id, name, customer_type, phone, sms_consent, sms_consent_at)
-            VALUES (${TENANT_ID}, ${name}, 'Direct', ${phone}, false, null)
+            INSERT INTO customers (tenant_id, branch_id, name, customer_type, phone, sms_consent, sms_consent_at)
+            VALUES (${TENANT_ID}, (SELECT fb.id FROM branches fb WHERE fb.tenant_id = ${TENANT_ID} ORDER BY fb.created_at, fb.id LIMIT 1), ${name}, 'Direct', ${phone}, false, null)
             RETURNING id
           `
           customerId = newCust[0].id
@@ -185,13 +185,13 @@ export async function handler(event) {
       // ── Upsert booking ────────────────────────────────────────────────────
       const bookingRows = await sql`
         INSERT INTO bookings (
-          tenant_id, provider_connection_id, external_provider, external_booking_id,
+          tenant_id, branch_id, provider_connection_id, external_provider, external_booking_id,
           external_status, customer_id, service_id,
           assigned_staff_name, booking_status, payment_status,
           start_at, end_at, participant_count, total_amount, currency,
           notes, raw_payload
         ) VALUES (
-          ${TENANT_ID}, ${conn.id}, ${provider}, ${externalBookingId},
+          ${TENANT_ID}, COALESCE((SELECT bc.branch_id FROM customers bc WHERE bc.id = ${customerId}::uuid), (SELECT fb.id FROM branches fb WHERE fb.tenant_id = ${TENANT_ID} ORDER BY fb.created_at, fb.id LIMIT 1)), ${conn.id}, ${provider}, ${externalBookingId},
           ${bk.status ?? null}, ${customerId}, ${serviceId},
           ${bk.unit_name ?? bk.staff_name ?? null},
           ${bookingStatus}, ${paymentStatus},

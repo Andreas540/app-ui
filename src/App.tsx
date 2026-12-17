@@ -76,7 +76,7 @@ import { useIdleLock, clearIdleLockActivity } from './hooks/useIdleLock'
 import LockOverlay from './components/LockOverlay'
 import TenantSwitcher from './components/TenantSwitcher'
 import BranchBar from './components/BranchBar'
-import { getViewableBranches, branchesForPage, branchesHiddenOnPage, featureForPath } from './lib/branchView'
+import { getViewableBranches, branchesForPage, branchesHiddenOnPage, featureForPath, pageInNoBranch } from './lib/branchView'
 import ProductDetailModal from './components/ProductDetailModal'
 import Contact from './pages/Contact'
 import Messages from './pages/Messages'
@@ -1274,8 +1274,14 @@ function MainApp() {
             const page = labelKey ? t(labelKey) : tc('branchView.thisPage')
             return (
               <div className="card no-branch-access">
-                <p>{tc('branchView.noAccessHere', { page, names })}</p>
-                <p className="helper">{tc('branchView.noAccessHereHint')}</p>
+                {pageInNoBranch(location.pathname) ? (
+                  <p>{tc('branchView.noAccessAnywhere', { page })}</p>
+                ) : (
+                  <>
+                    <p>{tc('branchView.noAccessHere', { page, names })}</p>
+                    <p className="helper">{tc('branchView.noAccessHereHint')}</p>
+                  </>
+                )}
               </div>
             )
           })()}

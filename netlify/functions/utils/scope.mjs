@@ -342,3 +342,18 @@ export function scopeFilter(sql, scope, alias = '', { branch = true } = {}) {
   }
   return sql`${tenant} AND ${col('branch_id')} = ANY(${scope.branchIds}::uuid[])`
 }
+
+/**
+ * The account's first branch (the original one, by creation time). For rows the
+ * database requires a branch on but that do not really belong to one: the shared
+ * partner sort and hide lists, a support message sent while viewing several
+ * branches, and records synced from an outside system with no branch of its own.
+ * Without it the database refuses such rows as soon as an account has a second
+ * branch (branch_default_from_account, db/93). null for an account with none.
+ */
+export async function firstBranchId(sql, tenantId) {
+  const [b] = await sql`
+    SELECT id::text AS id FROM branches WHERE tenant_id = ${tenantId}::uuid
+     ORDER BY created_at, id LIMIT 1`
+  return b?.id ?? null
+}

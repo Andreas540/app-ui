@@ -7,7 +7,7 @@
 // DELETE ?id=<bigint>  — demote (only unsold units; FK blocks units tied to active order lines)
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchesInView, branchIn } from './utils/scope.mjs'
+import { branchesInView, branchIn, branchForCreate } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 export const handler = withErrorLogging('inventory-units', async (event) => {
@@ -85,13 +85,22 @@ async function createUnit(event) {
     return cors(409, { error: 'This product does not have unit tracking enabled.' })
   }
 
+  // A unit received on a supply order takes that order's branch (db/102); one added
+  // by hand takes the form's branch, else the branch in view.
+  let branchId = null
+  if (!supplier_order_id) {
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+    branchId = branch.branchId
+  }
+
   const [unit] = await sql`
     INSERT INTO inventory_units (
-      tenant_id, product_id, serial_number, condition,
+      tenant_id, branch_id, product_id, serial_number, condition,
       listing_status, notes, acquired_at, supplier_order_id
     )
     VALUES (
-      ${TENANT_ID}, ${product_id},
+      ${TENANT_ID}, ${branchId}, ${product_id},
       ${serial_number?.trim() || null},
       ${condition?.trim() || null},
       'Inventory',

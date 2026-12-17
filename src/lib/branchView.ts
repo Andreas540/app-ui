@@ -13,6 +13,7 @@
 // exactly one branch in view uses that branch's own, several use the account's
 // (lib/theme.ts, contexts/LocaleContext.tsx).
 
+import { matchPath } from 'react-router-dom'
 import { AVAILABLE_FEATURES } from './features'
 
 export interface ViewableBranch {
@@ -159,6 +160,9 @@ export function branchesForPage(pathname: string = window.location.pathname): st
   const sel = getSelectedBranchIds()
   const viewable = getViewableBranches()
   if (!viewable.some(b => Array.isArray(b.features))) return sel
+  // Only pages that show branch data. Tenant Admin, Settings, Products, Contact...
+  // follow the role or are personal, never per-branch features.
+  if (!isBranchAwarePath(pathname)) return sel
   const feature = featureForPath(pathname)
   if (!feature) return sel
   const base = sel ?? viewable.map(b => b.id)
@@ -174,4 +178,17 @@ export function branchesHiddenOnPage(pathname: string): ViewableBranch[] {
   if (forPage === null) return []
   const viewable = getViewableBranches()
   return viewable.filter(b => (sel ? sel.includes(b.id) : true) && !forPage.includes(b.id))
+}
+
+/** Does this page's data follow the branch selector (BRANCH_AWARE_PATHS)? */
+export function isBranchAwarePath(pathname: string): boolean {
+  return BRANCH_AWARE_PATHS.some(p => matchPath({ path: p, end: true }, pathname))
+}
+
+/** The person has this page in none of the branches they may view at all. */
+export function pageInNoBranch(pathname: string): boolean {
+  const viewable = getViewableBranches()
+  if (!viewable.some(b => Array.isArray(b.features)) || !isBranchAwarePath(pathname)) return false
+  const feature = featureForPath(pathname)
+  return !!feature && !viewable.some(b => b.features?.includes(feature) ?? true)
 }
