@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz, getUserFromToken } from './utils/auth.mjs'
+import { branchInView, firstBranchId } from './utils/scope.mjs'
 
 const cors = (status, body) => ({
   statusCode: status,
@@ -94,10 +95,14 @@ export const handler = async (event) => {
     if (!topic || !message) return cors(400, { error: 'Missing required fields' })
 
     try {
+      // A support message is not branch data: the branch in view, else the
+      // account's first branch (the database requires one once there are two).
+      const branchId = (await branchInView(sql, authz, event)) ?? (await firstBranchId(sql, authz.tenantId))
       await sql`
-        INSERT INTO contact_messages (tenant_id, user_email, topic, message)
+        INSERT INTO contact_messages (tenant_id, branch_id, user_email, topic, message)
         VALUES (
           ${authz.tenantId}::uuid,
+          ${branchId}::uuid,
           ${user.email},
           ${topic},
           ${message}

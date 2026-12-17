@@ -6,6 +6,7 @@ import {
   overriddenSettings, resolvePageBranch, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
+import { firstBranchId } from './utils/scope.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
 async function ensureBreakSchema(sql) {
@@ -1121,6 +1122,82 @@ if (action === 'toggleUserStatus') {
     // A branch's order-number prefix (db/105): 1-3 capital letters or digits, unique
     // in the account, or null = plain numbers. Shown in front of every order number
     // (M12; supply orders SM3). SuperAdmin only, like adding a branch.
+    // A new branch (SuperAdmin only, for now). Once there are two branches every
+    // branch needs an order-number prefix, so existing branches without one get
+    // theirs in the same transaction (existing_prefixes: { branchId: 'M' }).
+    if (action === 'createBranch') {
+      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      const name = String(body.name ?? '').trim()
+      const prefix = String(body.prefix ?? '').trim().toUpperCase()
+      if (!name || name.length > 100) return cors(400, { error: 'name must be 1-100 characters' })
+      if (!/^[A-Z0-9]{1,3}$/.test(prefix)) return cors(400, { error: 'PREFIX_INVALID' })
+      const given = body.existing_prefixes && typeof body.existing_prefixes === 'object' ? body.existing_prefixes : {}
+      const existing = await sql`
+        SELECT id::text AS id, order_prefix FROM branches WHERE tenant_id = ${tenantId}::uuid`
+      const updates = []
+      for (const b of existing) {
+        if (b.order_prefix) continue
+        const p = String(given[b.id] ?? '').trim().toUpperCase()
+        if (!/^[A-Z0-9]{1,3}$/.test(p)) return cors(409, { error: 'PREFIXES_REQUIRED' })
+        updates.push({ id: b.id, prefix: p })
+      }
+      try {
+        const results = await sql.transaction([
+          ...updates.map(u => sql`
+            UPDATE branches SET order_prefix = ${u.prefix}
+             WHERE id = ${u.id}::uuid AND tenant_id = ${tenantId}::uuid`),
+          sql`INSERT INTO branches (tenant_id, name, order_prefix)
+              VALUES (${tenantId}::uuid, ${name}, ${prefix})
+              RETURNING id::text AS id, name, order_prefix`,
+        ])
+        const created = results[results.length - 1][0]
+        return cors(200, { ok: true, branch: { id: created.id, name: created.name, orderPrefix: created.order_prefix } })
+      } catch (e) {
+        if (e?.code === '23505') {
+          const msg = String(e?.constraint || e?.message || '')
+          return cors(409, { error: msg.includes('name') ? 'BRANCH_NAME_TAKEN' : 'PREFIX_TAKEN' })
+        }
+        throw e
+      }
+    }
+
+    // Delete a branch: only while nothing at all is recorded on it, and never the
+    // account's last branch. Every table with a branch_id column is checked, read
+    // from the database itself so a table added later is not missed. Its access
+    // rows and number counters go with it.
+    if (action === 'deleteBranch') {
+      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const [b] = await sql`
+        SELECT id::text AS id FROM branches WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid`
+      if (!b) return cors(404, { error: 'Branch not found' })
+      const [{ n }] = await sql`SELECT count(*)::int AS n FROM branches WHERE tenant_id = ${tenantId}::uuid`
+      if (n <= 1) return cors(409, { error: 'LAST_BRANCH' })
+      const tables = await sql`
+        SELECT c.table_schema, c.table_name
+          FROM information_schema.columns c
+          JOIN information_schema.tables t
+            ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+         WHERE c.column_name = 'branch_id' AND c.table_schema IN ('public', 'pos')
+           AND c.table_name NOT IN ('user_branches', 'branch_order_counters')`
+      const IDENT = /^[a-z_][a-z0-9_]*$/
+      const used = []
+      for (const t of tables) {
+        if (!IDENT.test(t.table_schema) || !IDENT.test(t.table_name)) continue
+        const [r] = await sql`
+          SELECT EXISTS (SELECT 1 FROM ${sql.unsafe(`"${t.table_schema}"."${t.table_name}"`)}
+                          WHERE branch_id = ${b.id}::uuid) AS used`
+        if (r.used) used.push(t.table_name)
+      }
+      if (used.length) return cors(409, { error: 'BRANCH_HAS_RECORDS', tables: used })
+      await sql.transaction([
+        sql`DELETE FROM user_branches WHERE tenant_id = ${tenantId}::uuid AND branch_id = ${b.id}::uuid`,
+        sql`DELETE FROM branch_order_counters WHERE branch_id = ${b.id}::uuid`,
+        sql`DELETE FROM branches WHERE id = ${b.id}::uuid AND tenant_id = ${tenantId}::uuid`,
+      ])
+      return cors(200, { ok: true })
+    }
+
     if (action === 'setBranchOrderPrefix') {
       if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
@@ -1343,8 +1420,8 @@ if (action === 'toggleUserStatus') {
           await sql`DELETE FROM tenant_partner_sort WHERE tenant_id = ${tenantId}::uuid`
           for (const [id, pos] of wanted) {
             if (!ownedIds.has(id)) continue
-            await sql`INSERT INTO tenant_partner_sort (tenant_id, partner_id, sort_order)
-                      VALUES (${tenantId}::uuid, ${id}::uuid, ${pos})
+            await sql`INSERT INTO tenant_partner_sort (tenant_id, branch_id, partner_id, sort_order)
+                      VALUES (${tenantId}::uuid, ${await firstBranchId(sql, tenantId)}::uuid, ${id}::uuid, ${pos})
                       ON CONFLICT (tenant_id, partner_id) DO UPDATE SET sort_order = EXCLUDED.sort_order`
           }
         } else {
@@ -1367,7 +1444,7 @@ if (action === 'toggleUserStatus') {
       if (!owns.length) return cors(404, { error: 'Partner not found' })
       await sql`CREATE TABLE IF NOT EXISTS tenant_hidden_partners (tenant_id UUID NOT NULL, partner_id UUID NOT NULL, PRIMARY KEY (tenant_id, partner_id))`.catch(() => {})
       if (hide) {
-        await sql`INSERT INTO tenant_hidden_partners (tenant_id, partner_id) VALUES (${tenantId}::uuid, ${partnerId}::uuid) ON CONFLICT DO NOTHING`
+        await sql`INSERT INTO tenant_hidden_partners (tenant_id, branch_id, partner_id) VALUES (${tenantId}::uuid, ${await firstBranchId(sql, tenantId)}::uuid, ${partnerId}::uuid) ON CONFLICT DO NOTHING`
       } else {
         await sql`DELETE FROM tenant_hidden_partners WHERE tenant_id = ${tenantId}::uuid AND partner_id = ${partnerId}::uuid`
       }

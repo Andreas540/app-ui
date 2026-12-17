@@ -108,7 +108,7 @@ Needed for the BLV JERSEY merge, so its users keep exactly their Jersey features
 - **Menu:** a page shows if the person has it in at least one of their branches (login/verify send the union, and each branch's list).
 - **Pages:** with several branches selected, a page asks only for the branches where the person has it (`branchesForPage`, src/lib/branchView.ts). The selector names any selected branch left out ("Not shown here: Jersey"). The Branch field on create forms offers the same branches.
 - **Server:** endpoints that serve one area (cash, time, employees, production, stock, reports, bookings lists; `utils/endpoint-features.mjs`) return data only from branches where the person has one of that area's pages. Shared endpoints (customers, orders, payments, partners, suppliers, search) keep branch access only. Account-level features are still not checked on the server at all; that is a separate hardening item.
-- **Tenant Admin:** Manage permissions has "Features for: The whole account / <branch>" for someone who works in some branches, with "Same as the account features" per branch. Saving branch access keeps each kept branch's features.
+- **Tenant Admin:** Manage permissions has "Features for: The whole account / <branch>" for a user with access to some branches, with "Same as the account features" per branch. Saving branch access keeps each kept branch's features.
 
 **Decided 2026-12-17 (Andreas):** a BLV JERSEY Account Admin becomes **branch admin of Jersey** at the account merge, not Account Admin of the merged account, so today's boundaries hold.
 
@@ -425,7 +425,11 @@ Step 2 therefore makes these references deferrable (`DEFERRABLE INITIALLY IMMEDI
 
 ### Creating a branch (planned, 2026-12-16)
 
-After the first merge, new branches are created in the app: Branches tab, SuperAdmin only at first (billing and module quotas may follow a branch), account admins later. It asks for a name (and lets the original branch be renamed, so the account reads as e.g. "BLV" with branches "Miami" and "Jersey"), an order-number prefix for every branch once there are two or more, optional own settings (timezone, theme, breaks, booking link, order page; otherwise the whole business's), and who works there. A branch can be deleted only while it has no records at all. Built after step 4, the remaining pages and per-branch feature access; the BLV JERSEY merge and the move tool use the same setup.
+After the first merge, new branches are created in the app: Branches tab, SuperAdmin only at first (billing and module quotas may follow a branch), account admins later. It asks for a name (and lets the original branch be renamed, so the account reads as e.g. "BLV" with branches "Miami" and "Jersey"), an order-number prefix for every branch once there are two or more, optional own settings (timezone, theme, breaks, booking link, order page; otherwise the whole business's), and which users have access. A branch can be deleted only while it has no records at all. Built after step 4, the remaining pages and per-branch feature access; the BLV JERSEY merge and the move tool use the same setup.
+
+**Built 2026-12-17.** Branches tab (SuperAdmin): New branch asks for a name and a prefix, plus a prefix for every existing branch that has none (all in one transaction); timezone, theme and access are set on the same tab afterwards. Delete only while no table with a `branch_id` column has a row on the branch (read from the database), never the last branch. Before it, every insert path was checked against the database's rule that a row needs a branch once there are two: manual stock entries and units got a Branch field; the stock reset works per branch; support messages and the shared partner sort and hide lists take the branch in view or the account's first branch.
+
+**Booking sync (interim, until the sync's branch is decided):** new customers from SimplyBook go to the account's first branch, bookings follow their customer's branch, and a booking's order follows the booking.
 
 ### BLV JERSEY into BLV Miami (decided 2026-12-16, Andreas)
 

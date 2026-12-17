@@ -228,10 +228,10 @@ async function runSync(event) {
         const phone = client.phone || client.phone1 || null
         const newCust = await sql`
           INSERT INTO customers (
-            tenant_id, name, customer_type, phone,
+            tenant_id, branch_id, name, customer_type, phone,
             sms_consent, sms_consent_at
           ) VALUES (
-            ${TENANT_ID}, ${name}, 'Direct', ${phone},
+            ${TENANT_ID}, (SELECT fb.id FROM branches fb WHERE fb.tenant_id = ${TENANT_ID} ORDER BY fb.created_at, fb.id LIMIT 1), ${name}, 'Direct', ${phone},
             false, null
           )
           RETURNING id
@@ -329,7 +329,7 @@ async function runSync(event) {
 
         await sql`
           INSERT INTO bookings (
-            tenant_id, provider_connection_id, external_provider, external_booking_id,
+            tenant_id, branch_id, provider_connection_id, external_provider, external_booking_id,
             external_status, customer_id, service_id,
             assigned_staff_name,
             booking_status, payment_status,
@@ -337,7 +337,7 @@ async function runSync(event) {
             participant_count, total_amount, currency,
             notes, raw_payload
           ) VALUES (
-            ${TENANT_ID}, ${conn.id}, ${provider}, ${externalBookingId},
+            ${TENANT_ID}, COALESCE((SELECT bc.branch_id FROM customers bc WHERE bc.id = ${customerId}::uuid), (SELECT fb.id FROM branches fb WHERE fb.tenant_id = ${TENANT_ID} ORDER BY fb.created_at, fb.id LIMIT 1)), ${conn.id}, ${provider}, ${externalBookingId},
             ${bk.status ?? bk.is_confirm ?? null},
             ${customerId}, ${serviceId},
             ${bk.unit ?? bk.unit_name ?? bk.staff_name ?? null},
@@ -388,9 +388,9 @@ async function runSync(event) {
               // On first use, initialize to current max so we never collide with existing orders.
 
               const orderRow = await sql`
-                INSERT INTO orders (tenant_id, customer_id, order_date, delivered, booking_id)
+                INSERT INTO orders (tenant_id, branch_id, customer_id, order_date, delivered, booking_id)
                 VALUES (
-                  ${TENANT_ID}, ${customerId},
+                  ${TENANT_ID}, (SELECT bb.branch_id FROM bookings bb WHERE bb.id = ${bookingId}::uuid), ${customerId},
                   ${startAt.toISOString().slice(0, 10)},
                   FALSE, ${bookingId}
                 )
@@ -475,9 +475,9 @@ async function runSync(event) {
       for (const b of unlinked) {
         try {
           const orderRow = await sql`
-            INSERT INTO orders (tenant_id, customer_id, order_date, delivered, booking_id)
+            INSERT INTO orders (tenant_id, branch_id, customer_id, order_date, delivered, booking_id)
             VALUES (
-              ${TENANT_ID}, ${b.customer_id},
+              ${TENANT_ID}, (SELECT bb.branch_id FROM bookings bb WHERE bb.id = ${b.id}::uuid), ${b.customer_id},
               ${new Date(b.start_at).toISOString().slice(0, 10)},
               FALSE, ${b.id}
             )

@@ -1,6 +1,7 @@
 // netlify/functions/warehouse-add-manual.mjs
 
 import { resolveAuthz }     from './utils/auth.mjs'
+import { branchForCreate }  from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 export const handler = withErrorLogging('warehouse_add_manual', async (event) => {
@@ -60,10 +61,15 @@ async function addManualEntry(event) {
 
     const productName = products[0].name
 
+    // The entry's branch: the form's, else the branch in view.
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+
     // Insert warehouse delivery entry
     const result = await sql`
       INSERT INTO warehouse_deliveries (
         tenant_id,
+        branch_id,
         date,
         supplier_manual_delivered,
         product,
@@ -77,6 +83,7 @@ async function addManualEntry(event) {
         notes
       ) VALUES (
         ${TENANT_ID},
+        ${branch.branchId},
         ${date},
         ${flag},
         ${productName},
