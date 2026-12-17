@@ -429,6 +429,8 @@ After the first merge, new branches are created in the app: Branches tab, SuperA
 
 **Built 2026-12-17.** Branches tab (SuperAdmin): New branch asks for a name and a prefix, plus a prefix for every existing branch that has none (all in one transaction); timezone, theme and access are set on the same tab afterwards. Delete only while no table with a `branch_id` column has a row on the branch (read from the database), never the last branch. Before it, every insert path was checked against the database's rule that a row needs a branch once there are two: manual stock entries and units got a Branch field; the stock reset works per branch; support messages and the shared partner sort and hide lists take the branch in view or the account's first branch.
 
+**Quick Sales cart across a branch switch (left as is, Andreas 2026-12-17):** the cart lives outside the page and survives a branch switch; products are shared, so the items stay valid, and the sale goes to the branch chosen at checkout (silently the one in view when one is selected). Possible later: always show "Sale goes to: <branch>" in the cart, marked when the branch changed since the first item.
+
 **Booking sync (interim, until the sync's branch is decided):** new customers from SimplyBook go to the account's first branch, bookings follow their customer's branch, and a booking's order follows the booking.
 
 ### BLV JERSEY into BLV Miami (decided 2026-12-16, Andreas)
