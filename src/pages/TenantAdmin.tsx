@@ -22,7 +22,8 @@ import TenantAdminSecurityTab from './TenantAdminSecurityTab'
 import TenantAdminProductSettingsTab from './TenantAdminProductSettingsTab'
 import TenantAdminOrderPageTab from './TenantAdminOrderPageTab'
 import { getTenantConfig } from '../lib/tenantConfig'
-import { logPageView } from '../lib/api'
+import { logPageView, getAuthHeaders } from '../lib/api'
+import { getViewableBranches } from '../lib/branchView'
 import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
 
@@ -62,6 +63,13 @@ export default function TenantAdmin() {
   const [managingUserName, setManagingUserName] = useState('')
   const [managingUserRole, setManagingUserRole] = useState<'tenant_admin' | 'tenant_user'>('tenant_user')
   const [managingUserFeatures, setManagingUserFeatures] = useState<FeatureId[]>([])
+  // Feature access per branch (db/111): the branches the person works in, and which
+  // set the dialog edits: 'account' or a branch id. A branch's features null = the
+  // same as the account features.
+  const [managingBranchRows, setManagingBranchRows] = useState<Array<{ branch_id: string; features: FeatureId[] | null }>>([])
+  const [featureScope, setFeatureScope] = useState<string>('account')
+  const [branchSameAsAccount, setBranchSameAsAccount] = useState(true)
+  const [accountFeaturesForUser, setAccountFeaturesForUser] = useState<FeatureId[]>([])
   const [savingFeatures, setSavingFeatures] = useState(false)
 
   // Create user modal
@@ -262,6 +270,21 @@ export default function TenantAdmin() {
   }
 
   async function openManageUserFeatures(targetUser: TenantUser) {
+    setFeatureScope('account')
+    setManagingBranchRows([])
+    // The person's branches, for per-branch features. Only people limited to some
+    // branches have them; Account Admins span every branch with one set.
+    if (targetUser.role === 'tenant_user' && getViewableBranches().length > 1) {
+      fetch(`${API_BASE}/.netlify/functions/tenant-admin?action=getBranchAccess`, { headers: getAuthHeaders() })
+        .then(r => r.json())
+        .then(d => {
+          const u = (d.users || []).find((x: any) => x.id === targetUser.id)
+          setManagingBranchRows((u?.branches || []).map((b: any) => ({
+            branch_id: String(b.branch_id), features: Array.isArray(b.features) ? b.features : null,
+          })))
+        })
+        .catch(() => {})
+    }
     setManagingUserId(targetUser.id)
     setManagingUserName(targetUser.name || targetUser.email)
     setManagingUserRole(targetUser.role)
@@ -269,7 +292,9 @@ export default function TenantAdmin() {
     if (targetUser.features === null) {
       // No list of their own = every feature, except Account Admin for a regular
       // user: that follows the role
-      setManagingUserFeatures(targetUser.role === 'tenant_user' ? allFeatures.filter(f => f !== 'tenant-admin') : allFeatures)
+      const list = targetUser.role === 'tenant_user' ? allFeatures.filter(f => f !== 'tenant-admin') : allFeatures
+      setManagingUserFeatures(list)
+      setAccountFeaturesForUser(list)
     } else {
       const stored = targetUser.features
       const expanded = [...stored]
@@ -286,6 +311,37 @@ export default function TenantAdmin() {
         }
       })
       setManagingUserFeatures(expanded)
+      setAccountFeaturesForUser(expanded)
+    }
+  }
+
+  /** Switch the dialog between the account features and one branch's. */
+  function chooseFeatureScope(scope: string) {
+    setFeatureScope(scope)
+    if (scope === 'account') { setManagingUserFeatures(accountFeaturesForUser); return }
+    const row = managingBranchRows.find(r => r.branch_id === scope)
+    setBranchSameAsAccount(!row?.features)
+    setManagingUserFeatures(row?.features ?? accountFeaturesForUser)
+  }
+
+  async function handleSaveBranchFeatures() {
+    if (!managingUserId || featureScope === 'account') return
+    try {
+      setSavingFeatures(true)
+      const features = branchSameAsAccount ? null : managingUserFeatures.filter(f => f !== 'tenant-admin')
+      const res = await fetch(`${API_BASE}/.netlify/functions/tenant-admin`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'setUserBranchFeatures', user_id: managingUserId, branch_id: featureScope, features }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to save features')
+      const saved = (await res.json()).features ?? null
+      setManagingBranchRows(rows => rows.map(r => r.branch_id === featureScope ? { ...r, features: saved } : r))
+      alert(t('tenantAdmin.permissionsUpdated'))
+    } catch (e: any) {
+      alert(e?.message || 'Failed to save features')
+    } finally {
+      setSavingFeatures(false)
     }
   }
 
@@ -2008,6 +2064,40 @@ export default function TenantAdmin() {
               {t('tenantAdmin.featureSelectHelp')}
             </p>
 
+            {/* Feature access per branch: only for someone who works in some branches. */}
+            {managingBranchRows.length > 0 && (
+              <div className="feature-scope">
+                <label className="feature-scope__row">
+                  <span>{t('tenantAdmin.branchFeatures.editing')}</span>
+                  <select value={featureScope} onChange={e => chooseFeatureScope(e.target.value)}>
+                    <option value="account">{t('tenantAdmin.branchFeatures.account')}</option>
+                    {managingBranchRows.map(r => (
+                      <option key={r.branch_id} value={r.branch_id}>
+                        {getViewableBranches().find(b => b.id === r.branch_id)?.name ?? r.branch_id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {featureScope !== 'account' && (
+                  <label className="feature-scope__same">
+                    <input
+                      type="checkbox"
+                      checked={branchSameAsAccount}
+                      onChange={e => {
+                        setBranchSameAsAccount(e.target.checked)
+                        if (e.target.checked) setManagingUserFeatures(accountFeaturesForUser)
+                      }}
+                    />
+                    <span>{t('tenantAdmin.branchFeatures.same')}</span>
+                  </label>
+                )}
+                <p className="helper" style={{ margin: 0 }}>
+                  {featureScope === 'account' ? t('tenantAdmin.branchFeatures.accountHelp') : t('tenantAdmin.branchFeatures.branchHelp')}
+                </p>
+              </div>
+            )}
+
+            <fieldset className="feature-scope__grid" disabled={featureScope !== 'account' && branchSameAsAccount}>
             <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
               <button
                 onClick={() => selectAllFeatures(false)}
@@ -2085,11 +2175,12 @@ export default function TenantAdmin() {
                 )
               })}
             </div>
+            </fieldset>
 
             <div style={{ marginTop: 20, display: 'flex', gap: 8 }}>
               <button
                 className="primary"
-                onClick={handleSaveUserFeatures}
+                onClick={featureScope === 'account' ? handleSaveUserFeatures : handleSaveBranchFeatures}
                 disabled={savingFeatures}
                 style={{ height: CONTROL_H, flex: 1 }}
               >

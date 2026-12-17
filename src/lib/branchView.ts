@@ -13,9 +13,17 @@
 // exactly one branch in view uses that branch's own, several use the account's
 // (lib/theme.ts, contexts/LocaleContext.tsx).
 
+import { AVAILABLE_FEATURES } from './features'
+
 export interface ViewableBranch {
   id: string
   name: string
+  /**
+   * This person's pages in that branch (feature access per branch, db/111). Set on
+   * every branch only when the person has features of their own somewhere; null
+   * for everyone else (every branch has their account features).
+   */
+  features?: string[] | null
   theme: { skin: string; mode: 'dark' | 'light' } | null
   /** IANA zone, or null = same as the whole business. */
   timezone?: string | null
@@ -124,4 +132,46 @@ export function getSingleViewedBranch(): ViewableBranch | null {
   if (sel?.length === 1) return viewable.find(b => b.id === sel[0]) ?? null
   if (!sel && viewable.length === 1) return viewable[0]
   return null
+}
+
+/**
+ * The feature a page belongs to: the feature whose route is the longest prefix of
+ * the path ('/' only for the Dashboard itself). null for pages outside the
+ * feature list (Products, Settings, ...).
+ */
+export function featureForPath(pathname: string): string | null {
+  let best: { id: string; len: number } | null = null
+  for (const f of Object.values(AVAILABLE_FEATURES) as Array<{ id: string; route: string }>) {
+    const r = f.route
+    const hit = r === '/' ? pathname === '/' : pathname === r || pathname.startsWith(r + '/')
+    if (hit && (!best || r.length > best.len)) best = { id: f.id, len: r.length }
+  }
+  return best?.id ?? null
+}
+
+/**
+ * The branches a page's requests are for: the selection, narrowed to the branches
+ * where this person has the page (feature access per branch). [] = none of them;
+ * null = every branch they may view, as before. For everyone without features of
+ * their own on a branch this is exactly getSelectedBranchIds().
+ */
+export function branchesForPage(pathname: string = window.location.pathname): string[] | null {
+  const sel = getSelectedBranchIds()
+  const viewable = getViewableBranches()
+  if (!viewable.some(b => Array.isArray(b.features))) return sel
+  const feature = featureForPath(pathname)
+  if (!feature) return sel
+  const base = sel ?? viewable.map(b => b.id)
+  const allowed = base.filter(id => viewable.find(b => b.id === id)?.features?.includes(feature) ?? true)
+  if (!sel && allowed.length === viewable.length) return null
+  return allowed
+}
+
+/** Selected branches this page leaves out because the person lacks the page there. */
+export function branchesHiddenOnPage(pathname: string): ViewableBranch[] {
+  const sel = getSelectedBranchIds()
+  const forPage = branchesForPage(pathname)
+  if (forPage === null) return []
+  const viewable = getViewableBranches()
+  return viewable.filter(b => (sel ? sel.includes(b.id) : true) && !forPage.includes(b.id))
 }

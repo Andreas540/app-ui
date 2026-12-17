@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/111_branch_features.sql` — `user_branches.features` (jsonb, NULL = the person's account features): feature access per branch per person. Additive; every row stays NULL, so nothing changes. Login and the branch checks read it (with a fallback before it exists), so run it before the code. Applied to staging 2026-12-17 (check: jsonb, YES).
 
 **Applied to production:**
 - Believed current through `db/110_branch_stock_function.sql`.

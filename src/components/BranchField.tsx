@@ -18,7 +18,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BRANCH_VIEW_EVENT, getSelectedBranchIds, getViewableBranches } from '../lib/branchView'
+import { BRANCH_VIEW_EVENT, branchesForPage, getViewableBranches } from '../lib/branchView'
 
 export interface BranchOption { id: string; name: string }
 
@@ -38,10 +38,14 @@ export interface BranchChoice {
   readOnly: boolean
 }
 
-/** The branches in view: the selector's choice, or every branch the user may see. */
+/**
+ * The branches in view: the selector's choice, or every branch the user may see,
+ * narrowed to the branches where this person has the current page (feature
+ * access per branch, branchesForPage).
+ */
 function branchesInView(): BranchOption[] {
   const viewable = getViewableBranches()
-  const sel = getSelectedBranchIds()
+  const sel = branchesForPage()
   return (sel ? viewable.filter(b => sel.includes(b.id)) : viewable).map(b => ({ id: b.id, name: b.name }))
 }
 

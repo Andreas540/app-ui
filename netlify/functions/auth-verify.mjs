@@ -1,5 +1,5 @@
 // netlify/functions/auth-verify.mjs
-import { effectiveFeaturesFor } from './utils/user-features.mjs'
+import { effectiveFeaturesFor, withBranchFeatures } from './utils/user-features.mjs'
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { signToken, verifyToken } from './utils/jwt.mjs'
 import { logActivity } from './utils/activity-logger.mjs'
@@ -111,7 +111,11 @@ async function handleVerify(event) {
         `
         const admin = admins[0]
         // The impersonated user's branches, so the SuperAdmin sees what they see.
-        const branches = await loadViewableBranches(sql, { tenantId: r.tenant_id, userId: r.id })
+        // Features per branch (db/111): each branch's, and overall the union over them.
+        const { branches, features: branchAwareFeatures } = withBranchFeatures({
+          branches: await loadViewableBranches(sql, { tenantId: r.tenant_id, userId: r.id }),
+          tenantFeatures, role: r.role, accountFeatures: effectiveFeatures,
+        })
 
         await logActivity({ sql, event, action: 'verify_token', success: true, userId: admin.id, tenantId: r.tenant_id })
 
@@ -130,7 +134,7 @@ async function handleVerify(event) {
             tenantDisplayName: r.tenant_app_name || r.tenant_name,
             businessType: r.business_type,
             businessTypeConfig: r.business_type_config || {},
-            features: effectiveFeatures,
+            features: branchAwareFeatures,
             preferred_language: r.preferred_language,
             preferred_locale: r.preferred_locale,
             preferred_currency: r.preferred_currency,
@@ -369,7 +373,11 @@ async function handleVerify(event) {
       const userFeatures = membership[0].user_features || null
       const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, membership[0].role)
 
-      const branches = await loadViewableBranches(sql, { tenantId: membership[0].tenant_id, userId: user.id })
+      // Features per branch (db/111): each branch's, and overall the union over them.
+      const { branches, features: branchAwareFeatures } = withBranchFeatures({
+        branches: await loadViewableBranches(sql, { tenantId: membership[0].tenant_id, userId: user.id }),
+        tenantFeatures, role: membership[0].role, accountFeatures: effectiveFeatures,
+      })
 
       await logActivity({ 
         sql, 
@@ -393,7 +401,7 @@ async function handleVerify(event) {
           tenantName: membership[0].tenant_name,
           businessType: membership[0].business_type,
           businessTypeConfig: membership[0].business_type_config || {},
-          features: effectiveFeatures,
+          features: branchAwareFeatures,
           preferred_language: user.preferred_language,
           preferred_locale: user.preferred_locale,
           preferred_currency: user.preferred_currency,
@@ -476,7 +484,11 @@ async function handleVerify(event) {
     const userFeatures = membership.length > 0 ? membership[0].user_features : null
     const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, user.role)
 
-    const branches = await loadViewableBranches(sql, { tenantId: user.tenant_id, userId: user.id })
+    // Features per branch (db/111): each branch's, and overall the union over them.
+    const { branches, features: branchAwareFeatures } = withBranchFeatures({
+      branches: await loadViewableBranches(sql, { tenantId: user.tenant_id, userId: user.id }),
+      tenantFeatures, role: user.role, accountFeatures: effectiveFeatures,
+    })
 
     await logActivity({ 
       sql, 
@@ -500,7 +512,7 @@ async function handleVerify(event) {
         tenantName: user.tenant_name,
         businessType: user.business_type,
         businessTypeConfig: user.business_type_config || {},
-        features: effectiveFeatures,
+        features: branchAwareFeatures,
         preferred_language: user.preferred_language,
         preferred_locale: user.preferred_locale,
         preferred_currency: user.preferred_currency,

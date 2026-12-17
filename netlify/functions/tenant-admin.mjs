@@ -490,9 +490,12 @@ async function handleGet(event) {
     // Every user of the account with the branches they are limited to. No rows =
     // every branch; account admins always span every branch.
     if (action === 'getBranchAccess') {
-      const users = await sql`
+      // features: the person's own features in that branch (db/111), null = their
+      // account features.
+      const list = withFeatures => sql`
         SELECT u.id, u.name, (tm.role IN ('tenant_admin', 'super_admin')) AS is_admin,
-               COALESCE(json_agg(json_build_object('branch_id', ub.branch_id, 'role', ub.role))
+               COALESCE(json_agg(json_build_object('branch_id', ub.branch_id, 'role', ub.role,
+                                                   'features', ${withFeatures ? sql`ub.features` : sql`NULL::jsonb`}))
                           FILTER (WHERE ub.branch_id IS NOT NULL), '[]') AS branches
           FROM users u
           JOIN tenant_memberships tm ON tm.user_id = u.id
@@ -502,6 +505,7 @@ async function handleGet(event) {
          GROUP BY u.id, u.name, tm.role
          ORDER BY u.name
       `
+      const users = await list(true).catch(() => list(false))
       return cors(200, { users })
     }
 
@@ -1156,14 +1160,38 @@ if (action === 'toggleUserStatus') {
       if (member.length === 0) return cors(404, { error: 'User is not in this account' })
       // One transaction, so a failed insert (another account's branch: refused by
       // the (tenant_id, branch_id) reference) leaves the old access in place.
+      // Branches kept keep their own features (db/111): only the role is updated.
+      const keep = clean.map(b => b.branch_id)
       await sql.transaction([
-        sql`DELETE FROM user_branches WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid`,
+        sql`DELETE FROM user_branches WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid
+              AND NOT (branch_id = ANY(${keep}::uuid[]))`,
         ...clean.map(b => sql`
           INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
           VALUES (${tenantId}::uuid, ${user_id}::uuid, ${b.branch_id}::uuid, ${b.role})
+          ON CONFLICT (tenant_id, user_id, branch_id) DO UPDATE SET role = EXCLUDED.role
         `),
       ])
       return cors(200, { ok: true, branches: clean })
+    }
+
+    // One person's own features in one of their branches (db/111). features null =
+    // the same as their account features again. Only for a branch they work in.
+    if (action === 'setUserBranchFeatures') {
+      const { user_id, branch_id, features } = body
+      if (!user_id || !branch_id) return cors(400, { error: 'user_id and branch_id are required' })
+      if (features !== null && !Array.isArray(features)) return cors(400, { error: 'features must be an array or null' })
+      const [t] = await sql`SELECT features FROM tenants WHERE id = ${tenantId}::uuid`
+      const accountList = Array.isArray(t?.features) ? t.features : []
+      // Never Account Admin (it follows the role), never a page the account lacks.
+      const clean = features === null ? null
+        : [...new Set(features.map(String))].filter(f => accountList.includes(f) && f !== 'tenant-admin')
+      const rows = await sql`
+        UPDATE user_branches SET features = ${clean === null ? null : JSON.stringify(clean)}::jsonb
+         WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid AND branch_id = ${branch_id}::uuid
+        RETURNING branch_id
+      `
+      if (rows.length === 0) return cors(404, { error: 'This person does not work in that branch' })
+      return cors(200, { ok: true, features: clean })
     }
 
     if (action === 'saveBreakSettings') {
