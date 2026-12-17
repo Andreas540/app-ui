@@ -6,6 +6,8 @@
 // add the rows up per customer and product. Shared by the external
 // employee page (employee-pending-orders.mjs) and the in-app Not delivered page
 // (not-delivered.mjs), so both always show the same figures.
+
+import { branchIn } from './scope.mjs'
 //
 // Pending per line = qty − delivered_qty (per-line delivery, db/39). Orders marked
 // delivered count as nothing pending. A partly delivered order from before per-line
@@ -14,7 +16,8 @@
 // Products: the same set as Supply chain → Not delivered (no services, materials,
 // bundles/kits, refund/discount or "other" lines).
 
-export async function loadPendingOrderRows(sql, TENANT_ID) {
+// ids: branches in view (in-app page); null = every branch (the employee page).
+export async function loadPendingOrderRows(sql, TENANT_ID, ids = null) {
   const rows = await sql`
     WITH lines AS (
       SELECT
@@ -35,7 +38,7 @@ export async function loadPendingOrderRows(sql, TENANT_ID) {
         END AS delivered
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
-      WHERE o.tenant_id = ${TENANT_ID}
+      WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
         AND o.delivered = FALSE
     )
     SELECT

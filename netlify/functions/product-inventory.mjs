@@ -1,6 +1,7 @@
 // GET /api/product-inventory?product_id=UUID
 // Returns inventory snapshot for a single product.
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 function cors(status, body) {
   return {
@@ -29,6 +30,12 @@ export async function handler(event) {
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
+    // Branches in view (null = all). Stock is the branch's own stock rows; orders and
+    // supply orders are the branch's own. All branches: exactly as before (the
+    // product_stock view, untouched). Some: product_stock_for (db/110).
+    const ids = await branchesInView(sql, authz, event)
+    const stockSrc = ids ? sql`product_stock_for(${TENANT_ID}::uuid, ${ids}::uuid[])` : sql`product_stock`
+
     const productId = event.queryStringParameters?.product_id
     if (!productId) return cors(400, { error: 'product_id required' })
 
@@ -38,7 +45,7 @@ export async function handler(event) {
           SUM(GREATEST(oi.qty - oi.delivered_qty, 0)) AS qty
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
-        WHERE o.tenant_id = ${TENANT_ID}
+        WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
           AND o.delivered = FALSE
           AND oi.qty > oi.delivered_qty
           AND NOT oi.stock_removed -- ticked lines already left stock (db/85)
@@ -50,7 +57,7 @@ export async function handler(event) {
           SUM(ois.qty - COALESCE(ois.qty_received, 0)) AS qty
         FROM order_items_suppliers ois
         JOIN orders_suppliers os ON os.id = ois.order_id
-        WHERE os.tenant_id = ${TENANT_ID}
+        WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
           AND ois.qty > COALESCE(ois.qty_received, 0)
           AND ois.product_id = ${productId}::uuid
         GROUP BY ois.product_id
@@ -63,7 +70,7 @@ export async function handler(event) {
         COALESCE(oo.qty, 0)                AS on_order,
         ps.finished - COALESCE(c.qty, 0)  AS available_finished,
         ps.on_hand  - COALESCE(c.qty, 0)  AS available_total
-      FROM product_stock ps
+      FROM ${stockSrc} ps
       LEFT JOIN committed c  ON c.product_id  = ${productId}::uuid
       LEFT JOIN on_order oo  ON oo.product_id = ${productId}::uuid
       WHERE ps.product_id = ${productId}::uuid
