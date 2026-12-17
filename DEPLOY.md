@@ -174,11 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/107_audit_checks.sql` — `audit_checks()`, every consistency check in one read-only function (54 cross-account + 29 branch), for the nightly `scheduled-audit` and for running by hand. Additive (one function). Run before the code that schedules the audit. Applied to staging 2026-12-16 (check: checks 83, with_problems 0, broken 0).
 - `db/108_cash_edit_off_by_default.sql` — Cash "Edit & delete" starts unticked for new users (default false); existing users unchanged. No code change. Not yet applied to staging.
 
 **Applied to production:**
-- Believed current through `db/106_restore_tenants_booking_slug.sql`.
+- Believed current through `db/107_audit_checks.sql` (db/108 pending).
+- `db/107_audit_checks.sql` — applied 2026-12-17 before merge; Andreas pasted the check: checks 83, with_problems 0, broken 0 (production data clean on all cross-account and branch checks).
 - `db/106_restore_tenants_booking_slug.sql` — applied 2026-12-16 (no code change) so the Power BI model "BLV reports" refreshes again; Andreas pasted the check: column_back 1. Do not drop `tenants.booking_slug` without updating Power BI first.
 - `db/105_order_prefix.sql` — applied 2026-12-16 before merge (PR #68); Andreas pasted the check: plain 12, plain_supply 3, prefix_column 1.
 - `db/104_order_numbers_per_branch.sql` — applied 2026-12-16 before merge (PR #68), the before-check skipped (the unique keys would have refused a duplicate); Andreas pasted the check: counters 46 = expected 46, triggers 2, old_keys_left 0.
