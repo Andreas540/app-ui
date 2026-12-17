@@ -6,7 +6,7 @@
 // DELETE ?id=       — remove a shortage
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchForCreate } from './utils/scope.mjs'
+import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 const STATUSES = ['ordered', 'shipped', 'received']
@@ -22,20 +22,20 @@ export const handler = withErrorLogging('production-shortages', async (event) =>
   if (authz.error) return cors(403, { error: authz.error })
   const TENANT_ID = authz.tenantId
 
-  if (event.httpMethod === 'GET')   return list(sql, TENANT_ID)
+  if (event.httpMethod === 'GET')   return list(sql, TENANT_ID, await branchesInView(sql, authz, event))
   if (event.httpMethod === 'POST')  return create(sql, TENANT_ID, authz, event)
   if (event.httpMethod === 'PATCH') return setStatus(sql, TENANT_ID, event)
   if (event.httpMethod === 'DELETE') return remove(sql, TENANT_ID, event)
   return cors(405, { error: 'Method not allowed' })
 })
 
-async function list(sql, TENANT_ID) {
+async function list(sql, TENANT_ID, ids) { // ids: branches in view, null = all
   const rows = await sql`
     SELECT s.id, s.kind, s.description, s.material_id, p.name AS material_name,
            s.qty, s.status, s.created_at
     FROM production_shortages s
     LEFT JOIN products p ON p.id = s.material_id AND p.tenant_id = s.tenant_id
-    WHERE s.tenant_id = ${TENANT_ID}
+    WHERE s.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 's.branch_id')}
     ORDER BY s.created_at DESC
   `
   return cors(200, { shortages: rows })

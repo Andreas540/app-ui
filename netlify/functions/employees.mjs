@@ -1,6 +1,6 @@
 // netlify/functions/employees.mjs
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchForCreate } from './utils/scope.mjs'
+import { branchForCreate, branchesInView, employeeVisibleIn } from './utils/scope.mjs'
 import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
 import { loadTenantPageDefaults, overridesFor } from './utils/employee-pages.mjs'
 import crypto from 'crypto'
@@ -109,6 +109,11 @@ async function getEmployees(event) {
       return cors(200, { url, token })
     }
 
+    // Lists: the employees of the branches in view (and anyone with shifts there).
+    // Employee codes and job titles above stay account-wide.
+    const ids = await branchesInView(sql, authz, event)
+    const inView = employeeVisibleIn(sql, ids, 'employees')
+
     let rows
     if (active === 'true') {
       rows = await sql`
@@ -116,7 +121,7 @@ async function getEmployees(event) {
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
                hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
-        WHERE tenant_id = ${TENANT_ID} AND active = TRUE
+        WHERE tenant_id = ${TENANT_ID} AND active = TRUE AND ${inView}
         ORDER BY name
       `
     } else if (active === 'false') {
@@ -125,7 +130,7 @@ async function getEmployees(event) {
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
                hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
-        WHERE tenant_id = ${TENANT_ID} AND active = FALSE
+        WHERE tenant_id = ${TENANT_ID} AND active = FALSE AND ${inView}
         ORDER BY name
       `
     } else {
@@ -134,7 +139,7 @@ async function getEmployees(event) {
                NULLIF(NULLIF(btrim(job_title), ''), 'null') AS job_title,  -- old rows hold the text 'null'
                hour_salary, active, notes, language, external_pages, branch_id, created_at, updated_at
         FROM employees
-        WHERE tenant_id = ${TENANT_ID}
+        WHERE tenant_id = ${TENANT_ID} AND ${inView}
         ORDER BY active DESC, name
       `
     }

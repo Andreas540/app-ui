@@ -1,7 +1,7 @@
 // netlify/functions/labor-production.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchForCreate, branchInView } from './utils/scope.mjs'
+import { branchForCreate, branchInView, branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -37,6 +37,7 @@ async function getLaborProduction(event) {
     const to = params.get('to') || null
 
     let rows = []
+    const ids = await branchesInView(sql, authz, event) // ranges and calendar: branches in view
 
     if (date) {
       // A production day belongs to one branch: the one the page names
@@ -89,7 +90,7 @@ async function getLaborProduction(event) {
           lp.updated_at
         FROM labor_production lp
         LEFT JOIN products p ON p.id = lp.product_id
-        WHERE lp.tenant_id = ${TENANT_ID}
+        WHERE lp.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'lp.branch_id')}
           AND (${from}::date IS NULL OR lp.date >= ${from}::date)
           AND (${to}::date IS NULL OR lp.date <= ${to}::date)
         ORDER BY lp.date DESC, p.name
@@ -103,7 +104,7 @@ async function getLaborProduction(event) {
           MAX(total_hours) as has_hours,
           COUNT(DISTINCT product_id) as product_count
         FROM labor_production
-        WHERE tenant_id = ${TENANT_ID}
+        WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
         GROUP BY date
         ORDER BY date DESC
       `

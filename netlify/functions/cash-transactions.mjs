@@ -13,7 +13,7 @@
 // - read: admins and Cash Overview users everyone's, others their own.
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { branchForCreate } from './utils/scope.mjs'
+import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 const TYPES = ['cash_pickup', 'salary', 'expense', 'remittance']
@@ -173,6 +173,10 @@ async function getTransactions(event) {
       }
     }
 
+    // Entries, balances and change history of the branches in view. Who may report
+    // cash (the user list) stays account-wide.
+    const ids = await branchesInView(sql, authz, event)
+
     const transactions = targetUserId
       ? await sql`
           SELECT ct.id, ct.user_id::text AS user_id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment,
@@ -181,7 +185,7 @@ async function getTransactions(event) {
                  up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
           FROM cash_transactions ct
           ${trail(sql)}
-          WHERE ct.tenant_id        = ${TENANT_ID}::uuid
+          WHERE ct.tenant_id        = ${TENANT_ID}::uuid AND ${branchIn(sql, ids, 'ct.branch_id')}
             AND ct.user_id          = ${targetUserId}::uuid
             AND ct.transaction_date >= ${from}::date
             AND ct.transaction_date <= ${to}::date
@@ -194,7 +198,7 @@ async function getTransactions(event) {
           FROM cash_transactions ct
           JOIN users u ON u.id = ct.user_id
           ${trail(sql)}
-          WHERE ct.tenant_id        = ${TENANT_ID}::uuid
+          WHERE ct.tenant_id        = ${TENANT_ID}::uuid AND ${branchIn(sql, ids, 'ct.branch_id')}
             AND ct.transaction_date >= ${from}::date
             AND ct.transaction_date <= ${to}::date
           ORDER BY ct.transaction_date DESC, ct.created_at DESC
@@ -205,14 +209,14 @@ async function getTransactions(event) {
       ? await sql`
           SELECT COALESCE(SUM(amount), 0)::float8 AS ingoing_balance
           FROM cash_transactions
-          WHERE tenant_id = ${TENANT_ID}::uuid AND user_id = ${targetUserId}::uuid
+          WHERE tenant_id = ${TENANT_ID}::uuid AND user_id = ${targetUserId}::uuid AND ${branchIn(sql, ids, 'branch_id')}
             AND transaction_date < ${from}::date
             AND transaction_type != 'remittance'
         `
       : await sql`
           SELECT COALESCE(SUM(amount), 0)::float8 AS ingoing_balance
           FROM cash_transactions
-          WHERE tenant_id = ${TENANT_ID}::uuid AND transaction_date < ${from}::date
+          WHERE tenant_id = ${TENANT_ID}::uuid AND ${branchIn(sql, ids, 'branch_id')} AND transaction_date < ${from}::date
             AND transaction_type != 'remittance'
         `
 
@@ -221,14 +225,14 @@ async function getTransactions(event) {
       ? await sql`
           SELECT COALESCE(SUM(amount), 0)::float8 AS remittances_before
           FROM cash_transactions
-          WHERE tenant_id = ${TENANT_ID}::uuid AND user_id = ${targetUserId}::uuid
+          WHERE tenant_id = ${TENANT_ID}::uuid AND user_id = ${targetUserId}::uuid AND ${branchIn(sql, ids, 'branch_id')}
             AND transaction_date < ${from}::date
             AND transaction_type = 'remittance'
         `
       : await sql`
           SELECT COALESCE(SUM(amount), 0)::float8 AS remittances_before
           FROM cash_transactions
-          WHERE tenant_id = ${TENANT_ID}::uuid AND transaction_date < ${from}::date
+          WHERE tenant_id = ${TENANT_ID}::uuid AND ${branchIn(sql, ids, 'branch_id')} AND transaction_date < ${from}::date
             AND transaction_type = 'remittance'
         `
 
@@ -245,7 +249,7 @@ async function getTransactions(event) {
       FROM cash_transaction_log l
       LEFT JOIN users u  ON u.id  = l.changed_by_user_id
       LEFT JOIN users ua ON ua.id = l.acting_as_user_id
-      WHERE l.tenant_id = ${TENANT_ID}::uuid
+      WHERE l.tenant_id = ${TENANT_ID}::uuid AND ${branchIn(sql, ids, 'l.branch_id')}
         AND (
           (l.after  ->> 'transaction_date') BETWEEN ${from} AND ${to}
           OR (l.before ->> 'transaction_date') BETWEEN ${from} AND ${to}
@@ -332,8 +336,8 @@ async function createTransaction(event) {
         )
         RETURNING *
       )
-      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
-      SELECT ins.tenant_id, ins.id, 'create', ${who(sql, authz)},
+      INSERT INTO cash_transaction_log (tenant_id, branch_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
+      SELECT ins.tenant_id, ins.branch_id, ins.id, 'create', ${who(sql, authz)},
              NULL, ${snapshot(sql, 'ins')}
       FROM ins
       RETURNING transaction_id AS id
@@ -372,8 +376,8 @@ async function deleteTransaction(event) {
         WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid
         RETURNING *
       )
-      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
-      SELECT del.tenant_id, del.id, 'delete', ${who(sql, authz)},
+      INSERT INTO cash_transaction_log (tenant_id, branch_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
+      SELECT del.tenant_id, del.branch_id, del.id, 'delete', ${who(sql, authz)},
              ${snapshot(sql, 'del')}, NULL
       FROM del
     `
@@ -423,8 +427,8 @@ async function updateTransaction(event) {
         WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid
         RETURNING *
       )
-      INSERT INTO cash_transaction_log (tenant_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
-      SELECT upd.tenant_id, upd.id, 'update', ${who(sql, authz)},
+      INSERT INTO cash_transaction_log (tenant_id, branch_id, transaction_id, action, changed_by_user_id, changed_by_name, acting_as_user_id, acting_as_name, before, after)
+      SELECT upd.tenant_id, upd.branch_id, upd.id, 'update', ${who(sql, authz)},
              ${snapshot(sql, 'old')}, ${snapshot(sql, 'upd')}
       FROM upd JOIN old ON old.id = upd.id
       WHERE (old.transaction_date, old.transaction_type, old.amount, old.comment)
