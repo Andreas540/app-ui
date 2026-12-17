@@ -7,7 +7,7 @@ import { hasRefreshHandlers, runRefreshHandlers } from './lib/appRefresh'
 import { useAuth } from './contexts/AuthContext'
 import { useTranslation, Trans } from 'react-i18next'
 import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, FEATURE_NAV_KEY, buildLetterMap } from './lib/shortcuts'
-import { NAV_ITEMS, NAV_SECTIONS } from './lib/navItems'
+import { NAV_ITEMS, NAV_SECTIONS, getFeatureLabelKey } from './lib/navItems'
 import { AVAILABLE_FEATURES, type FeatureId } from './lib/features'
 import { getTenantConfig, isTimePagesCombined, getTimePagesLayout } from './lib/tenantConfig'
 import { getAuthHeaders, listProducts, logPageView, type ProductWithCost } from './lib/api'
@@ -76,7 +76,7 @@ import { useIdleLock, clearIdleLockActivity } from './hooks/useIdleLock'
 import LockOverlay from './components/LockOverlay'
 import TenantSwitcher from './components/TenantSwitcher'
 import BranchBar from './components/BranchBar'
-import { getViewableBranches, branchesForPage, branchesHiddenOnPage } from './lib/branchView'
+import { getViewableBranches, branchesForPage, branchesHiddenOnPage, featureForPath } from './lib/branchView'
 import ProductDetailModal from './components/ProductDetailModal'
 import Contact from './pages/Contact'
 import Messages from './pages/Messages'
@@ -1268,10 +1268,14 @@ function MainApp() {
             const forPage = branchesForPage(location.pathname)
             if (!forPage || forPage.length > 0) return null
             const names = branchesHiddenOnPage(location.pathname).map(b => b.name).join(', ')
+            // The page by its menu name (navigation namespace), e.g. "Money In / Out".
+            const feature = featureForPath(location.pathname)
+            const labelKey = feature ? getFeatureLabelKey(feature as FeatureId) : null
+            const page = labelKey ? t(labelKey) : tc('branchView.thisPage')
             return (
               <div className="card no-branch-access">
-                <p>{t('branchView.noAccessHere', { names })}</p>
-                <p className="helper">{t('branchView.noAccessHereHint')}</p>
+                <p>{tc('branchView.noAccessHere', { page, names })}</p>
+                <p className="helper">{tc('branchView.noAccessHereHint')}</p>
               </div>
             )
           })()}
