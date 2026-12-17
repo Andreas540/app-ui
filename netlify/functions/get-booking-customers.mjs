@@ -3,6 +3,7 @@
 // Returns customers who have bookings for this tenant, with booking stats.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -21,6 +22,7 @@ async function getCustomers(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    const ids = await branchesInView(sql, authz, event) // bookings of the branches in view
 
     const params = event.queryStringParameters || {}
     const q = (params.q || '').trim()
@@ -40,7 +42,7 @@ async function getCustomers(event) {
           COUNT(b.id) FILTER (WHERE b.payment_status IN ('unpaid','deposit_paid') AND b.booking_status NOT IN ('canceled'))::int AS unpaid_count,
           COALESCE(SUM(b.total_amount) FILTER (WHERE b.payment_status IN ('unpaid','deposit_paid') AND b.booking_status NOT IN ('canceled')), 0)::numeric(12,2) AS unpaid_amount
         FROM customers c
-        INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID}
+        INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         WHERE c.tenant_id = ${TENANT_ID}
           AND (${like}::text IS NULL OR LOWER(c.name) LIKE ${like})
         GROUP BY c.id, c.name, c.phone
@@ -56,7 +58,7 @@ async function getCustomers(event) {
           COUNT(b.id) FILTER (WHERE b.payment_status IN ('unpaid','deposit_paid') AND b.booking_status NOT IN ('canceled'))::int AS unpaid_count,
           COALESCE(SUM(b.total_amount) FILTER (WHERE b.payment_status IN ('unpaid','deposit_paid') AND b.booking_status NOT IN ('canceled')), 0)::numeric(12,2) AS unpaid_amount
         FROM customers c
-        INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID}
+        INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         WHERE c.tenant_id = ${TENANT_ID}
           AND (${like}::text IS NULL OR LOWER(c.name) LIKE ${like})
         GROUP BY c.id, c.name, c.phone
@@ -72,7 +74,7 @@ async function getCustomers(event) {
           COUNT(b.id) FILTER (WHERE b.payment_status IN ('unpaid','deposit_paid') AND b.booking_status NOT IN ('canceled'))::int AS unpaid_count,
           COALESCE(SUM(b.total_amount) FILTER (WHERE b.payment_status IN ('unpaid','deposit_paid') AND b.booking_status NOT IN ('canceled')), 0)::numeric(12,2) AS unpaid_amount
         FROM customers c
-        INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID}
+        INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         WHERE c.tenant_id = ${TENANT_ID}
           AND (${like}::text IS NULL OR LOWER(c.name) LIKE ${like})
         GROUP BY c.id, c.name, c.phone
@@ -84,7 +86,7 @@ async function getCustomers(event) {
     const countRows = await sql`
       SELECT COUNT(DISTINCT c.id)::int AS total
       FROM customers c
-      INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID}
+      INNER JOIN bookings b ON b.customer_id = c.id AND b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
       WHERE c.tenant_id = ${TENANT_ID}
         AND (${like}::text IS NULL OR LOWER(c.name) LIKE ${like})
     `

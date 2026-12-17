@@ -3,6 +3,7 @@
 // Returns paginated, filtered bookings list.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -21,6 +22,7 @@ async function getBookings(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    const ids = await branchesInView(sql, authz, event) // bookings of the branches in view
 
     const params = event.queryStringParameters || {}
     const status = params.status || null
@@ -43,7 +45,7 @@ async function getBookings(event) {
       FROM bookings b
       LEFT JOIN customers c ON c.id = b.customer_id
       LEFT JOIN services  s ON s.id = b.service_id
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND (${status}::text IS NULL OR b.booking_status = ${status})
         AND (${dateFrom}::date IS NULL OR b.start_at >= ${dateFrom}::date)
         AND (${dateTo}::date IS NULL   OR b.start_at <  (${dateTo}::date + interval '1 day'))
@@ -55,7 +57,7 @@ async function getBookings(event) {
     const countRows = await sql`
       SELECT COUNT(*)::int AS total
       FROM bookings b
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND (${status}::text IS NULL OR b.booking_status = ${status})
         AND (${dateFrom}::date IS NULL OR b.start_at >= ${dateFrom}::date)
         AND (${dateTo}::date IS NULL   OR b.start_at <  (${dateTo}::date + interval '1 day'))
@@ -66,7 +68,7 @@ async function getBookings(event) {
       SELECT DISTINCT c.id, c.name
       FROM bookings b
       JOIN customers c ON c.id = b.customer_id
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND c.name IS NOT NULL
       ORDER BY c.name ASC
     `

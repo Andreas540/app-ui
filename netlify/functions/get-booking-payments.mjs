@@ -3,6 +3,7 @@
 // Returns booking payment summary — outstanding and collected.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -21,6 +22,7 @@ async function getPayments(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    const ids = await branchesInView(sql, authz, event) // bookings of the branches in view
 
     const params = event.queryStringParameters || {}
     const paymentStatus = params.status || null   // unpaid | deposit_paid | paid | all
@@ -39,7 +41,7 @@ async function getPayments(event) {
         COUNT(*) FILTER (WHERE payment_status = 'paid')::int                                         AS paid_count,
         COUNT(*) FILTER (WHERE payment_status IN ('unpaid','deposit_paid'))::int                     AS outstanding_count
       FROM bookings
-      WHERE tenant_id = ${TENANT_ID}
+      WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
         AND booking_status NOT IN ('canceled')
         AND (${dateFrom}::date IS NULL OR start_at >= ${dateFrom}::date)
         AND (${dateTo}::date   IS NULL OR start_at <  (${dateTo}::date + interval '1 day'))
@@ -56,7 +58,7 @@ async function getPayments(event) {
       FROM bookings b
       LEFT JOIN customers c ON c.id = b.customer_id
       LEFT JOIN services  s ON s.id = b.service_id
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND b.booking_status NOT IN ('canceled')
         AND (${paymentStatus}::text IS NULL OR ${paymentStatus} = 'all' OR b.payment_status = ${paymentStatus})
         AND (${dateFrom}::date IS NULL OR b.start_at >= ${dateFrom}::date)
@@ -68,7 +70,7 @@ async function getPayments(event) {
     const countRows = await sql`
       SELECT COUNT(*)::int AS total
       FROM bookings b
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND b.booking_status NOT IN ('canceled')
         AND (${paymentStatus}::text IS NULL OR ${paymentStatus} = 'all' OR b.payment_status = ${paymentStatus})
         AND (${dateFrom}::date IS NULL OR b.start_at >= ${dateFrom}::date)

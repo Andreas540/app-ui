@@ -43,6 +43,11 @@ export interface ViewableBranch {
  * People and cash (2026-12-17): Employees (own branch, plus anyone with shifts
  * there), time entry and approval (shifts by their branch), Production (days and
  * shortages) and Cash (entries, balances, history). Employee links: unchanged.
+ * Partners, suppliers, bookings (2026-12-17): partners and suppliers are shared
+ * records, listed in every branch; what is owed, their orders and payments are the
+ * branches in view. Bookings by their branch; a booking's client list = clients with
+ * bookings there. Messages are a person's own support messages (nothing per branch).
+ * The Dashboard: every card now reads branch-aware endpoints.
  */
 export const BRANCH_AWARE_PATHS: string[] = [
   '/customers', '/customers/:id', '/orders/new', '/payments', '/bookings/new',
@@ -50,6 +55,9 @@ export const BRANCH_AWARE_PATHS: string[] = [
   '/reports', '/reports/customers', '/reports/timeline', '/reports/bizwiz', '/reports/simulations',
   '/warehouse', '/supply-chain', '/not-delivered',
   '/employees', '/time-entry', '/time-approval', '/labor-production', '/cash/money-in-out', '/cash/overview',
+  '/', '/partners', '/partners/new', '/partners/:id', '/partners/:id/edit',
+  '/suppliers', '/suppliers/new', '/suppliers/:id', '/suppliers/:id/edit',
+  '/bookings', '/bookings/list', '/bookings/:id', '/bookings/clients', '/bookings/payments', '/messages',
 ]
 
 export const BRANCH_VIEW_EVENT = 'branch-view-change'

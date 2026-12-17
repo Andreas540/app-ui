@@ -4,7 +4,7 @@
 // and outstanding balance count — all from our DB (not the provider).
 
 import { resolveAuthz } from './utils/auth.mjs'
-import { tzInView } from './utils/scope.mjs'
+import { tzInView, branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -23,6 +23,7 @@ async function getDashboard(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    const ids = await branchesInView(sql, authz, event) // bookings of the branches in view
 
     // "Today" in the business's local day: the branch in view's timezone, else the account's
     const tenantTz = await tzInView(sql, authz, event)
@@ -39,7 +40,7 @@ async function getDashboard(event) {
       FROM bookings b
       LEFT JOIN customers c ON c.id = b.customer_id
       LEFT JOIN services  s ON s.id = b.service_id
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND b.start_at >= date_trunc('day', now() AT TIME ZONE ${tenantTz})
         AND b.start_at <  date_trunc('day', now() AT TIME ZONE ${tenantTz}) + interval '1 day'
         AND b.booking_status NOT IN ('canceled')
@@ -58,7 +59,7 @@ async function getDashboard(event) {
       FROM bookings b
       LEFT JOIN customers c ON c.id = b.customer_id
       LEFT JOIN services  s ON s.id = b.service_id
-      WHERE b.tenant_id = ${TENANT_ID}
+      WHERE b.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'b.branch_id')}
         AND b.start_at >= date_trunc('day', now() AT TIME ZONE ${tenantTz}) + interval '1 day'
         AND b.start_at <  date_trunc('day', now() AT TIME ZONE ${tenantTz}) + interval '8 days'
         AND b.booking_status NOT IN ('canceled')
@@ -72,7 +73,7 @@ async function getDashboard(event) {
         COALESCE(SUM(total_amount), 0)::numeric(12,2) AS monthly_revenue,
         COUNT(*)::int                                  AS booking_count
       FROM bookings
-      WHERE tenant_id = ${TENANT_ID}
+      WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
         AND booking_status IN ('confirmed', 'completed')
         AND start_at >= date_trunc('month', now() AT TIME ZONE ${tenantTz})
         AND start_at <  date_trunc('month', now() AT TIME ZONE ${tenantTz}) + interval '1 month'
@@ -84,7 +85,7 @@ async function getDashboard(event) {
         COUNT(*)::int                                      AS outstanding_count,
         COALESCE(SUM(total_amount), 0)::numeric(12,2)     AS outstanding_amount
       FROM bookings
-      WHERE tenant_id = ${TENANT_ID}
+      WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
         AND payment_status IN ('unpaid', 'deposit_paid')
         AND booking_status IN ('pending', 'confirmed')
     `

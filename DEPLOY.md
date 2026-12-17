@@ -174,11 +174,12 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/109_branch_report_functions.sql` — `costs_all_for`, `revenue_profit_surplus_for`, `customer_product_monthly_for`: per-branch copies of the report views (the views are unchanged; Power BI reads them). Additive. The app calls them only while a narrower branch selection is active, so with one branch nothing depends on them; still run before the code. Applied to staging 2026-12-17 (check: rps_diff 0, cpm_diff 0 on real data).
-- `db/110_branch_stock_function.sql` — `product_stock_for`: per-branch copy of the `product_stock` view (the view is unchanged). Additive. Warehouse, Supply chain and the product stock popup call it while a narrower branch selection is active, so run it before the code. Applied to staging 2026-12-17 (check: stock_diff 0, branch_sum_diff 0 on real data).
+- None.
 
 **Applied to production:**
-- Believed current through `db/108_cash_edit_off_by_default.sql`.
+- Believed current through `db/110_branch_stock_function.sql`.
+- `db/109_branch_report_functions.sql` — `costs_all_for`, `revenue_profit_surplus_for`, `customer_product_monthly_for`: per-branch copies of the report views (the views are unchanged; Power BI reads them). Additive. The app calls them only while a narrower branch selection is active, so with one branch nothing depends on them; still run before the code. Applied to staging 2026-12-17 (check: rps_diff 0, cpm_diff 0 on real data). Applied to production 2026-12-17 (rps_diff 0, cpm_diff 0).
+- `db/110_branch_stock_function.sql` — `product_stock_for`: per-branch copy of the `product_stock` view (the view is unchanged). Additive. Warehouse, Supply chain and the product stock popup call it while a narrower branch selection is active, so run it before the code. Applied to staging 2026-12-17 (check: stock_diff 0, branch_sum_diff 0 on real data). Applied to production 2026-12-17 (stock_diff 0, branch_sum_diff 0).
 - `db/108_cash_edit_off_by_default.sql` — applied 2026-12-17 to staging and production (no code change); Andreas pasted the check: column_default false on both.
 - `db/107_audit_checks.sql` — applied 2026-12-17 before merge; Andreas pasted the check: checks 83, with_problems 0, broken 0 (production data clean on all cross-account and branch checks).
 - `db/106_restore_tenants_booking_slug.sql` — applied 2026-12-16 (no code change) so the Power BI model "BLV reports" refreshes again; Andreas pasted the check: column_back 1. Do not drop `tenants.booking_slug` without updating Power BI first.

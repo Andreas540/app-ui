@@ -1,6 +1,7 @@
 // netlify/functions/price-checker.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 function cors(status, body) {
   return {
@@ -42,6 +43,9 @@ async function getPriceData(event) {
     const TENANT_ID = authz.tenantId;
 
     const allCustomers = customerId === 'all';
+    // Last and average price from the orders of the branches in view (null = all).
+    // The customer's set price stays shared, like the catalog.
+    const ids = await branchesInView(sql, authz, event);
 
     // Get effective customer price: customer override if set, otherwise product catalog price
     const customerPriceRows = allCustomers
@@ -72,7 +76,7 @@ async function getPriceData(event) {
           FROM orders o
           JOIN order_items oi ON oi.order_id = o.id
           LEFT JOIN customers c ON c.id = o.customer_id
-          WHERE o.tenant_id = ${TENANT_ID}
+          WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
             AND oi.product_id = ${productId}
           ORDER BY o.order_date DESC, o.created_at DESC
           LIMIT 1
@@ -82,7 +86,7 @@ async function getPriceData(event) {
           FROM orders o
           JOIN order_items oi ON oi.order_id = o.id
           LEFT JOIN customers c ON c.id = o.customer_id
-          WHERE o.tenant_id = ${TENANT_ID}
+          WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
             AND o.customer_id = ${customerId}
             AND oi.product_id = ${productId}
           ORDER BY o.order_date DESC, o.created_at DESC
@@ -97,7 +101,7 @@ async function getPriceData(event) {
             COUNT(DISTINCT o.id) as order_count
           FROM orders o
           JOIN order_items oi ON oi.order_id = o.id
-          WHERE o.tenant_id = ${TENANT_ID}
+          WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
             AND oi.product_id = ${productId}
         `
       : await sql`
@@ -106,7 +110,7 @@ async function getPriceData(event) {
             COUNT(DISTINCT o.id) as order_count
           FROM orders o
           JOIN order_items oi ON oi.order_id = o.id
-          WHERE o.tenant_id = ${TENANT_ID}
+          WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
             AND o.customer_id = ${customerId}
             AND oi.product_id = ${productId}
         `;
