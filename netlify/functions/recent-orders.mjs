@@ -1,6 +1,7 @@
 // Create this file: netlify/functions/recent-orders.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -19,6 +20,8 @@ async function getRecentOrders(event) {
     // Resolve tenant from JWT
     const authz = await resolveAuthz({ sql, event });
     const TENANT_ID = authz.tenantId;
+    // Only the branches in view (null = all)
+    const ids = await branchesInView(sql, authz, event);
     
     // Get filter from query parameters
     const filter = event.queryStringParameters?.filter;
@@ -53,6 +56,7 @@ async function getRecentOrders(event) {
       LEFT JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN products p ON p.id = oi.product_id AND p.tenant_id = o.tenant_id
       WHERE o.tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, ids, 'o.branch_id')}
         ${filter === 'not-delivered' ? sql`AND o.delivered = false` : sql``}
       GROUP BY
         o.id,

@@ -4,6 +4,7 @@
 
 import { neon }                    from '@neondatabase/serverless'
 import { resolveAuthz }            from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { callClaude, logAiUsage }  from './utils/ai.mjs'
 import { GENERAL_TONE, TOPICS }    from './utils/ai-prompts.mjs'
 import { logActivity }             from './utils/activity-logger.mjs'
@@ -24,6 +25,9 @@ export const handler = withErrorLogging('supply_chain_analyze', async (event) =>
   const authz = await resolveAuthz({ sql, event })
   if (authz.error) return resp(403, { error: authz.error })
   const TENANT_ID = authz.tenantId
+  // Branches in view (null = all): their sales (db/109), stock and orders only.
+  const ids = await branchesInView(sql, authz, event)
+  const cpm = ids ? sql`customer_product_monthly_for(${TENANT_ID}::uuid, ${ids}::uuid[])` : sql`v_customer_product_monthly`
 
   const [
       demandMonthly,
@@ -39,7 +43,7 @@ export const handler = withErrorLogging('supply_chain_analyze', async (event) =>
           product_name,
           TO_CHAR(month, 'YYYY-MM') AS month,
           SUM(qty)::int             AS qty
-        FROM v_customer_product_monthly
+        FROM ${cpm}
         WHERE tenant_id = ${TENANT_ID}
           AND month >= DATE_TRUNC('month', NOW()) - INTERVAL '6 months'
         GROUP BY product_name, month
@@ -55,13 +59,13 @@ export const handler = withErrorLogging('supply_chain_analyze', async (event) =>
             SUM(CASE WHEN supplier_manual_delivered = 'P'        THEN qty ELSE 0 END) AS finished_from_p,
             SUM(CASE WHEN supplier_manual_delivered = 'D'        THEN qty ELSE 0 END) AS outbound_qty
           FROM warehouse_deliveries
-          WHERE tenant_id = ${TENANT_ID}
+          WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
           GROUP BY product_id
         ),
         lp AS (
           SELECT product_id, SUM(qty_produced) AS produced_qty
           FROM labor_production
-          WHERE tenant_id = ${TENANT_ID}
+          WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
           GROUP BY product_id
         ),
         base AS (
@@ -97,7 +101,7 @@ export const handler = withErrorLogging('supply_chain_analyze', async (event) =>
         JOIN order_items_suppliers ois ON ois.order_id = os.id
         JOIN products  p ON p.id = ois.product_id
         JOIN suppliers s ON s.id = os.supplier_id
-        WHERE os.tenant_id  = ${TENANT_ID}
+        WHERE os.tenant_id  = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
           AND os.delivered  = FALSE
           AND os.in_customs = FALSE
         GROUP BY p.name, s.name, os.est_delivery_date
@@ -112,7 +116,7 @@ export const handler = withErrorLogging('supply_chain_analyze', async (event) =>
             GREATEST(oi.qty - COALESCE(o.delivered_quantity, 0), 0) AS remaining_qty
           FROM orders o
           JOIN order_items oi ON oi.order_id = o.id
-          WHERE o.tenant_id = ${TENANT_ID}
+          WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
             AND oi.qty > COALESCE(o.delivered_quantity, 0)
         )
         SELECT
@@ -134,7 +138,7 @@ export const handler = withErrorLogging('supply_chain_analyze', async (event) =>
         FROM orders_suppliers os
         JOIN order_items_suppliers ois ON ois.order_id = os.id
         JOIN products p ON p.id = ois.product_id
-        WHERE os.tenant_id      = ${TENANT_ID}
+        WHERE os.tenant_id      = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
           AND os.delivered      = TRUE
           AND os.delivery_date  IS NOT NULL
           AND os.est_delivery_date IS NOT NULL

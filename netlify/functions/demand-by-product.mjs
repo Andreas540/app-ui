@@ -1,6 +1,7 @@
 // netlify/functions/demand-by-product.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -21,6 +22,7 @@ async function getDemandByProduct(event) {
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
+    const ids = await branchesInView(sql, authz, event) // branches in view, null = all
     const params = event.queryStringParameters || {}
     
     let fromDate, toDate
@@ -54,7 +56,7 @@ async function getDemandByProduct(event) {
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       JOIN products p ON p.id = oi.product_id
-      WHERE o.tenant_id = ${TENANT_ID}
+      WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
         AND o.order_date >= ${fromDate}
         AND o.order_date <= ${toDate}
         AND LOWER(TRIM(p.name)) != 'refund/discount'

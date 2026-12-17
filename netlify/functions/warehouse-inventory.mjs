@@ -1,6 +1,7 @@
 // netlify/functions/warehouse-inventory.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -20,6 +21,12 @@ async function getInventory(event) {
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
+    // Branches in view (null = all). Stock is the branch's own stock rows; orders and
+    // supply orders are the branch's own. All branches: exactly as before (the
+    // product_stock view, untouched). Some: product_stock_for (db/110).
+    const ids = await branchesInView(sql, authz, event)
+    const stockSrc = ids ? sql`product_stock_for(${TENANT_ID}::uuid, ${ids}::uuid[])` : sql`product_stock`
+
     // ── Sellable products — via product_stock view ─────────────────────────
     // on_hand is resolved centrally for all unit_tracking modes:
     //   'none'              → ledger_qty (existing M/S/P/D logic)
@@ -32,7 +39,7 @@ async function getInventory(event) {
           json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'order_ref', order_ref(o.branch_id, o.order_no), 'qty', GREATEST(oi.qty - oi.delivered_qty, 0)) ORDER BY o.order_no) AS orders
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
-        WHERE o.tenant_id = ${TENANT_ID}
+        WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
           AND o.delivered = FALSE
           AND oi.qty > oi.delivered_qty
           AND NOT oi.stock_removed -- ticked lines already left stock (db/85)
@@ -45,7 +52,7 @@ async function getInventory(event) {
           json_agg(json_build_object('order_id', os.id, 'order_no', os.order_no, 'order_ref', order_ref(os.branch_id, os.order_no, 'supply'), 'qty', ois.qty - COALESCE(ois.qty_received, 0)) ORDER BY os.order_no) AS orders
         FROM order_items_suppliers ois
         JOIN orders_suppliers os ON os.id = ois.order_id
-        WHERE os.tenant_id = ${TENANT_ID}
+        WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
           AND ois.qty > COALESCE(ois.qty_received, 0)
           AND ois.product_id IS NOT NULL
         GROUP BY ois.product_id
@@ -68,7 +75,7 @@ async function getInventory(event) {
         c.orders             AS committed_orders,
         oo.orders            AS on_order_orders
       FROM products p
-      JOIN product_stock ps   ON ps.product_id = p.id AND ps.tenant_id = ${TENANT_ID}
+      JOIN ${stockSrc} ps   ON ps.product_id = p.id AND ps.tenant_id = ${TENANT_ID}
       LEFT JOIN committed c   ON c.product_id  = p.id
       LEFT JOIN on_order oo   ON oo.product_id = p.id
       LEFT JOIN tenant_hidden_products thp ON thp.product_id = p.id AND thp.tenant_id = ${TENANT_ID}
@@ -95,14 +102,14 @@ async function getInventory(event) {
           SUM(CASE WHEN supplier_manual_delivered IN ('M', 'S') THEN qty ELSE 0 END) AS received,
           SUM(CASE WHEN supplier_manual_delivered = 'C'         THEN qty ELSE 0 END) AS consumed
         FROM warehouse_deliveries
-        WHERE tenant_id = ${TENANT_ID}
+        WHERE tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'branch_id')}
         GROUP BY product_id
       ),
       mat_on_order AS (
         SELECT ois.product_id, SUM(ois.qty - COALESCE(ois.qty_received, 0)) AS qty
         FROM order_items_suppliers ois
         JOIN orders_suppliers os ON os.id = ois.order_id
-        WHERE os.tenant_id = ${TENANT_ID}
+        WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
           AND ois.qty > COALESCE(ois.qty_received, 0)
         GROUP BY ois.product_id
       ),
@@ -152,7 +159,7 @@ async function getInventory(event) {
         JOIN customers c ON c.id = o.customer_id
         LEFT JOIN products p ON p.id = oi.product_id AND p.tenant_id = o.tenant_id
         LEFT JOIN services s ON s.id = oi.service_id
-        WHERE o.tenant_id = ${TENANT_ID}
+        WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
           AND o.delivered = FALSE
           AND oi.unit_identifier IS NOT NULL
         ORDER BY p.name, s.name, o.order_date DESC, o.order_no DESC
@@ -171,7 +178,7 @@ async function getInventory(event) {
       JOIN orders o    ON o.id = oi.order_id
       JOIN customers c ON c.id = o.customer_id
       JOIN products p  ON p.id = oi.product_id
-      WHERE o.tenant_id = ${TENANT_ID}
+      WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
         AND oi.stock_removed
         AND oi.qty > GREATEST(oi.delivered_qty, 0)
       GROUP BY oi.product_id, p.name

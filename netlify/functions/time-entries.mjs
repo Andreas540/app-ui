@@ -2,7 +2,7 @@
 
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { getAuthContext } from './utils/employee-auth.mjs'
-import { branchInView } from './utils/scope.mjs'
+import { branchInView, branchesInView, branchIn } from './utils/scope.mjs'
 import { nowInTz } from './utils/tz.mjs'
 import { findCurrentShift } from './utils/current-shift.mjs'
 
@@ -107,6 +107,10 @@ async function getTimeEntries(event) {
     const approvedParam = params.get('approved')
     const approved = approvedParam === null || approvedParam === undefined ? null : approvedParam === 'true'
 
+    // The app's lists: shifts in the branches in view. An employee link sees all of
+    // its own shifts, exactly as before (no selector there).
+    const ids = ctx.mode === 'app' ? await branchesInView(sql, ctx.authz, event) : null
+
     const rows = await sql`
       SELECT
         te.id,
@@ -168,7 +172,7 @@ async function getTimeEntries(event) {
       FROM time_entries te
       JOIN employees e ON e.id = te.employee_id
       LEFT JOIN users au ON au.id = te.approved_by_user_id
-      WHERE te.tenant_id = ${TENANT_ID}
+      WHERE te.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'te.branch_id')}
         AND (${employeeId}::uuid IS NULL OR te.employee_id = ${employeeId}::uuid)
         AND (${from}::date IS NULL OR te.work_date >= ${from}::date)
         AND (${to}::date IS NULL OR te.work_date <= ${to}::date)

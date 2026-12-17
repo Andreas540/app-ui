@@ -5,6 +5,7 @@
 // GET /api/ai-assistant?action=suggest&lang=en   → { suggestions: string[] }
 // POST /api/ai-assistant?action=ask&lang=en  + { question } → { answer: string }
 
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { neon }                    from '@neondatabase/serverless'
 import { resolveAuthz }            from './utils/auth.mjs'
 import { callClaude, logAiUsage }  from './utils/ai.mjs'
@@ -29,7 +30,7 @@ export const handler = async (event) => {
 
     // ── action=snapshot ────────────────────────────────────────────────────────
     if (action === 'snapshot') {
-      const snapshot = await fetchSnapshot(sql, TENANT_ID)
+      const snapshot = await fetchSnapshot(sql, TENANT_ID, await branchesInView(sql, authz, event))
       return resp(200, { snapshot })
     }
 
@@ -38,7 +39,7 @@ export const handler = async (event) => {
       const langNames = { en: 'English', sv: 'Swedish', es: 'Spanish' }
       const langName  = langNames[lang] ?? 'English'
 
-      const snapshot       = await fetchSnapshot(sql, TENANT_ID)
+      const snapshot       = await fetchSnapshot(sql, TENANT_ID, await branchesInView(sql, authz, event))
       const contextSummary = buildContextSummary(snapshot)
 
       const systemPrompt =
@@ -77,7 +78,7 @@ export const handler = async (event) => {
       const langNames = { en: 'English', sv: 'Swedish', es: 'Spanish' }
       const langName  = langNames[lang] ?? 'English'
 
-      const snapshot       = await fetchSnapshot(sql, TENANT_ID)
+      const snapshot       = await fetchSnapshot(sql, TENANT_ID, await branchesInView(sql, authz, event))
       const contextSummary = buildContextSummary(snapshot)
 
       const systemPrompt =
@@ -116,7 +117,12 @@ export const handler = async (event) => {
 
 // ── Fetch snapshot from DB ─────────────────────────────────────────────────────
 
-async function fetchSnapshot(sql, TENANT_ID) {
+// ids: the branches in view (null = all). Some branches: the per-branch copy of
+// the customer view (db/109) and only their costs and orders.
+async function fetchSnapshot(sql, TENANT_ID, ids = null) {
+  const cpm = ids
+    ? sql`customer_product_monthly_for(${TENANT_ID}::uuid, ${ids}::uuid[]) cpm`
+    : sql`public.v_customer_product_monthly`
   const [
     tenantRows,
     monthlyRevenue,
@@ -134,7 +140,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
         TO_CHAR(month, 'YYYY-MM')      AS month,
         SUM(revenue)::float8            AS revenue,
         SUM(gross_profit)::float8       AS gross_profit
-      FROM public.v_customer_product_monthly
+      FROM ${cpm}
       WHERE tenant_id = ${TENANT_ID}
         AND month >= (DATE_TRUNC('month', NOW()) - INTERVAL '12 months')::date
       GROUP BY month
@@ -147,7 +153,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
         customer_type,
         SUM(revenue)::float8      AS revenue,
         SUM(gross_profit)::float8 AS gross_profit
-      FROM public.v_customer_product_monthly
+      FROM ${cpm}
       WHERE tenant_id = ${TENANT_ID}
       GROUP BY customer_id, customer_name, customer_type
       ORDER BY SUM(revenue) DESC
@@ -160,7 +166,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
         SUM(qty)::int             AS qty,
         SUM(revenue)::float8      AS revenue,
         SUM(gross_profit)::float8 AS gross_profit
-      FROM public.v_customer_product_monthly
+      FROM ${cpm}
       WHERE tenant_id = ${TENANT_ID}
       GROUP BY product_id, product_name
       ORDER BY SUM(revenue) DESC
@@ -173,6 +179,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
         SUM(amount)::float8 AS amount
       FROM public.costs
       WHERE tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, ids, 'branch_id')}
         AND cost_date >= (DATE_TRUNC('month', NOW()) - INTERVAL '11 months')::date
       GROUP BY cost_category
       ORDER BY SUM(amount) DESC
@@ -182,6 +189,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
       SELECT cost_category, amount::float8, start_date, end_date
       FROM public.costs_recurring
       WHERE tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, ids, 'branch_id')}
         AND (end_date IS NULL OR end_date >= NOW())
       ORDER BY amount DESC
     `,
@@ -196,6 +204,7 @@ async function fetchSnapshot(sql, TENANT_ID) {
       JOIN public.customers   c  ON c.id  = o.customer_id
       JOIN public.order_items oi ON oi.order_id = o.id
       WHERE o.tenant_id = ${TENANT_ID}
+        AND ${branchIn(sql, ids, 'o.branch_id')}
         AND o.notes IS DISTINCT FROM 'Old tab'
       GROUP BY o.id, o.order_no, o.order_date, c.name
       ORDER BY o.order_date DESC

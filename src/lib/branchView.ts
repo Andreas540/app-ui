@@ -35,10 +35,21 @@ export interface ViewableBranch {
  * POs, costs; products are shared), and the lists built on the same searches:
  * Quick sales and Supply tracking; and the pages whose lists use them: New supply
  * order (its order list and PO pick list) and New cost (its list of costs).
+ * Reports (2026-12-17): Reports, Customer reports, Timeline, BizWiz and
+ * Simulations (per-branch copies of the report views, db/109).
+ * Stock (2026-12-17): Warehouse, Supply chain and Not delivered. A branch's stock
+ * is its own stock rows (product_stock_for, db/110); committed and on order are
+ * its own orders and supply orders.
+ * People and cash (2026-12-17): Employees (own branch, plus anyone with shifts
+ * there), time entry and approval (shifts by their branch), Production (days and
+ * shortages) and Cash (entries, balances, history). Employee links: unchanged.
  */
 export const BRANCH_AWARE_PATHS: string[] = [
   '/customers', '/customers/:id', '/orders/new', '/payments', '/bookings/new',
   '/search', '/supply-tracking', '/pos/quick-sales', '/supplier-orders/new', '/costs/new',
+  '/reports', '/reports/customers', '/reports/timeline', '/reports/bizwiz', '/reports/simulations',
+  '/warehouse', '/supply-chain', '/not-delivered',
+  '/employees', '/time-entry', '/time-approval', '/labor-production', '/cash/money-in-out', '/cash/overview',
 ]
 
 export const BRANCH_VIEW_EVENT = 'branch-view-change'

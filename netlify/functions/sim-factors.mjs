@@ -2,6 +2,7 @@
 // Returns per-period totals for simulation factors (repayments, partner shares).
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return resp(204, {})
@@ -23,6 +24,8 @@ export const handler = async (event) => {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return resp(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
+    // Only the branches in view (null = all)
+    const ids = await branchesInView(sql, authz, event)
 
     const trunc = period === 'year' ? 'year' : 'month'
 
@@ -46,6 +49,7 @@ export const handler = async (event) => {
             SUM(amount)::float8                            AS amount
           FROM payments
           WHERE tenant_id  = ${TENANT_ID}
+            AND ${branchIn(sql, ids, 'branch_id')}
             AND payment_type = 'Repayment'
             AND date_trunc(${trunc}, payment_date)::date >= ${fromDate}::date
             AND date_trunc(${trunc}, payment_date)::date <= ${toDate}::date
@@ -59,6 +63,7 @@ export const handler = async (event) => {
             SUM(amount)::float8                            AS amount
           FROM payments
           WHERE tenant_id  = ${TENANT_ID}
+            AND ${branchIn(sql, ids, 'branch_id')}
             AND payment_type = 'Repayment'
           GROUP BY 1
           ORDER BY 1 ASC
@@ -90,6 +95,7 @@ export const handler = async (event) => {
             )::float8 AS amount
           FROM returns r
           WHERE r.tenant_id = ${TENANT_ID}
+            AND ${branchIn(sql, ids, 'r.branch_id')}
             AND r.settlement_type IN ('refund', 'store_credit')
             AND date_trunc(${trunc}, r.return_date)::date >= ${fromDate}::date
             AND date_trunc(${trunc}, r.return_date)::date <= ${toDate}::date
@@ -117,6 +123,7 @@ export const handler = async (event) => {
             )::float8 AS amount
           FROM returns r
           WHERE r.tenant_id = ${TENANT_ID}
+            AND ${branchIn(sql, ids, 'r.branch_id')}
             AND r.settlement_type IN ('refund', 'store_credit')
           GROUP BY 1
           ORDER BY 1 ASC
@@ -132,6 +139,7 @@ export const handler = async (event) => {
           FROM order_partners op
           JOIN orders o ON o.id = op.order_id
           WHERE o.tenant_id = ${TENANT_ID}
+            AND ${branchIn(sql, ids, 'o.branch_id')}
             AND date_trunc(${trunc}, o.order_date)::date >= ${fromDate}::date
             AND date_trunc(${trunc}, o.order_date)::date <= ${toDate}::date
           GROUP BY 1
@@ -145,6 +153,7 @@ export const handler = async (event) => {
           FROM order_partners op
           JOIN orders o ON o.id = op.order_id
           WHERE o.tenant_id = ${TENANT_ID}
+            AND ${branchIn(sql, ids, 'o.branch_id')}
           GROUP BY 1
           ORDER BY 1 ASC
         `

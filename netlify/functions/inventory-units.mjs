@@ -7,6 +7,7 @@
 // DELETE ?id=<bigint>  — demote (only unsold units; FK blocks units tied to active order lines)
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 
 export const handler = withErrorLogging('inventory-units', async (event) => {
@@ -30,6 +31,7 @@ async function listUnits(event) {
   const status    = params.get('status') // optional filter
 
   if (!productId) return cors(400, { error: 'product_id required' })
+  const ids = await branchesInView(sql, authz, event) // units in the branches in view
 
   const units = await sql`
     SELECT
@@ -50,7 +52,7 @@ async function listUnits(event) {
                               AND o2.delivered = FALSE
                               AND o2.tenant_id = ${TENANT_ID}
     LEFT JOIN customers   c2  ON c2.id = o2.customer_id
-    WHERE iu.tenant_id  = ${TENANT_ID}
+    WHERE iu.tenant_id  = ${TENANT_ID} AND ${branchIn(sql, ids, 'iu.branch_id')}
       AND iu.product_id = ${productId}
       AND (${status ?? null}::text IS NULL OR iu.listing_status = ${status ?? null})
     ORDER BY iu.listing_status, iu.created_at DESC

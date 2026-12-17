@@ -11,6 +11,7 @@
 import { resolveAuthz } from './utils/auth.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
 import { loadPendingOrderRows } from './utils/pending-orders.mjs'
+import { branchesInView } from './utils/scope.mjs'
 
 export const handler = withErrorLogging('not_delivered', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -24,7 +25,7 @@ export const handler = withErrorLogging('not_delivered', async (event) => {
   const authz = await resolveAuthz({ sql, event })
   if (authz.error) return cors(403, { error: authz.error })
 
-  const rows = await loadPendingOrderRows(sql, authz.tenantId)
+  const rows = await loadPendingOrderRows(sql, authz.tenantId, await branchesInView(sql, authz, event))
   return cors(200, { rows })
 })
 

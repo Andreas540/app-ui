@@ -1,6 +1,7 @@
 // netlify/functions/supply-chain-overview.mjs
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -24,6 +25,12 @@ async function getSupplyChainOverview(event) {
     if (authz.error) return cors(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
+    // Branches in view (null = all). Stock is the branch's own stock rows; orders and
+    // supply orders are the branch's own. All branches: exactly as before (the
+    // product_stock view, untouched). Some: product_stock_for (db/110).
+    const ids = await branchesInView(sql, authz, event)
+    const stockSrc = ids ? sql`product_stock_for(${TENANT_ID}::uuid, ${ids}::uuid[])` : sql`product_stock`
+
     // 1. Recently delivered (last 30 days) - GROUP BY order_id to get net quantities per order
     const recent_deliveries_raw = await sql`
       SELECT
@@ -34,7 +41,7 @@ async function getSupplyChainOverview(event) {
         SUM(wd.qty) as qty
       FROM warehouse_deliveries wd
       LEFT JOIN orders o ON o.id = wd.order_id AND o.tenant_id = ${TENANT_ID}
-      WHERE wd.tenant_id = ${TENANT_ID}
+      WHERE wd.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'wd.branch_id')}
         AND wd.supplier_manual_delivered = 'D'
         AND wd.date >= CURRENT_DATE - INTERVAL '30 days'
       GROUP BY wd.customer, wd.product, wd.order_id, o.delivered_at
@@ -72,7 +79,7 @@ async function getSupplyChainOverview(event) {
           END AS delivered
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
-        WHERE o.tenant_id = ${TENANT_ID}
+        WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
           AND o.delivered = FALSE
       )
       SELECT
@@ -112,7 +119,7 @@ async function getSupplyChainOverview(event) {
           END AS delivered
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
-        WHERE o.tenant_id = ${TENANT_ID}
+        WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
           AND o.delivered = FALSE
       )
       SELECT
@@ -145,7 +152,7 @@ const warehouse_inventory = await sql`
       json_agg(json_build_object('order_id', o.id, 'order_no', o.order_no, 'order_ref', order_ref(o.branch_id, o.order_no), 'qty', GREATEST(oi.qty - oi.delivered_qty, 0)) ORDER BY o.order_no) AS orders
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id
-    WHERE o.tenant_id = ${TENANT_ID}
+    WHERE o.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'o.branch_id')}
       AND o.delivered = FALSE
       AND oi.qty > oi.delivered_qty
       AND NOT oi.stock_removed -- ticked lines already left stock (db/85)
@@ -158,7 +165,7 @@ const warehouse_inventory = await sql`
       json_agg(json_build_object('order_id', os.id, 'order_no', os.order_no, 'order_ref', order_ref(os.branch_id, os.order_no, 'supply'), 'qty', ois.qty - COALESCE(ois.qty_received, 0)) ORDER BY os.order_no) AS orders
     FROM order_items_suppliers ois
     JOIN orders_suppliers os ON os.id = ois.order_id
-    WHERE os.tenant_id = ${TENANT_ID}
+    WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
       AND ois.qty > COALESCE(ois.qty_received, 0)
       AND ois.product_id IS NOT NULL
     GROUP BY ois.product_id
@@ -175,7 +182,7 @@ const warehouse_inventory = await sql`
     c.orders                            AS committed_orders,
     oo.orders                           AS on_order_orders
   FROM products p
-  JOIN product_stock ps   ON ps.product_id = p.id AND ps.tenant_id = ${TENANT_ID}
+  JOIN ${stockSrc} ps   ON ps.product_id = p.id AND ps.tenant_id = ${TENANT_ID}
   LEFT JOIN committed c   ON c.product_id  = p.id
   LEFT JOIN on_order oo   ON oo.product_id = p.id
   LEFT JOIN tenant_hidden_products thp ON thp.product_id = p.id AND thp.tenant_id = ${TENANT_ID}
@@ -202,7 +209,7 @@ const warehouse_inventory = await sql`
         lp.qty_produced as qty
       FROM labor_production lp
       JOIN products p ON p.id = lp.product_id
-      WHERE lp.tenant_id = ${TENANT_ID}
+      WHERE lp.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'lp.branch_id')}
         AND lp.date >= CURRENT_DATE - INTERVAL '90 days'
       ORDER BY lp.date DESC
     `
@@ -215,7 +222,7 @@ const warehouse_inventory = await sql`
       FROM order_items_suppliers ois
       JOIN orders_suppliers os ON os.id = ois.order_id
       JOIN products p ON p.id = ois.product_id
-      WHERE os.tenant_id = ${TENANT_ID}
+      WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
         AND ois.qty_in_customs > 0
       GROUP BY p.name
       ORDER BY p.name ASC
@@ -229,7 +236,7 @@ const warehouse_inventory = await sql`
       FROM order_items_suppliers ois
       JOIN orders_suppliers os ON os.id = ois.order_id
       JOIN products p ON p.id = ois.product_id
-      WHERE os.tenant_id = ${TENANT_ID}
+      WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
         AND ois.qty_shipped > 0
       GROUP BY p.name
       ORDER BY p.name ASC
@@ -244,7 +251,7 @@ const warehouse_inventory = await sql`
       FROM orders_suppliers os
       JOIN order_items_suppliers ois ON ois.order_id = os.id
       JOIN products p ON p.id = ois.product_id
-      WHERE os.tenant_id = ${TENANT_ID}
+      WHERE os.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'os.branch_id')}
         AND (ois.qty - COALESCE(ois.qty_shipped,0) - COALESCE(ois.qty_in_customs,0) - COALESCE(ois.qty_received,0)) > 0
       GROUP BY p.name, os.est_delivery_date
       HAVING SUM(ois.qty - COALESCE(ois.qty_shipped,0) - COALESCE(ois.qty_in_customs,0) - COALESCE(ois.qty_received,0)) > 0

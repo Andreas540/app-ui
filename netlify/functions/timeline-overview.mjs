@@ -3,6 +3,7 @@
 // Returns customer orders and supplier orders for Gantt/timeline display.
 
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 
 export async function handler(event) {
@@ -18,6 +19,8 @@ export async function handler(event) {
     const authz = await resolveAuthz({ sql, event })
     if (authz.error) return cors(403, { error: authz.error })
     const tenantId = authz.tenantId
+    // Only the branches in view (null = all)
+    const ids = await branchesInView(sql, authz, event)
 
     const params = event.queryStringParameters || {}
     const today = new Date().toISOString().slice(0, 10)
@@ -48,6 +51,7 @@ export async function handler(event) {
         JOIN order_items oi     ON oi.order_id = o.id
         JOIN products p         ON p.id = oi.product_id
         WHERE o.tenant_id  = ${tenantId}::uuid
+          AND ${branchIn(sql, ids, 'o.branch_id')}
           AND o.order_date >= ${from}::date
           AND o.order_date <= ${to}::date
           AND p.category != 'material'
@@ -77,6 +81,7 @@ export async function handler(event) {
         JOIN order_items_suppliers ois ON ois.order_id = os.id AND ois.tenant_id = ${tenantId}::uuid
         JOIN products p                ON p.id = ois.product_id
         WHERE os.tenant_id  = ${tenantId}::uuid
+          AND ${branchIn(sql, ids, 'os.branch_id')}
           AND os.order_date >= ${from}::date
           AND os.order_date <= ${to}::date
         GROUP BY os.id, os.order_no, os.order_date, os.est_delivery_date, os.delivered, os.delivery_date, os.received, os.received_date, s.id, s.name
@@ -93,6 +98,7 @@ export async function handler(event) {
           AND e.supplier_order_id IN (
             SELECT id FROM orders_suppliers
             WHERE tenant_id   = ${tenantId}::uuid
+              AND ${branchIn(sql, ids, 'branch_id')}
               AND order_date >= ${from}::date
               AND order_date <= ${to}::date
           )

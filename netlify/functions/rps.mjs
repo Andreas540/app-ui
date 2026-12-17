@@ -1,6 +1,7 @@
 // netlify/functions/rps.mjs
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 
 export const handler = async (event) => {
   // CORS preflight
@@ -30,6 +31,25 @@ export const handler = async (event) => {
     if (authz.error) return resp(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
+    // Branches in view (null = all). All branches: the views, exactly as before.
+    // Some branches: the same calculations per branch (db/109), so only their
+    // orders, returns and costs count. The views stay untouched (Power BI reads them).
+    const ids = await branchesInView(sql, authz, event)
+    const costsSrc = ids
+      ? sql`costs_all_for(${TENANT_ID}::uuid, ${ids}::uuid[])`
+      : sql`public.costs_all`
+    const monthSrc = ids
+      ? sql`(SELECT tenant_id,
+                    date_trunc('month', order_date::timestamptz)::date AS month_start,
+                    sum(revenue_amount)   AS revenue_amount,   sum(cogs_amount)      AS cogs_amount,
+                    sum(partner_amount)   AS partner_amount,   sum(gross_profit)     AS gross_profit,
+                    sum(business_recurring) AS business_recurring, sum(business_non_recurring) AS business_non_recurring,
+                    sum(operating_profit) AS operating_profit, sum(private_recurring) AS private_recurring,
+                    sum(private_non_recurring) AS private_non_recurring, sum(surplus) AS surplus
+               FROM revenue_profit_surplus_for(${TENANT_ID}::uuid, ${ids}::uuid[])
+              GROUP BY 1, 2)`
+      : sql`public.revenue_profit_surplus_by_month`
+
     let rows
 
     // ── Payment-date mode: attribute order revenue to the date the order was paid ──
@@ -43,7 +63,7 @@ export const handler = async (event) => {
               SELECT o.id, MAX(p.payment_date) AS d
               FROM orders o
               JOIN payments p ON p.order_id = o.id AND p.tenant_id = ${TENANT_ID}
-              WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL
+              WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL AND ${branchIn(sql, ids, 'o.branch_id')}
                 AND o.notes IS DISTINCT FROM 'Old tab'
                 AND o.exclude_from_revenue IS NOT TRUE
               GROUP BY o.id
@@ -63,7 +83,7 @@ export const handler = async (event) => {
                 SUM(c.amount) FILTER (WHERE c.cost_category='Business non-recurring cost') AS biz_nr,
                 SUM(c.amount) FILTER (WHERE c.cost_category='Private recurring cost') AS priv_r,
                 SUM(c.amount) FILTER (WHERE c.cost_category='Private non-recurring cost') AS priv_nr
-              FROM public.costs_all c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
+              FROM ${costsSrc} c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
             ),
             days AS (SELECT d FROM rc UNION SELECT d FROM cs),
             v AS (
@@ -90,7 +110,7 @@ export const handler = async (event) => {
               SELECT o.id, MAX(p.payment_date) AS d
               FROM orders o
               JOIN payments p ON p.order_id = o.id AND p.tenant_id = ${TENANT_ID}
-              WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL
+              WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL AND ${branchIn(sql, ids, 'o.branch_id')}
                 AND o.notes IS DISTINCT FROM 'Old tab'
                 AND o.exclude_from_revenue IS NOT TRUE
               GROUP BY o.id
@@ -110,7 +130,7 @@ export const handler = async (event) => {
                 SUM(c.amount) FILTER (WHERE c.cost_category='Business non-recurring cost') AS biz_nr,
                 SUM(c.amount) FILTER (WHERE c.cost_category='Private recurring cost') AS priv_r,
                 SUM(c.amount) FILTER (WHERE c.cost_category='Private non-recurring cost') AS priv_nr
-              FROM public.costs_all c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
+              FROM ${costsSrc} c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
             ),
             days AS (SELECT d FROM rc UNION SELECT d FROM cs),
             v AS (
@@ -146,7 +166,7 @@ export const handler = async (event) => {
             SELECT o.id, MAX(p.payment_date) AS d
             FROM orders o
             JOIN payments p ON p.order_id = o.id AND p.tenant_id = ${TENANT_ID}
-            WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL
+            WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL AND ${branchIn(sql, ids, 'o.branch_id')}
               AND o.notes IS DISTINCT FROM 'Old tab'
               AND o.exclude_from_revenue IS NOT TRUE
             GROUP BY o.id
@@ -166,7 +186,7 @@ export const handler = async (event) => {
               SUM(c.amount) FILTER (WHERE c.cost_category='Business non-recurring cost') AS biz_nr,
               SUM(c.amount) FILTER (WHERE c.cost_category='Private recurring cost') AS priv_r,
               SUM(c.amount) FILTER (WHERE c.cost_category='Private non-recurring cost') AS priv_nr
-            FROM public.costs_all c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
+            FROM ${costsSrc} c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
           ),
           days AS (SELECT d FROM rc UNION SELECT d FROM cs),
           v AS (
@@ -196,7 +216,7 @@ export const handler = async (event) => {
             SELECT o.id, MAX(p.payment_date) AS d
             FROM orders o
             JOIN payments p ON p.order_id = o.id AND p.tenant_id = ${TENANT_ID}
-            WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL
+            WHERE o.tenant_id = ${TENANT_ID} AND o.order_date IS NOT NULL AND ${branchIn(sql, ids, 'o.branch_id')}
               AND o.notes IS DISTINCT FROM 'Old tab'
               AND o.exclude_from_revenue IS NOT TRUE
             GROUP BY o.id
@@ -216,7 +236,7 @@ export const handler = async (event) => {
               SUM(c.amount) FILTER (WHERE c.cost_category='Business non-recurring cost') AS biz_nr,
               SUM(c.amount) FILTER (WHERE c.cost_category='Private recurring cost') AS priv_r,
               SUM(c.amount) FILTER (WHERE c.cost_category='Private non-recurring cost') AS priv_nr
-            FROM public.costs_all c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
+            FROM ${costsSrc} c WHERE c.tenant_id=${TENANT_ID} GROUP BY c.cost_date
           ),
           days AS (SELECT d FROM rc UNION SELECT d FROM cs),
           v AS (
@@ -256,7 +276,7 @@ export const handler = async (event) => {
             SUM(COALESCE(v.gross_profit,      0))::float8 AS gross_profit,
             SUM(COALESCE(v.operating_profit,  0))::float8 AS operating_profit,
             SUM(COALESCE(v.surplus,           0))::float8 AS surplus
-          FROM public.revenue_profit_surplus_by_month v
+          FROM ${monthSrc} v
           WHERE v.tenant_id = ${TENANT_ID}
             AND EXTRACT(YEAR FROM v.month_start)::int BETWEEN ${fromY} AND ${toY}
           GROUP BY 1
@@ -266,7 +286,7 @@ export const handler = async (event) => {
         rows = await sql`
           WITH yset AS (
             SELECT EXTRACT(YEAR FROM month_start)::int AS yr
-            FROM public.revenue_profit_surplus_by_month
+            FROM ${monthSrc} rpsm
             WHERE tenant_id = ${TENANT_ID}
               AND revenue_amount IS NOT NULL AND revenue_amount != 0
             GROUP BY 1
@@ -281,7 +301,7 @@ export const handler = async (event) => {
             SUM(COALESCE(v.operating_profit,  0))::float8  AS operating_profit,
             SUM(COALESCE(v.surplus,           0))::float8  AS surplus
           FROM yset ys
-          JOIN public.revenue_profit_surplus_by_month v
+          JOIN ${monthSrc} v
             ON EXTRACT(YEAR FROM v.month_start)::int = ys.yr
            AND v.tenant_id = ${TENANT_ID}
           GROUP BY ys.yr
@@ -303,7 +323,7 @@ export const handler = async (event) => {
           COALESCE(v.gross_profit, 0)::float8        AS gross_profit,
           COALESCE(v.operating_profit, 0)::float8    AS operating_profit,
           COALESCE(v.surplus, 0)::float8             AS surplus
-        FROM public.revenue_profit_surplus_by_month v
+        FROM ${monthSrc} v
         WHERE v.tenant_id = ${TENANT_ID}
           AND v.month_start >= ${fromDate}::date
           AND v.month_start <= ${toDate}::date
@@ -314,7 +334,7 @@ export const handler = async (event) => {
       rows = await sql`
         WITH mset AS (
           SELECT month_start
-          FROM public.revenue_profit_surplus_by_month
+          FROM ${monthSrc} rpsm
           WHERE tenant_id = ${TENANT_ID}
             AND revenue_amount IS NOT NULL
             AND revenue_amount != 0
@@ -328,7 +348,7 @@ export const handler = async (event) => {
           COALESCE(v.gross_profit, 0)::float8        AS gross_profit,
           COALESCE(v.operating_profit, 0)::float8    AS operating_profit,
           COALESCE(v.surplus, 0)::float8             AS surplus
-        FROM public.revenue_profit_surplus_by_month v
+        FROM ${monthSrc} v
         JOIN mset ON mset.month_start = v.month_start
         WHERE v.tenant_id = ${TENANT_ID}
         ORDER BY v.month_start ASC

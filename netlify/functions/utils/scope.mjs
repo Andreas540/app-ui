@@ -257,6 +257,22 @@ export function customerVisibleIn(sql, ids, alias = 'c') {
 }
 
 /**
+ * A WHERE fragment for employees: the branches in view see their own employees,
+ * plus another branch's employees who have shifts in them (the same rule as
+ * customerVisibleIn). TRUE for every branch.
+ */
+export function employeeVisibleIn(sql, ids, alias = 'e') {
+  if (!IDENT_RE.test(alias)) throw new Error(`employeeVisibleIn: bad alias "${alias}"`)
+  if (ids == null) return sql`TRUE`
+  if (!Array.isArray(ids) || ids.length === 0) return sql`FALSE`
+  const a = col => sql.unsafe(`${alias}.${col}`)
+  return sql`(${a('branch_id')} = ANY(${ids}::uuid[])
+              OR EXISTS (SELECT 1 FROM time_entries vt
+                          WHERE vt.tenant_id = ${a('tenant_id')} AND vt.employee_id = ${a('id')}
+                            AND vt.branch_id = ANY(${ids}::uuid[])))`
+}
+
+/**
  * Resolve the request's scope from the session, never from the request body.
  *
  * Returns { authz, tenantId, branchIds } or { error, status }.
