@@ -12,6 +12,7 @@
 
 import { neon } from '@neondatabase/serverless'
 import { resolveAuthz } from './utils/auth.mjs'
+import { branchesInView, branchIn } from './utils/scope.mjs'
 import { callClaude, logAiUsage } from './utils/ai.mjs'
 
 export const handler = async (event) => {
@@ -36,6 +37,14 @@ export const handler = async (event) => {
     if (authz.error) return resp(403, { error: authz.error })
     const TENANT_ID = authz.tenantId
 
+    // Branches in view (null = all). All branches: the view, exactly as before.
+    // Some branches: the same calculation per branch (db/109); the view stays
+    // untouched (Power BI reads it).
+    const ids = await branchesInView(sql, authz, event)
+    const cpm = ids
+      ? sql`customer_product_monthly_for(${TENANT_ID}::uuid, ${ids}::uuid[]) cpm`
+      : sql`public.v_customer_product_monthly`
+
     const fromDate = from ? `${from}-01` : null
     const toDate   = to   ? `${to}-01`   : null
     const hasRange = !!(fromDate && toDate)
@@ -52,7 +61,7 @@ export const handler = async (event) => {
             customer_type,
             SUM(revenue)::float8      AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID}
             AND month >= ${fromDate}::date
             AND month <= ${toDate}::date
@@ -63,7 +72,7 @@ export const handler = async (event) => {
           SELECT
             COALESCE(SUM(revenue), 0)::float8      AS revenue,
             COALESCE(SUM(gross_profit), 0)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID}
             AND month >= ${fromDate}::date
             AND month <= ${toDate}::date
@@ -76,7 +85,7 @@ export const handler = async (event) => {
             customer_type,
             SUM(revenue)::float8      AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID}
           GROUP BY customer_id, customer_name, customer_type
           ORDER BY SUM(revenue) DESC
@@ -85,7 +94,7 @@ export const handler = async (event) => {
           SELECT
             COALESCE(SUM(revenue), 0)::float8      AS revenue,
             COALESCE(SUM(gross_profit), 0)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID}
         `
       }
@@ -110,7 +119,7 @@ export const handler = async (event) => {
             SUM(qty)::int             AS qty,
             SUM(revenue)::float8      AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id   = ${TENANT_ID}
             AND customer_id = ${customerId}::uuid
             AND month >= ${fromDate}::date
@@ -126,7 +135,7 @@ export const handler = async (event) => {
             SUM(qty)::int             AS qty,
             SUM(revenue)::float8      AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id   = ${TENANT_ID}
             AND customer_id = ${customerId}::uuid
           GROUP BY product_id, product_name
@@ -157,7 +166,7 @@ export const handler = async (event) => {
             SUM(qty)::int AS qty,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID} AND customer_id = ${customerId}::uuid
             AND month >= ${fromDate}::date AND month <= ${toDate}::date
           GROUP BY customer_name, customer_type
@@ -166,7 +175,7 @@ export const handler = async (event) => {
             SUM(qty)::int AS qty,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID} AND customer_id = ${customerId}::uuid
           GROUP BY customer_name, customer_type
         `,
@@ -176,7 +185,7 @@ export const handler = async (event) => {
           SELECT customer_id,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID}
             AND month >= ${fromDate}::date AND month <= ${toDate}::date
           GROUP BY customer_id ORDER BY SUM(revenue) DESC
@@ -184,7 +193,7 @@ export const handler = async (event) => {
           SELECT customer_id,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID}
           GROUP BY customer_id ORDER BY SUM(revenue) DESC
         `,
@@ -194,7 +203,7 @@ export const handler = async (event) => {
           SELECT TO_CHAR(month, 'YYYY-MM') AS month,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID} AND customer_id = ${customerId}::uuid
             AND month >= (DATE_TRUNC('month', NOW()) - INTERVAL '11 months')::date
           GROUP BY month ORDER BY month ASC
@@ -206,7 +215,7 @@ export const handler = async (event) => {
             SUM(qty)::int AS qty,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID} AND customer_id = ${customerId}::uuid
             AND month >= ${fromDate}::date AND month <= ${toDate}::date
           GROUP BY product_name ORDER BY SUM(qty) DESC LIMIT 8
@@ -215,7 +224,7 @@ export const handler = async (event) => {
             SUM(qty)::int AS qty,
             SUM(revenue)::float8 AS revenue,
             SUM(gross_profit)::float8 AS gross_profit
-          FROM public.v_customer_product_monthly
+          FROM ${cpm}
           WHERE tenant_id = ${TENANT_ID} AND customer_id = ${customerId}::uuid
           GROUP BY product_name ORDER BY SUM(qty) DESC LIMIT 8
         `,
@@ -230,6 +239,7 @@ export const handler = async (event) => {
           FROM public.orders o
           JOIN public.order_items oi ON oi.order_id = o.id
           WHERE o.tenant_id = ${TENANT_ID} AND o.customer_id = ${customerId}::uuid
+            AND ${branchIn(sql, ids, 'o.branch_id')}
             AND o.notes IS DISTINCT FROM 'Old tab'
             AND o.order_date >= ${fromDate}::date AND o.order_date <= ${toDate}::date
           GROUP BY o.id, o.order_no, o.order_date
@@ -243,6 +253,7 @@ export const handler = async (event) => {
           FROM public.orders o
           JOIN public.order_items oi ON oi.order_id = o.id
           WHERE o.tenant_id = ${TENANT_ID} AND o.customer_id = ${customerId}::uuid
+            AND ${branchIn(sql, ids, 'o.branch_id')}
             AND o.notes IS DISTINCT FROM 'Old tab'
           GROUP BY o.id, o.order_no, o.order_date
           ORDER BY o.order_date DESC LIMIT 10
