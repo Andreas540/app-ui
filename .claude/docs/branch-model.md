@@ -412,6 +412,10 @@ Step 2 therefore makes these references deferrable (`DEFERRABLE INITIALLY IMMEDI
 3. The merge, in one transaction with the branch references deferred.
 4. The nightly audit and the reports checked straight after.
 
+### Creating a branch (planned, 2026-12-16)
+
+After the first merge, new branches are created in the app: Branches tab, SuperAdmin only at first (billing and module quotas may follow a branch), account admins later. It asks for a name (and lets the original branch be renamed, so the account reads as e.g. "BLV" with branches "Miami" and "Jersey"), an order-number prefix for every branch once there are two or more, optional own settings (timezone, theme, breaks, booking link, order page; otherwise the whole business's), and who works there. A branch can be deleted only while it has no records at all. Built after step 4, the remaining pages and per-branch feature access; the BLV JERSEY merge and the move tool use the same setup.
+
 ### BLV JERSEY into BLV Miami (decided 2026-12-16, Andreas)
 
 BLV JERSEY becomes a branch of BLV Miami, intact; to users it is one account with two branches, Miami and Jersey. Afterwards customers, employees and suppliers are re-homed one by one with the move tool, so the merge itself classifies nothing.
@@ -454,6 +458,8 @@ That last check matters more than it looks: it is the one that catches a branch 
 The same script is how the initial backfill gets verified in the first place — run it after each stage of the split, before moving to the next.
 
 A read-only cross-account audit already exists: `db/audit_cross_tenant.sql`, 54 checks. The branch checks belong in the same script, so one nightly run covers both boundaries.
+
+**Built 2026-12-16 (db/107, scheduled-audit.mjs).** `audit_checks()` runs the 54 cross-account checks and 29 branch checks, each on its own (a broken check reports itself instead of stopping the run). Nightly at 07:00 UTC; silent when clean, an email to the SuperAdmins when a check finds rows or fails. The branch checks follow the move-tool decisions: records that move as a group must share a branch (an order with its lines, payments, returns, deliveries and links; a booking with its order and payment records; a time entry with its breaks; a supply order with its lines, stage events and payments; a customer with their profile records). Not checked, by decision: stock vs its order, orders vs their customer, time entries vs their employee (these may differ after a dated move). A branch from another account or a missing branch cannot be stored at all (db/92, db/94).
 
 ## Limits
 

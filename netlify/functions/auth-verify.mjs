@@ -1,4 +1,5 @@
 // netlify/functions/auth-verify.mjs
+import { effectiveFeaturesFor } from './utils/user-features.mjs'
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { signToken, verifyToken } from './utils/jwt.mjs'
 import { logActivity } from './utils/activity-logger.mjs'
@@ -99,9 +100,7 @@ async function handleVerify(event) {
         const r = rows[0]
         const tenantFeatures = r.tenant_features || []
         const userFeatures = r.user_features !== null ? r.user_features : null
-        const effectiveFeatures = userFeatures !== null
-          ? userFeatures.filter(f => tenantFeatures.includes(f))
-          : tenantFeatures
+        const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, r.role)
 
         console.log('🟢 SuperAdmin impersonating user:', r.name, 'in tenant:', r.tenant_name)
 
@@ -368,9 +367,7 @@ async function handleVerify(event) {
       // Calculate effective features
       const tenantFeatures = membership[0].tenant_features || []
       const userFeatures = membership[0].user_features || null
-      const effectiveFeatures = userFeatures !== null 
-        ? userFeatures.filter(f => tenantFeatures.includes(f))
-        : tenantFeatures
+      const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, membership[0].role)
 
       const branches = await loadViewableBranches(sql, { tenantId: membership[0].tenant_id, userId: user.id })
 
@@ -477,9 +474,7 @@ async function handleVerify(event) {
 
     const tenantFeatures = user.tenant_features || []
     const userFeatures = membership.length > 0 ? membership[0].user_features : null
-    const effectiveFeatures = userFeatures !== null
-      ? userFeatures.filter(f => tenantFeatures.includes(f))
-      : tenantFeatures
+    const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, user.role)
 
     const branches = await loadViewableBranches(sql, { tenantId: user.tenant_id, userId: user.id })
 

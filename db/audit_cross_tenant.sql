@@ -1,6 +1,10 @@
 -- ============================================================================
 -- audit_cross_tenant.sql
 --
+-- NIGHTLY VERSION: db/107 puts these 54 checks, plus the branch checks, into the
+-- database function audit_checks(), which scheduled-audit.mjs runs every night.
+-- When adding a check, add it there (a new migration replacing the function).
+--
 -- NOT A MIGRATION. Deliberately unnumbered so it is never picked up as part of
 -- the 00–70 sequence. Nothing in the build runs db/*.sql — run this by hand.
 --

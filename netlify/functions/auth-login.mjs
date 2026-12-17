@@ -1,4 +1,5 @@
 // netlify/functions/auth-login.mjs
+import { effectiveFeaturesFor } from './utils/user-features.mjs'
 import { checkMaintenance } from './utils/maintenance.mjs'
 import bcrypt from 'bcryptjs'
 import { signToken } from './utils/jwt.mjs'
@@ -247,10 +248,7 @@ async function handleLogin(event) {
       || memberships[0]
     const tenantFeatures = primaryMembership.tenant_features || []
     const userFeatures = primaryMembership.user_features
-    const effectiveFeatures =
-      userFeatures !== null
-        ? userFeatures.filter((f) => tenantFeatures.includes(f))
-        : tenantFeatures
+    const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, primaryMembership.role)
 
     console.log('Primary tenant:', primaryMembership.tenant_name)
 

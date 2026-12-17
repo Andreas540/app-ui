@@ -80,6 +80,12 @@ tenant-isolation roadmap.
 
 ## Audit script
 
+The live version is the database function `audit_checks()` (db/107): the 54
+cross-account checks below plus the branch checks, run every night by
+`scheduled-audit.mjs` (07:00 UTC), which emails the SuperAdmins only when a check
+finds rows or fails. By hand: `SELECT * FROM audit_checks() WHERE bad_rows <> 0;`
+
+
 `db/audit_cross_tenant.sql` is a single read-only `SELECT` of 54 checks for rows that
 reference another tenant's data. Deliberately unnumbered so it is never mistaken for a
 migration. Nothing in the build runs `db/*.sql` — the build is only `tsc -b && vite build`.

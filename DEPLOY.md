@@ -174,13 +174,17 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/102_branch_from_parent.sql` — 28 tables take a new row's branch from its parent (payment from its order, time entry from its employee, …) before falling back to the account's only branch. Database only; no code depends on it yet, and with one branch nothing changes. Applied to staging 2026-12-15 (check: inheriting 28).
-- `db/103_customer_type_from_label.sql` — customers whose type holds the account's direct-customer label (e.g. 'Demo') get 'Direct' (or 'BLV' where the account uses it), so lists that filter on type (Payments) show them again. The forms that saved the label are fixed in the same commit. Applied to staging 2026-12-16 (check: label_types 0).
-- `db/104_order_numbers_per_branch.sql` — order numbers come from a counter per branch (orders and supply orders separately), assigned by the database; unique per branch instead of per account; the old per-account keys go (order page primary keys move to branch, service_availability's account key, tenants.booking_slug). **Run BEFORE deploying the code from the same commit** (it leaves order_no out of its inserts, so without db/104 new orders fail). Older code keeps working after it. Applied to staging 2026-12-16 (check: counters 46 = expected 46, triggers 2, old_keys_left 0).
-- `db/105_order_prefix.sql` — `branches.order_prefix` and `order_ref(branch, number, kind)`, the order number as shown (M12, supply SM3; no prefix = plain number as today). **Run BEFORE deploying the code from the same commit** (its queries call order_ref()). Applied to staging 2026-12-16 (check: plain 12, plain_supply 3, prefix_column 1).
+- (none)
 
 **Applied to production:**
-- Believed current through `db/101_booking_page_per_branch.sql`.
+- Believed current through `db/108_cash_edit_off_by_default.sql`.
+- `db/108_cash_edit_off_by_default.sql` — applied 2026-12-17 to staging and production (no code change); Andreas pasted the check: column_default false on both.
+- `db/107_audit_checks.sql` — applied 2026-12-17 before merge; Andreas pasted the check: checks 83, with_problems 0, broken 0 (production data clean on all cross-account and branch checks).
+- `db/106_restore_tenants_booking_slug.sql` — applied 2026-12-16 (no code change) so the Power BI model "BLV reports" refreshes again; Andreas pasted the check: column_back 1. Do not drop `tenants.booking_slug` without updating Power BI first.
+- `db/105_order_prefix.sql` — applied 2026-12-16 before merge (PR #68); Andreas pasted the check: plain 12, plain_supply 3, prefix_column 1.
+- `db/104_order_numbers_per_branch.sql` — applied 2026-12-16 before merge (PR #68), the before-check skipped (the unique keys would have refused a duplicate); Andreas pasted the check: counters 46 = expected 46, triggers 2, old_keys_left 0.
+- `db/103_customer_type_from_label.sql` — 2026-12-16 (PR #68): production had nothing to repair; Andreas pasted the check: label_types 0.
+- `db/102_branch_from_parent.sql` — applied 2026-12-16 before merge (PR #68); Andreas pasted the check: inheriting 28.
 - `db/101_booking_page_per_branch.sql` — applied 2026-12-15 before merge (PR #67); Andreas pasted the check: account_links 5, branch_links 5, links_not_copied 0, new_keys 2. `tenants.booking_slug` and the old per-account key stay until the pass before a second branch.
 - `db/100_clear_single_branch_values.sql` — applied 2026-12-15 before merge (PR #66); Andreas pasted the check: single_branch_values 0.
 - `db/99_order_page_per_branch.sql` — applied 2026-12-15 before merge (PR #66); Andreas pasted the check: new_keys 2, config_without_branch 0, products_without_branch 0. The old per-account keys stay until the pass before a second branch.
