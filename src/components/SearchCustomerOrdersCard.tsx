@@ -11,6 +11,8 @@ import { orderRef } from '../lib/orderRef'
 const BASE = API_BASE
 
 type OrderRow = {
+  /** Numbers it had in other branches before a move (db/112), e.g. ['M115'] */
+  previous_refs?: string[] | null
   id: string
   order_no: number
   order_date: string | null
@@ -298,7 +300,12 @@ export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHead
                       >
                         <td style={{ ...td, color: dv.color, fontSize: 14, textAlign: 'center' }} title={dv.label}>{dv.symbol}</td>
                         <td style={td}>{o.order_date ? formatDate(o.order_date) : '—'}</td>
-                        <td style={td}>{orderRef(o)}</td>
+                        <td style={td}>
+                          {orderRef(o)}
+                          {o.previous_refs?.length ? (
+                            <div className="order-was">{t('branchView.wasRef', { refs: o.previous_refs.join(', ') })}</div>
+                          ) : null}
+                        </td>
                         <td style={td}>{o.customer_name ?? '—'}</td>
                         <td style={{ ...td, color: 'var(--text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.product_list || '—'}</td>
                         <td style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(o.total)}</td>

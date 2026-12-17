@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/112_branch_move_customer.sql` — the move tool, part 1: `order_number_history`, `branch_moves`, `branch_check_total()`, `branch_move_customer()`. Additive (new tables and functions); nothing runs until an admin moves a customer. Run before the code. Applied to staging 2026-12-17 (check: true, true, 2, 0).
 
 **Applied to production:**
 - Believed current through `db/111_branch_features.sql`.

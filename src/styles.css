@@ -1783,3 +1783,20 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .branch-new__toggle { background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; color: var(--text); }
 .branch-new__form { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 12px; max-width: 480px; }
 .branch-new__form label { display: grid; gap: 4px; min-width: 0; }
+
+/* A moved order's earlier number, under its current one: "was M115" */
+.order-was { font-size: 12px; color: var(--text-secondary); }
+
+/* Move a customer to another branch (BranchMoveModal) */
+.branch-move { max-width: 620px; display: grid; gap: 14px; }
+.branch-move__field { display: grid; gap: 6px; min-width: 0; }
+.branch-move__check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.branch-move__check input { width: 20px; height: 20px; flex-shrink: 0; }
+.branch-move__preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+.branch-move__col ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.branch-move__actions { display: flex; gap: 8px; }
+.branch-move__actions button { flex: 1; height: 40px; }
+.branch-move__error { color: var(--color-error); font-size: 13px; margin: 0; }
+.branch-move__history { font-size: 13px; border-top: 1px solid var(--border); padding-top: 10px; }
+.branch-move__history ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.branch-move__cancel { height: 26px; padding: 0 10px; font-size: 12px; margin-left: 8px; }

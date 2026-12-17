@@ -1,0 +1,165 @@
+// netlify/functions/branch-move.mjs
+// The move tool (branch model, .claude/docs/branch-model.md): move a customer to
+// another branch, with when and what. Part 1: customers; employees and suppliers
+// follow with the same shape.
+//
+// GET  ?entity=customer&id=…            moves of this customer, newest first
+// GET  ?list=customers | ?list=recent     for Tenant Admin → Branch moves
+// POST { action: 'preview' | 'apply', entity: 'customer', id, to_branch,
+//        when: 'all' | 'now' | 'date', from_date?, include_stock? }
+// POST { action: 'cancel', move_id }    cancel a scheduled move
+//
+// The work is the database function branch_move_customer (db/112): one statement,
+// so one transaction, which runs the branch checks itself and undoes everything if
+// a move would leave records that belong together in different branches.
+// A date after today (the account's timezone) is saved as scheduled and applied on
+// that date by scheduled-branch-moves.mjs.
+//
+// Account Admins and SuperAdmins only.
+
+import { resolveAuthz } from './utils/auth.mjs'
+import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { logActivity } from './utils/activity-logger.mjs'
+
+const ADMIN_ROLES = new Set(['tenant_admin', 'super_admin'])
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+export const handler = withErrorLogging('branch_move', async (event) => {
+  if (event.httpMethod === 'OPTIONS') return cors(204, {})
+  const { neon } = await import('@neondatabase/serverless')
+  const { DATABASE_URL } = process.env
+  if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
+  const sql = neon(DATABASE_URL)
+
+  const authz = await resolveAuthz({ sql, event })
+  if (authz.error) return cors(403, { error: authz.error })
+  if (!ADMIN_ROLES.has(authz.role)) return cors(403, { error: 'Account admin access required' })
+  const TENANT_ID = authz.tenantId
+
+  if (event.httpMethod === 'GET') {
+    const q = event.queryStringParameters || {}
+    // Tenant Admin → Branch moves: every customer of the account with their branch
+    // (all branches, whatever the selector shows), and the account's recent moves.
+    if (q.list === 'customers') {
+      const customers = await sql`
+        SELECT c.id, c.name, c.branch_id, b.name AS branch_name
+          FROM customers c LEFT JOIN branches b ON b.id = c.branch_id
+         WHERE c.tenant_id = ${TENANT_ID}::uuid
+         ORDER BY lower(c.name)`
+      return cors(200, { customers })
+    }
+    if (q.list === 'recent') {
+      const moves = await sql`
+        SELECT m.id, m.entity, m.mode, m.from_date::text AS from_date, m.status, m.error,
+               m.created_by_name, m.created_at, fb.name AS from_branch_name, tb.name AS to_branch_name,
+               c.name AS entity_name
+          FROM branch_moves m
+          LEFT JOIN branches fb ON fb.id = m.from_branch
+          LEFT JOIN branches tb ON tb.id = m.to_branch
+          LEFT JOIN customers c ON m.entity = 'customer' AND c.id = m.entity_id
+         WHERE m.tenant_id = ${TENANT_ID}::uuid
+         ORDER BY m.created_at DESC
+         LIMIT 50`
+      return cors(200, { moves })
+    }
+    if (q.entity !== 'customer' || !UUID_RE.test(q.id || '')) return cors(400, { error: 'entity and id required' })
+    const moves = await sql`
+      SELECT m.id, m.mode, m.from_date::text AS from_date, m.include_stock, m.status, m.counts, m.error,
+             m.created_by_name, m.created_at, m.applied_at,
+             fb.name AS from_branch_name, tb.name AS to_branch_name
+        FROM branch_moves m
+        LEFT JOIN branches fb ON fb.id = m.from_branch
+        LEFT JOIN branches tb ON tb.id = m.to_branch
+       WHERE m.tenant_id = ${TENANT_ID}::uuid AND m.entity = 'customer' AND m.entity_id = ${q.id}::uuid
+       ORDER BY m.created_at DESC
+       LIMIT 50`
+    return cors(200, { moves })
+  }
+
+  if (event.httpMethod !== 'POST') return cors(405, { error: 'Method not allowed' })
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return cors(400, { error: 'Invalid JSON' }) }
+
+  if (body.action === 'cancel') {
+    if (!UUID_RE.test(body.move_id || '')) return cors(400, { error: 'move_id required' })
+    const rows = await sql`
+      UPDATE branch_moves SET status = 'canceled'
+       WHERE id = ${body.move_id}::uuid AND tenant_id = ${TENANT_ID}::uuid AND status = 'scheduled'
+      RETURNING id`
+    if (!rows.length) return cors(404, { error: 'No scheduled move to cancel' })
+    return cors(200, { ok: true })
+  }
+
+  if (body.action !== 'preview' && body.action !== 'apply') return cors(400, { error: 'Unknown action' })
+  if (body.entity !== 'customer') return cors(400, { error: 'Only customers can be moved so far' })
+  if (!UUID_RE.test(body.id || '') || !UUID_RE.test(body.to_branch || '')) return cors(400, { error: 'id and to_branch required' })
+  const when = body.when
+  if (!['all', 'now', 'date'].includes(when)) return cors(400, { error: 'when must be all, now or date' })
+  if (when === 'date' && !DATE_RE.test(body.from_date || '')) return cors(400, { error: 'from_date required' })
+  const mode = when === 'now' ? 'none' : when
+  const fromDate = when === 'date' ? body.from_date : null
+  const stock = body.include_stock === true && mode !== 'none'
+
+  // "Today" in the account's timezone decides whether a date is in the future.
+  const [{ today }] = await sql`
+    SELECT (now() AT TIME ZONE tz_for(${TENANT_ID}::uuid, NULL))::date::text AS today`
+  const scheduled = mode === 'date' && fromDate > today
+
+  let counts
+  try {
+    const [r] = await sql`
+      SELECT branch_move_customer(${TENANT_ID}::uuid, ${body.id}::uuid, ${body.to_branch}::uuid,
+                                  ${mode}, ${fromDate}::date, ${stock}, false) AS counts`
+    counts = r.counts
+  } catch (e) {
+    return cors(400, { error: String(e?.message || e) })
+  }
+  if (body.action === 'preview') return cors(200, { counts, scheduled, today })
+
+  const who = await sql`SELECT name FROM users WHERE id = ${authz.userId}::uuid`.catch(() => [])
+  const byName = authz.role === 'super_admin' ? 'SuperAdmin' : (who[0]?.name ?? null)
+
+  if (scheduled) {
+    const [m] = await sql`
+      INSERT INTO branch_moves (tenant_id, entity, entity_id, from_branch, to_branch, mode, from_date,
+                                include_stock, status, counts, created_by, created_by_name)
+      VALUES (${TENANT_ID}::uuid, 'customer', ${body.id}::uuid, ${counts.from_branch}::uuid, ${body.to_branch}::uuid,
+              ${mode}, ${fromDate}::date, ${stock}, 'scheduled', ${JSON.stringify(counts)}::jsonb,
+              ${authz.userId}::uuid, ${byName})
+      RETURNING id`
+    await logActivity({ sql, event, action: 'branch_move_scheduled', success: true, tenantId: TENANT_ID })
+    return cors(200, { ok: true, scheduled: true, move_id: m.id })
+  }
+
+  try {
+    // One transaction: the move itself (which checks itself) and its log row.
+    const [[applied]] = await sql.transaction([
+      sql`SELECT branch_move_customer(${TENANT_ID}::uuid, ${body.id}::uuid, ${body.to_branch}::uuid,
+                                      ${mode}, ${fromDate}::date, ${stock}, true) AS counts`,
+      sql`INSERT INTO branch_moves (tenant_id, entity, entity_id, from_branch, to_branch, mode, from_date,
+                                    include_stock, status, counts, created_by, created_by_name, applied_at)
+          VALUES (${TENANT_ID}::uuid, 'customer', ${body.id}::uuid, ${counts.from_branch}::uuid, ${body.to_branch}::uuid,
+                  ${mode}, ${fromDate}::date, ${stock}, 'done', ${JSON.stringify(counts)}::jsonb,
+                  ${authz.userId}::uuid, ${byName}, now())`,
+    ])
+    await logActivity({ sql, event, action: 'branch_move', success: true, tenantId: TENANT_ID })
+    return cors(200, { ok: true, scheduled: false, counts: applied.counts })
+  } catch (e) {
+    await logActivity({ sql, event, action: 'branch_move', success: false, error: String(e?.message || e), tenantId: TENANT_ID })
+    return cors(409, { error: String(e?.message || e) })
+  }
+})
+
+function cors(status, body) {
+  return {
+    statusCode: status,
+    headers: {
+      'content-type': 'application/json',
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET,POST,OPTIONS',
+      'access-control-allow-headers': 'content-type,authorization,x-active-tenant,x-active-user,x-active-branches',
+    },
+    body: status === 204 ? '' : JSON.stringify(body),
+  }
+}

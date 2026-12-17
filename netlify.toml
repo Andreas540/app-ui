@@ -29,6 +29,9 @@
 [functions."scheduled-audit"]
   schedule = "0 7 * * *"
 
+[functions."scheduled-branch-moves"]
+  schedule = "5 * * * *"
+
   # Scheduled function to update product costs hourly
 [functions."scheduled-update-product-costs"]
   schedule = "0 * * * *"
