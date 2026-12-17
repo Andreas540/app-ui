@@ -1190,6 +1190,8 @@ if (action === 'toggleUserStatus') {
         if (r.used) used.push(t.table_name)
       }
       if (used.length) return cors(409, { error: 'BRANCH_HAS_RECORDS', tables: used })
+      // check_only: the Delete button asks first, so the admin gets the right question.
+      if (body.check_only === true) return cors(200, { ok: true, deletable: true })
       await sql.transaction([
         sql`DELETE FROM user_branches WHERE tenant_id = ${tenantId}::uuid AND branch_id = ${b.id}::uuid`,
         sql`DELETE FROM branch_order_counters WHERE branch_id = ${b.id}::uuid`,

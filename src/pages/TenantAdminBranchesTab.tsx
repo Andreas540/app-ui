@@ -36,7 +36,7 @@ async function post(body: object) {
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || String(res.status))
+  if (!res.ok) throw Object.assign(new Error(data.error || String(res.status)), { tables: data.tables })
   return data
 }
 
@@ -120,18 +120,43 @@ export default function TenantAdminBranchesTab() {
     }
   }
 
+  // What a branch still holds, in plain words, from the tables the server names.
+  function recordKinds(tables: string[]): string {
+    const kinds: Array<[string, RegExp]> = [
+      ['supply', /^(orders_suppliers|order_items_suppliers|order_supplier_|purchase_orders|supplier_payments)/],
+      ['orders', /^(orders|order_|returns|invoices)/],
+      ['customers', /^(customers|customer_|tenant_customer|tenant_hidden_customers)/],
+      ['payments', /^(payments|payment_)/],
+      ['bookings', /^(bookings|booking_)/],
+      ['employees', /^(employees|employee_|time_entr|salary_)/],
+      ['stock', /^(warehouse_|inventory_|labor_production|unit_coverage|production_shortages)/],
+      ['money', /^(costs|cash_|partner_|tenant_partner|tenant_hidden_partners)/],
+    ]
+    const found = new Set<string>()
+    for (const tb of tables) {
+      const k = kinds.find(([, re]) => re.test(tb))
+      found.add(k ? k[0] : 'other')
+    }
+    return [...found].map(k => t(`tenantAdmin.branches.kind.${k}`)).join(', ')
+  }
+
   async function deleteBranch(b: Branch) {
+    const fail = (e: any) => {
+      const m = String(e?.message || '')
+      alert(m === 'BRANCH_HAS_RECORDS' ? t('tenantAdmin.branches.deleteHasRecords', { name: b.name, kinds: recordKinds(e.tables || []) })
+        : m === 'LAST_BRANCH' ? t('tenantAdmin.branches.lastBranch')
+        : t('tenantAdmin.employees.saveFailed'))
+    }
+    // Ask the server first, so the question matches what is on the branch.
+    try {
+      await post({ action: 'deleteBranch', branch_id: b.id, check_only: true })
+    } catch (e) { fail(e); return }
     if (!confirm(t('tenantAdmin.branches.deleteConfirm', { name: b.name }))) return
     try {
       await post({ action: 'deleteBranch', branch_id: b.id })
       await load()
       await verifyAuth()
-    } catch (e: any) {
-      const m = String(e?.message || '')
-      alert(m === 'BRANCH_HAS_RECORDS' ? t('tenantAdmin.branches.deleteHasRecords', { name: b.name })
-        : m === 'LAST_BRANCH' ? t('tenantAdmin.branches.lastBranch')
-        : t('tenantAdmin.employees.saveFailed'))
-    }
+    } catch (e) { fail(e) }
   }
 
   async function rename(b: Branch) {
