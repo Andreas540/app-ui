@@ -116,7 +116,7 @@ BEGIN
   IF f.id IS NULL OR i.id IS NULL THEN RAISE EXCEPTION 'account not found'; END IF;
 
   FOR r IN SELECT * FROM account_merge_tables('all') LOOP
-    EXECUTE format('SELECT count(*) FROM %I.%I WHERE tenant_id = $1', r.sch, r.tbl) INTO n USING p_from;
+    EXECUTE format('SELECT count(*) FROM %I.%I WHERE tenant_id::text = $1', r.sch, r.tbl) INTO n USING p_from::text;
     IF n > 0 THEN
       IF EXISTS (SELECT 1 FROM account_merge_tables('moved') m WHERE m.sch = r.sch AND m.tbl = r.tbl)
         THEN counts := counts || jsonb_build_object(r.tbl, n);
@@ -146,51 +146,51 @@ BEGIN
     'counts', counts,
     'staying', staying,
     'from_branches', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'prefix', b.order_prefix,
-                         'name_taken', EXISTS (SELECT 1 FROM branches x WHERE x.tenant_id = p_into AND x.name = b.name)) ORDER BY b.created_at), '[]')
-                        FROM branches b WHERE b.tenant_id = p_from),
+                         'name_taken', EXISTS (SELECT 1 FROM branches x WHERE x.tenant_id::text = p_into::text AND x.name = b.name)) ORDER BY b.created_at), '[]')
+                        FROM branches b WHERE b.tenant_id::text = p_from::text),
     'into_branches', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'prefix', b.order_prefix) ORDER BY b.created_at), '[]')
-                        FROM branches b WHERE b.tenant_id = p_into),
+                        FROM branches b WHERE b.tenant_id::text = p_into::text),
     'clashes', jsonb_build_object(
       'employee_codes', (SELECT COALESCE(jsonb_agg(DISTINCT e.employee_code), '[]') FROM employees e
-                          WHERE e.tenant_id = p_from AND e.employee_code IS NOT NULL
-                            AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id = p_into AND x.employee_code = e.employee_code)),
-      'job_titles_joined', (SELECT COALESCE(jsonb_agg(j.name), '[]') FROM employee_job_titles j WHERE j.tenant_id = p_from
-                              AND EXISTS (SELECT 1 FROM employee_job_titles x WHERE x.tenant_id = p_into AND x.name = j.name)),
-      'partners', (SELECT COALESCE(jsonb_agg(p.name), '[]') FROM partners p WHERE p.tenant_id = p_from
-                     AND EXISTS (SELECT 1 FROM partners x WHERE x.tenant_id = p_into AND x.name = p.name)),
-      'suppliers', (SELECT COALESCE(jsonb_agg(s.name), '[]') FROM suppliers s WHERE s.tenant_id = p_from
-                      AND EXISTS (SELECT 1 FROM suppliers x WHERE x.tenant_id = p_into AND lower(x.name) = lower(s.name))),
-      'po_numbers', (SELECT COALESCE(jsonb_agg(po.po_number), '[]') FROM purchase_orders po WHERE po.tenant_id = p_from
-                       AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id = p_into AND x.po_number = po.po_number)),
-      'categories_joined', (SELECT count(*) FROM product_categories c WHERE c.tenant_id = p_from
-                              AND EXISTS (SELECT 1 FROM product_categories x WHERE x.tenant_id = p_into
+                          WHERE e.tenant_id::text = p_from::text AND e.employee_code IS NOT NULL
+                            AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id::text = p_into::text AND x.employee_code = e.employee_code)),
+      'job_titles_joined', (SELECT COALESCE(jsonb_agg(j.name), '[]') FROM employee_job_titles j WHERE j.tenant_id::text = p_from::text
+                              AND EXISTS (SELECT 1 FROM employee_job_titles x WHERE x.tenant_id::text = p_into::text AND x.name = j.name)),
+      'partners', (SELECT COALESCE(jsonb_agg(p.name), '[]') FROM partners p WHERE p.tenant_id::text = p_from::text
+                     AND EXISTS (SELECT 1 FROM partners x WHERE x.tenant_id::text = p_into::text AND x.name = p.name)),
+      'suppliers', (SELECT COALESCE(jsonb_agg(s.name), '[]') FROM suppliers s WHERE s.tenant_id::text = p_from::text
+                      AND EXISTS (SELECT 1 FROM suppliers x WHERE x.tenant_id::text = p_into::text AND lower(x.name) = lower(s.name))),
+      'po_numbers', (SELECT COALESCE(jsonb_agg(po.po_number), '[]') FROM purchase_orders po WHERE po.tenant_id::text = p_from::text
+                       AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id::text = p_into::text AND x.po_number = po.po_number)),
+      'categories_joined', (SELECT count(*) FROM product_categories c WHERE c.tenant_id::text = p_from::text
+                              AND EXISTS (SELECT 1 FROM product_categories x WHERE x.tenant_id::text = p_into::text
                                             AND x.name = c.name AND x.category_type = c.category_type)),
       -- Blocking: the same outside system linked to both accounts.
       'blocking', jsonb_build_object(
-        'bookings', (SELECT count(*) FROM bookings b WHERE b.tenant_id = p_from AND b.external_booking_id IS NOT NULL
-                       AND EXISTS (SELECT 1 FROM bookings x WHERE x.tenant_id = p_into AND x.external_provider = b.external_provider
+        'bookings', (SELECT count(*) FROM bookings b WHERE b.tenant_id::text = p_from::text AND b.external_booking_id IS NOT NULL
+                       AND EXISTS (SELECT 1 FROM bookings x WHERE x.tenant_id::text = p_into::text AND x.external_provider = b.external_provider
                                      AND x.external_booking_id = b.external_booking_id)),
-        'booking_customer_links', (SELECT count(*) FROM booking_customer_links b WHERE b.tenant_id = p_from
-                       AND EXISTS (SELECT 1 FROM booking_customer_links x WHERE x.tenant_id = p_into AND x.external_provider = b.external_provider
+        'booking_customer_links', (SELECT count(*) FROM booking_customer_links b WHERE b.tenant_id::text = p_from::text
+                       AND EXISTS (SELECT 1 FROM booking_customer_links x WHERE x.tenant_id::text = p_into::text AND x.external_provider = b.external_provider
                                      AND x.external_customer_id = b.external_customer_id)),
-        'pos_locations', (SELECT count(*) FROM pos.pos_locations b WHERE b.tenant_id = p_from
-                       AND EXISTS (SELECT 1 FROM pos.pos_locations x WHERE x.tenant_id = p_into AND x.provider = b.provider
+        'pos_locations', (SELECT count(*) FROM pos.pos_locations b WHERE b.tenant_id::text = p_from::text
+                       AND EXISTS (SELECT 1 FROM pos.pos_locations x WHERE x.tenant_id::text = p_into::text AND x.provider = b.provider
                                      AND x.provider_account_id = b.provider_account_id AND x.location_id = b.location_id)))),
     'products', jsonb_build_object(
-      'count', (SELECT count(*) FROM products WHERE tenant_id = p_from),
-      'referenced', (SELECT count(*) FROM products p WHERE p.tenant_id = p_from AND (
-           EXISTS (SELECT 1 FROM order_items x JOIN orders o ON o.id = x.order_id WHERE x.product_id = p.id AND o.tenant_id = p_from)
-        OR EXISTS (SELECT 1 FROM order_items_suppliers x WHERE x.product_id = p.id AND x.tenant_id = p_from)
-        OR EXISTS (SELECT 1 FROM warehouse_deliveries x WHERE x.product_id = p.id AND x.tenant_id = p_from)
-        OR EXISTS (SELECT 1 FROM labor_production x WHERE x.product_id = p.id AND x.tenant_id = p_from)
-        OR EXISTS (SELECT 1 FROM inventory_units x WHERE x.product_id = p.id AND x.tenant_id = p_from)
-        OR EXISTS (SELECT 1 FROM customer_product_offers x WHERE x.product_id = p.id AND x.tenant_id = p_from)
-        OR EXISTS (SELECT 1 FROM order_page_products x WHERE x.product_id = p.id AND x.tenant_id = p_from)))),
+      'count', (SELECT count(*) FROM products WHERE tenant_id::text = p_from::text),
+      'referenced', (SELECT count(*) FROM products p WHERE p.tenant_id::text = p_from::text AND (
+           EXISTS (SELECT 1 FROM order_items x JOIN orders o ON o.id = x.order_id WHERE x.product_id = p.id AND o.tenant_id::text = p_from::text)
+        OR EXISTS (SELECT 1 FROM order_items_suppliers x WHERE x.product_id = p.id AND x.tenant_id::text = p_from::text)
+        OR EXISTS (SELECT 1 FROM warehouse_deliveries x WHERE x.product_id = p.id AND x.tenant_id::text = p_from::text)
+        OR EXISTS (SELECT 1 FROM labor_production x WHERE x.product_id = p.id AND x.tenant_id::text = p_from::text)
+        OR EXISTS (SELECT 1 FROM inventory_units x WHERE x.product_id = p.id AND x.tenant_id::text = p_from::text)
+        OR EXISTS (SELECT 1 FROM customer_product_offers x WHERE x.product_id = p.id AND x.tenant_id::text = p_from::text)
+        OR EXISTS (SELECT 1 FROM order_page_products x WHERE x.product_id = p.id AND x.tenant_id::text = p_from::text)))),
     'users', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'email', u.email, 'role', m.role,
                  'in_into', im.user_id IS NOT NULL, 'into_role', im.role) ORDER BY u.name), '[]')
                 FROM tenant_memberships m JOIN users u ON u.id = m.user_id
-                LEFT JOIN tenant_memberships im ON im.user_id = m.user_id AND im.tenant_id = p_into
-               WHERE m.tenant_id = p_from AND m.role <> 'super_admin'),
+                LEFT JOIN tenant_memberships im ON im.user_id = m.user_id AND im.tenant_id::text = p_into::text
+               WHERE m.tenant_id::text = p_from::text AND m.role <> 'super_admin'),
     'checks_now', (SELECT COALESCE(sum(bad_rows) FILTER (WHERE bad_rows > 0), 0) FROM audit_checks())
   );
 END $$;
@@ -223,8 +223,8 @@ BEGIN
     RAISE EXCEPTION 'products can only stay behind while nothing in the account refers to them';
   END IF;
 
-  SELECT COALESCE(array_agg(id), '{}') INTO from_branch_ids FROM branches WHERE tenant_id = p_from;
-  SELECT COALESCE(array_agg(id), '{}') INTO into_branch_ids FROM branches WHERE tenant_id = p_into;
+  SELECT COALESCE(array_agg(id), '{}') INTO from_branch_ids FROM branches WHERE tenant_id::text = p_from::text;
+  SELECT COALESCE(array_agg(id), '{}') INTO into_branch_ids FROM branches WHERE tenant_id::text = p_into::text;
   IF cardinality(from_branch_ids) = 0 THEN RAISE EXCEPTION 'the account has no branch to merge'; END IF;
 
   SET CONSTRAINTS ALL DEFERRED;
@@ -232,40 +232,40 @@ BEGIN
   SELECT COALESCE(sum(bad_rows) FILTER (WHERE bad_rows > 0), 0) INTO before_checks FROM audit_checks();
 
   -- a) Clash fixes on the merged-in side only, before anything is fingerprinted.
-  DELETE FROM employee_job_titles j WHERE j.tenant_id = p_from
-     AND EXISTS (SELECT 1 FROM employee_job_titles x WHERE x.tenant_id = p_into AND x.name = j.name);
-  DELETE FROM product_categories c WHERE c.tenant_id = p_from
-     AND EXISTS (SELECT 1 FROM product_categories x WHERE x.tenant_id = p_into AND x.name = c.name AND x.category_type = c.category_type);
+  DELETE FROM employee_job_titles j WHERE j.tenant_id::text = p_from::text
+     AND EXISTS (SELECT 1 FROM employee_job_titles x WHERE x.tenant_id::text = p_into::text AND x.name = j.name);
+  DELETE FROM product_categories c WHERE c.tenant_id::text = p_from::text
+     AND EXISTS (SELECT 1 FROM product_categories x WHERE x.tenant_id::text = p_into::text AND x.name = c.name AND x.category_type = c.category_type);
   v_suffix := COALESCE((SELECT p_options -> 'from_prefixes' ->> (from_branch_ids[1])::text),
                        (SELECT order_prefix FROM branches WHERE id = from_branch_ids[1]), 'B2');
   UPDATE employees e SET employee_code = e.employee_code || '-' || v_suffix
-   WHERE e.tenant_id = p_from AND e.employee_code IS NOT NULL
-     AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id = p_into AND x.employee_code = e.employee_code);
+   WHERE e.tenant_id::text = p_from::text AND e.employee_code IS NOT NULL
+     AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id::text = p_into::text AND x.employee_code = e.employee_code);
   UPDATE partners p SET name = p.name || ' (' || f.name || ')'
-   WHERE p.tenant_id = p_from AND EXISTS (SELECT 1 FROM partners x WHERE x.tenant_id = p_into AND x.name = p.name);
+   WHERE p.tenant_id::text = p_from::text AND EXISTS (SELECT 1 FROM partners x WHERE x.tenant_id::text = p_into::text AND x.name = p.name);
   UPDATE suppliers s SET name = s.name || ' (' || f.name || ')'
-   WHERE s.tenant_id = p_from AND EXISTS (SELECT 1 FROM suppliers x WHERE x.tenant_id = p_into AND lower(x.name) = lower(s.name));
+   WHERE s.tenant_id::text = p_from::text AND EXISTS (SELECT 1 FROM suppliers x WHERE x.tenant_id::text = p_into::text AND lower(x.name) = lower(s.name));
   UPDATE purchase_orders po SET po_number = po.po_number || '-' || v_suffix
-   WHERE po.tenant_id = p_from AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id = p_into AND x.po_number = po.po_number);
+   WHERE po.tenant_id::text = p_from::text AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id::text = p_into::text AND x.po_number = po.po_number);
 
   -- b) Fingerprints of every row of both accounts (account id and updated_at left
   --    out: the one changes by design, the other is stamped by any update).
   CREATE TEMP TABLE merge_before (origin text, tbl text, h text) ON COMMIT DROP;
   CREATE TEMP TABLE merge_after  (tbl text, h text) ON COMMIT DROP;
   FOR r IN SELECT * FROM account_merge_tables('all') LOOP
-    EXECUTE format('INSERT INTO merge_before SELECT ''into'', %L, md5((to_jsonb(t) - ''tenant_id'' - ''updated_at'')::text) FROM %I.%I t WHERE t.tenant_id = $1',
-                   r.tbl, r.sch, r.tbl) USING p_into;
+    EXECUTE format('INSERT INTO merge_before SELECT ''into'', %L, md5((to_jsonb(t) - ''tenant_id'' - ''updated_at'')::text) FROM %I.%I t WHERE t.tenant_id::text = $1',
+                   r.tbl, r.sch, r.tbl) USING p_into::text;
     IF EXISTS (SELECT 1 FROM account_merge_tables('moved') x WHERE x.sch = r.sch AND x.tbl = r.tbl) THEN
       v_filter := account_merge_keep_filter(r.tbl, p_into, v_products);
-      EXECUTE format('INSERT INTO merge_before SELECT ''from'', %L, md5((to_jsonb(t) - ''tenant_id'' - ''updated_at'')::text) FROM %I.%I t WHERE t.tenant_id = $1 AND (%s)',
-                     r.tbl, r.sch, r.tbl, v_filter) USING p_from;
+      EXECUTE format('INSERT INTO merge_before SELECT ''from'', %L, md5((to_jsonb(t) - ''tenant_id'' - ''updated_at'')::text) FROM %I.%I t WHERE t.tenant_id::text = $1 AND (%s)',
+                     r.tbl, r.sch, r.tbl, v_filter) USING p_from::text;
     END IF;
   END LOOP;
 
   -- c) The merged-in branches: name and prefix as confirmed, and the old account's
   --    own theme, timezone, breaks and sorts as the branch's values where they differ
   --    from the receiving account's (a branch value already set is kept).
-  FOR b IN SELECT * FROM branches WHERE tenant_id = p_from LOOP
+  FOR b IN SELECT * FROM branches WHERE tenant_id::text = p_from::text LOOP
     UPDATE branches SET
       tenant_id    = p_into,
       name         = COALESCE(p_options -> 'from_names' ->> b.id::text, b.name),
@@ -292,57 +292,59 @@ BEGIN
   END LOOP;
   -- The receiving branches' prefixes, only as confirmed on screen.
   UPDATE branches SET order_prefix = NULLIF(p_options -> 'into_prefixes' ->> id::text, '')
-   WHERE tenant_id = p_into AND id = ANY (into_branch_ids)
+   WHERE tenant_id::text = p_into::text AND id = ANY (into_branch_ids)
      AND (p_options -> 'into_prefixes') ? id::text;
 
   -- d) Every row moves: only its account id changes.
   FOR r IN SELECT * FROM account_merge_tables('moved') LOOP
     v_filter := account_merge_keep_filter(r.tbl, p_into, v_products);
-    EXECUTE format('UPDATE %I.%I t SET tenant_id = $1 WHERE t.tenant_id = $2 AND (%s)', r.sch, r.tbl, v_filter)
-      USING p_into, p_from;
+    -- %L: an untyped literal takes the column's own type (some tables keep the
+    -- account id as text, most as uuid).
+    EXECUTE format('UPDATE %I.%I t SET tenant_id = %L WHERE t.tenant_id::text = %L AND (%s)',
+                   r.sch, r.tbl, p_into::text, p_from::text, v_filter);
   END LOOP;
 
   -- e) People.
-  FOR m IN SELECT * FROM tenant_memberships WHERE tenant_id = p_from AND role <> 'super_admin' LOOP
-    IF NOT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id = p_into AND user_id = m.user_id) THEN
+  FOR m IN SELECT * FROM tenant_memberships WHERE tenant_id::text = p_from::text AND role <> 'super_admin' LOOP
+    IF NOT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id::text = p_into::text AND user_id = m.user_id) THEN
       -- Only in the old account: a regular user of the receiving account, limited to
       -- the merged branches (its own branch rows, now moved, or all of them).
       INSERT INTO tenant_memberships
       SELECT (jsonb_populate_record(NULL::tenant_memberships,
                 to_jsonb(m) || jsonb_build_object('tenant_id', p_into, 'role', 'tenant_user'))).*;
-      IF NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id = p_into AND user_id = m.user_id
+      IF NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id
                                                    AND branch_id = ANY (from_branch_ids)) THEN
         INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
         SELECT p_into, m.user_id, x, CASE WHEN m.role = 'tenant_admin' THEN 'admin' ELSE 'member' END
           FROM unnest(from_branch_ids) x;
       ELSIF m.role = 'tenant_admin' THEN
         UPDATE user_branches SET role = 'admin'
-         WHERE tenant_id = p_into AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
+         WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
       END IF;
     ELSE
       -- In both: the receiving membership is untouched. Unless they are an admin of
       -- the receiving account (every branch already), they keep exactly the branches
       -- they had there and get the merged ones with the old account's features.
-      IF NOT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id = p_into AND user_id = m.user_id
+      IF NOT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id::text = p_into::text AND user_id = m.user_id
                                                          AND role IN ('tenant_admin', 'super_admin')) THEN
-        IF NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id = p_into AND user_id = m.user_id
+        IF NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id
                                                      AND NOT (branch_id = ANY (from_branch_ids))) THEN
           INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
           SELECT p_into, m.user_id, x, 'member' FROM unnest(into_branch_ids) x;
         END IF;
-        DELETE FROM user_branches WHERE tenant_id = p_into AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
+        DELETE FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
         INSERT INTO user_branches (tenant_id, user_id, branch_id, role, features)
         SELECT p_into, m.user_id, x, CASE WHEN m.role = 'tenant_admin' THEN 'admin' ELSE 'member' END,
                COALESCE(m.features, f.features)
           FROM unnest(from_branch_ids) x;
       ELSE
-        DELETE FROM user_branches WHERE tenant_id = p_into AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
+        DELETE FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
       END IF;
     END IF;
   END LOOP;
-  DELETE FROM tenant_memberships WHERE tenant_id = p_from AND role <> 'super_admin';
+  DELETE FROM tenant_memberships WHERE tenant_id::text = p_from::text AND role <> 'super_admin';
   UPDATE users SET default_tenant_id = p_into WHERE default_tenant_id = p_from;
-  UPDATE users SET tenant_id = p_into WHERE tenant_id = p_from;
+  UPDATE users SET tenant_id = p_into WHERE tenant_id::text = p_from::text;
 
   -- f) The old account: marked, kept, with nothing left in it but what stays.
   UPDATE tenants SET merged_into = p_into, merged_at = now() WHERE id = p_from;
@@ -355,8 +357,8 @@ BEGIN
   --    users in both accounts. The receiving account may hold nothing else that is new
   --    except branch access rows.
   FOR r IN SELECT * FROM account_merge_tables('all') LOOP
-    EXECUTE format('INSERT INTO merge_after SELECT %L, md5((to_jsonb(t) - ''tenant_id'' - ''updated_at'')::text) FROM %I.%I t WHERE t.tenant_id = $1',
-                   r.tbl, r.sch, r.tbl) USING p_into;
+    EXECUTE format('INSERT INTO merge_after SELECT %L, md5((to_jsonb(t) - ''tenant_id'' - ''updated_at'')::text) FROM %I.%I t WHERE t.tenant_id::text = $1',
+                   r.tbl, r.sch, r.tbl) USING p_into::text;
   END LOOP;
   SELECT count(*) INTO lost FROM (
     SELECT tbl, h FROM merge_before WHERE origin = 'into' OR tbl <> 'user_branches'
