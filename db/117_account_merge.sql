@@ -405,5 +405,6 @@ $$;
 --          (SELECT count(*) FROM pg_proc WHERE proname IN ('account_merge', 'account_merge_preview', 'account_merge_tables',
 --                                                          'account_merge_keep_filter', 'tenant_after_merges')) AS functions,
 --          (SELECT count(*) FROM pg_constraint WHERE conname IN ('product_cost_history_tenant_product_fk',
---             'time_entry_breaks_entry_fk', 'user_branches_branch_fk') AND condeferrable) AS deferrable_now;
---   -- expect: true, 2, 5, 3
+--             'time_entry_breaks_entry_fk', 'user_branches_branch_fk') AND condeferrable) AS deferrable_now,
+--          (SELECT prosrc LIKE '%code_suffix%' FROM pg_proc WHERE proname = 'account_merge') AS suffix_in_place;
+--   -- expect: true, 2, 5, 3, true
