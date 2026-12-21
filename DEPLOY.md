@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/116_order_cost_move_safeguard.sql` — extends the db/113 guard to the four functions that can rewrite recorded order costs (`blv_set_order_item_amounts`, `_compat_mirror_cost`, `after_product_cost_history_change`, `after_shipping_cost_history_change`; live bodies from staging 2026-12-21 + one guard line), and makes the customer and supplier moves prove no order amount changed. SQL only, no code change. Run its BEFORE md5 check first on each database. Applied to staging 2026-12-21 (md5 matched; check 4, 2).
+- None.
 
 **Applied to production:**
-- Believed current through `db/115_branch_move_supplier.sql`.
+- Believed current through `db/116_order_cost_move_safeguard.sql`.
+- `db/116_order_cost_move_safeguard.sql` — extends the db/113 guard to the four functions that can rewrite recorded order costs (`blv_set_order_item_amounts`, `_compat_mirror_cost`, `after_product_cost_history_change`, `after_shipping_cost_history_change`; live bodies from staging 2026-12-21 + one guard line), and makes the customer and supplier moves prove no order amount changed. SQL only, no code change. Run its BEFORE md5 check first on each database. Applied to staging and production 2026-12-21 (md5 matched on both; check 4, 2 on both).
 - `db/112_branch_move_customer.sql` — the move tool, part 1: `order_number_history`, `branch_moves`, `branch_check_total()`, `branch_move_customer()`. Additive (new tables and functions); nothing runs until an admin moves a customer. Run before the code. Applied to staging 2026-12-17 (check: true, true, 2, 0). Applied to production 2026-12-20 (check: true, true, 2, 0).
 - `db/113_payroll_move_safeguard.sql` — the payroll safeguard: `calculate_time_entry_totals` and `recalculate_time_entries_on_salary_change` replaced with their live bodies (read from staging 2026-12-17) plus one guard line, so a branch move or account merge never recalculates recorded hours or pay; `payroll_fingerprint()` proves it. Run its BEFORE check first (both functions plain). Normal saves unchanged. Applied to staging 2026-12-17 (before: false, v, NULL on both; after: 2, 2). Applied to production 2026-12-20 after verifying production's function bodies identical to staging's (md5 04fab0f0…/060e4656…); check 2, 2.
 - `db/114_branch_move_employee.sql` — the move tool, part 2: `branch_move_employee()`. Needs db/112 and db/113. Applied to staging 2026-12-17 (check: 1). Applied to production 2026-12-20 (check: 1).
