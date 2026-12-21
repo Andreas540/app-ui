@@ -94,6 +94,9 @@ LANGUAGE sql IMMUTABLE AS $$
       'NOT EXISTS (SELECT 1 FROM message_templates x WHERE x.tenant_id = %L AND x.template_key = t.template_key AND x.channel = t.channel)', p_into)
     WHEN 'tenant_custom_field_defs' THEN format(
       'NOT EXISTS (SELECT 1 FROM tenant_custom_field_defs x WHERE x.tenant_id = %L AND x.field_key = t.field_key)', p_into)
+    -- One row per user and account (db/119): a user's own row in the receiving account wins.
+    WHEN 'user_shortcuts' THEN format(
+      'NOT EXISTS (SELECT 1 FROM user_shortcuts x WHERE x.tenant_id = %L AND x.user_id = t.user_id)', p_into)
     WHEN 'products'             THEN CASE WHEN p_products = 'leave' THEN 'false' ELSE 'true' END
     WHEN 'product_cost_history' THEN CASE WHEN p_products = 'leave' THEN 'false' ELSE 'true' END
     WHEN 'tenant_hidden_products' THEN CASE WHEN p_products = 'leave' THEN 'false' ELSE 'true' END
@@ -108,7 +111,7 @@ LANGUAGE plpgsql STABLE AS $$
 DECLARE
   f tenants; i tenants;
   counts jsonb := '{}'; staying jsonb := '{}';
-  r record; n bigint;
+  r record; n bigint; mv bigint;
   ui_diff text[];
 BEGIN
   SELECT * INTO f FROM tenants WHERE id = p_from;
@@ -118,9 +121,14 @@ BEGIN
   FOR r IN SELECT * FROM account_merge_tables('all') LOOP
     EXECUTE format('SELECT count(*) FROM %I.%I WHERE tenant_id::text = $1', r.sch, r.tbl) INTO n USING p_from::text;
     IF n > 0 THEN
-      IF EXISTS (SELECT 1 FROM account_merge_tables('moved') m WHERE m.sch = r.sch AND m.tbl = r.tbl)
-        THEN counts := counts || jsonb_build_object(r.tbl, n);
-        ELSE staying := staying || jsonb_build_object(r.tbl, n);
+      IF EXISTS (SELECT 1 FROM account_merge_tables('moved') m WHERE m.sch = r.sch AND m.tbl = r.tbl) THEN
+        -- Only the rows that actually move (account_merge_keep_filter); the rest stay.
+        EXECUTE format('SELECT count(*) FROM %I.%I t WHERE t.tenant_id::text = $1 AND (%s)', r.sch, r.tbl,
+                       account_merge_keep_filter(r.tbl, p_into, 'move')) INTO mv USING p_from::text;
+        IF mv > 0 THEN counts := counts || jsonb_build_object(r.tbl, mv); END IF;
+        IF n - mv > 0 THEN staying := staying || jsonb_build_object(r.tbl, n - mv); END IF;
+      ELSE
+        staying := staying || jsonb_build_object(r.tbl, n);
       END IF;
     END IF;
   END LOOP;
