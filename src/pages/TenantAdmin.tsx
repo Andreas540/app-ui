@@ -14,6 +14,7 @@ import TenantAdminPaymentProvidersTab from './TenantAdminPaymentProvidersTab'
 import TenantAdminUISettingsTab from './TenantAdminUISettingsTab'
 import TenantAdminCashTab from './TenantAdminCashTab'
 import TenantAdminBranchesTab from './TenantAdminBranchesTab'
+import TenantAdminMovesTab from './TenantAdminMovesTab'
 import TenantAdminInventoryTab from './TenantAdminInventoryTab'
 import TenantAdminCustomerSettingsTab from './TenantAdminCustomerSettingsTab'
 import TenantAdminPartnerSettingsTab from './TenantAdminPartnerSettingsTab'
@@ -86,7 +87,7 @@ export default function TenantAdmin() {
   const [loadingPortal, setLoadingPortal] = useState(false)
 
   // Tab
-  const [activeTab, setActiveTab] = useState<'team' | 'invoicing' | 'accounting' | 'booking' | 'payment-providers' | 'ui-settings' | 'cash' | 'inventory' | 'customer-settings' | 'partner-settings' | 'product-settings' | 'data-import' | 'order-page' | 'employees' | 'security' | 'branches'>('team')
+  const [activeTab, setActiveTab] = useState<'team' | 'invoicing' | 'accounting' | 'booking' | 'payment-providers' | 'ui-settings' | 'cash' | 'inventory' | 'customer-settings' | 'partner-settings' | 'product-settings' | 'data-import' | 'order-page' | 'employees' | 'security' | 'branches' | 'branch-moves'>('team')
 
   // Invoice config
   const [invoiceCfg, setInvoiceCfg] = useState({
@@ -969,6 +970,8 @@ export default function TenantAdmin() {
           const tabs: { id: typeof activeTab; label: string }[] = [
             { id: 'booking',           label: t('tenantAdmin.tabBooking') },
             // SuperAdmin only until a second branch can be added (branch model step 5)
+            // Moving customers between branches: admins, once there are two branches.
+            ...(getViewableBranches().length > 1 ? [{ id: 'branch-moves' as const, label: t('tenantAdmin.tabBranchMoves') }] : []),
             ...(isSuperAdmin ? [{ id: 'branches' as const, label: t('tenantAdmin.tabBranches') }] : []),
             { id: 'cash',              label: t('tenantAdmin.tabCash') },
             { id: 'customer-settings', label: t('tenantAdmin.tabCustomerSettings') },
@@ -1543,6 +1546,13 @@ export default function TenantAdmin() {
         {activeTab === 'security' && <TenantAdminSecurityTab />}
 
         {activeTab === 'ui-settings' && <TenantAdminUISettingsTab initialSection={(location.state as any)?.uiSection} />}
+
+        {activeTab === 'branch-moves' && getViewableBranches().length > 1 && (
+          <>
+            <h4 style={{ margin: '0 0 12px' }}>{t('tenantAdmin.tabBranchMoves')}</h4>
+            <TenantAdminMovesTab />
+          </>
+        )}
 
         {activeTab === 'branches' && isSuperAdmin && (
           <>

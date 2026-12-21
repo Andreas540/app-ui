@@ -63,7 +63,11 @@ async function searchOrders(event) {
           SELECT SUM(py.amount) FROM payments py WHERE py.order_id = o.id
         ), 0)::numeric(12,2)         AS paid_amount,
         COALESCE(ot.product_list, '') AS product_list,
-        (SELECT py.payment_type FROM payments py WHERE py.order_id = o.id ORDER BY py.id LIMIT 1) AS payment_type
+        (SELECT py.payment_type FROM payments py WHERE py.order_id = o.id ORDER BY py.id LIMIT 1) AS payment_type,
+        -- Numbers this order had in other branches before a move (db/112): "was M115".
+        (SELECT array_agg(order_ref(h.branch_id, h.order_no) ORDER BY h.created_at)
+           FROM order_number_history h
+          WHERE h.order_id = o.id AND h.kind = 'order' AND h.branch_id <> o.branch_id) AS previous_refs
       FROM orders o
       LEFT JOIN customers    c  ON c.id = o.customer_id
       LEFT JOIN order_totals ot ON ot.order_id = o.id
@@ -73,7 +77,11 @@ async function searchOrders(event) {
           c.name           ILIKE ${'%' + q + '%'} OR
           o.order_no::text ILIKE ${'%' + q + '%'} OR
           order_ref(o.branch_id, o.order_no) ILIKE ${'%' + q + '%'} OR
-          ot.product_list  ILIKE ${'%' + q + '%'}
+          ot.product_list  ILIKE ${'%' + q + '%'} OR
+          EXISTS (SELECT 1 FROM order_number_history h
+                   WHERE h.order_id = o.id AND h.kind = 'order' AND h.branch_id <> o.branch_id
+                     AND (h.order_no::text ILIKE ${'%' + q + '%'}
+                          OR order_ref(h.branch_id, h.order_no) ILIKE ${'%' + q + '%'}))
         )` : sql``}
         ${fromDate   ? sql`AND o.order_date >= ${fromDate}::date` : sql``}
         ${toDate     ? sql`AND o.order_date <= ${toDate}::date`   : sql``}

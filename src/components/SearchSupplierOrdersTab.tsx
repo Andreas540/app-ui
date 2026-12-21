@@ -17,6 +17,8 @@ const BASE = API_BASE
 type Supplier = { id: string; name: string }
 
 type Row = {
+  /** Numbers it had in other branches before a move (db/115), e.g. ['SD12'] */
+  previous_refs?: string[] | null
   id: string
   order_no: number | string
   order_date: string | null
@@ -265,7 +267,10 @@ export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadin
                   >
                     <td style={{ ...td, color: look.color, fontSize: 14, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
                     <td style={td}>{r.order_date ? formatDate(r.order_date) : '—'}</td>
-                    <td style={td}>{orderRef(r)}</td>
+                    <td style={td}>
+                      {orderRef(r)}
+                      {r.previous_refs?.length ? <div className="order-was">{t('branchView.wasRef', { refs: r.previous_refs.join(', ') })}</div> : null}
+                    </td>
                     <td style={td}>{r.supplier_name ?? '—'}</td>
                     <td style={{ ...td, color: 'var(--text-secondary)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.product_list || '—'}</td>
                     <td style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtMoney(Number(r.total))}</td>
