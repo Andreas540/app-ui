@@ -254,7 +254,8 @@ async function updateCustomer(event) {
     `
     if (current.length === 0) return cors(404, { error: 'Customer not found' })
 
-    const currentShippingCost = current[0].shipping_cost
+    // numeric comes back as text ("0.00"): compare as numbers, or every save looks like a change
+    const currentShippingCost = current[0].shipping_cost === null ? null : Number(current[0].shipping_cost)
     const shippingCostChanged = sc !== currentShippingCost
 
     // Determine if we should update customers.shipping_cost immediately

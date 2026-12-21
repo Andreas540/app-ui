@@ -311,7 +311,8 @@ if (salaryProvided) {
 // Absent key means "leave it alone", same as every other field above. Deactivate
 // and reactivate post only { id, active }, so collapsing undefined to null here
 // silently wiped the role.
-const updatedJobTitle = job_title !== undefined ? (String(job_title).trim() || null) : current.job_title
+// null (no title chosen) must stay null: String(null) is the text "null".
+const updatedJobTitle = job_title !== undefined ? (String(job_title ?? '').trim() || null) : current.job_title
 if (job_title !== undefined && updatedJobTitle) {
   await ensureJobTitle({ sql, tenantId: TENANT_ID, name: updatedJobTitle })
 }
