@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/116_order_cost_move_safeguard.sql` — extends the db/113 guard to the four functions that can rewrite recorded order costs (`blv_set_order_item_amounts`, `_compat_mirror_cost`, `after_product_cost_history_change`, `after_shipping_cost_history_change`; live bodies from staging 2026-12-21 + one guard line), and makes the customer and supplier moves prove no order amount changed. SQL only, no code change. Run its BEFORE md5 check first on each database. Not yet applied to staging.
+- `db/116_order_cost_move_safeguard.sql` — extends the db/113 guard to the four functions that can rewrite recorded order costs (`blv_set_order_item_amounts`, `_compat_mirror_cost`, `after_product_cost_history_change`, `after_shipping_cost_history_change`; live bodies from staging 2026-12-21 + one guard line), and makes the customer and supplier moves prove no order amount changed. SQL only, no code change. Run its BEFORE md5 check first on each database. Applied to staging 2026-12-21 (md5 matched; check 4, 2).
 
 **Applied to production:**
 - Believed current through `db/115_branch_move_supplier.sql`.
