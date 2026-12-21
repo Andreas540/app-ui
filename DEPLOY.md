@@ -175,7 +175,7 @@ files.
 
 **Pending for production:**
 - `db/117_account_merge.sql` — the account merge (SuperAdmin → Merge accounts only): `tenants.merged_into/merged_at`, `account_merges`, three references made checkable at commit (still checked on every normal save), `account_merge_preview()`, `account_merge()` (proves the receiving account's records unchanged, else undoes everything), `tenant_after_merges()` for old employee links. Additive; nothing runs until a SuperAdmin confirms a merge. Run before the code. Applied to staging 2026-12-22 (re-run after the text-id fix; check: true, 2, 5, 3).
-- `db/118_job_title_null_cleanup.sql` — turns the job title text "null" (from saving an employee with no title) back into no title, on employees and in the title list. Touches job_title only. Run after the employees.mjs fix is deployed, so it can't come back.
+- `db/118_job_title_null_cleanup.sql` — turns the job title text "null" (from saving an employee with no title) back into no title, on employees and in the title list. Touches job_title only. Run after the employees.mjs fix is deployed, so it can't come back. Applied to staging 2026-12-22 (check: 0, 0).
 
 **Applied to production:**
 - Believed current through `db/116_order_cost_move_safeguard.sql`.
