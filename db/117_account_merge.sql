@@ -196,7 +196,7 @@ BEGIN
 END $$;
 
 -- ── 5. The merge ─────────────────────────────────────────────────────────────
--- p_options: { into_prefixes: {branch_id: 'M'}, from_prefixes: {branch_id: 'J'},
+-- p_options: { into_prefixes: {branch_id: 'M'}, from_prefixes: {branch_id: 'J'}, code_suffix: 'J',
 --              from_names: {branch_id: 'Jersey'}, products: 'move' | 'leave' }
 CREATE OR REPLACE FUNCTION account_merge(p_from uuid, p_into uuid, p_options jsonb,
                                          p_by uuid, p_by_name text) RETURNS jsonb
@@ -236,8 +236,11 @@ BEGIN
      AND EXISTS (SELECT 1 FROM employee_job_titles x WHERE x.tenant_id::text = p_into::text AND x.name = j.name);
   DELETE FROM product_categories c WHERE c.tenant_id::text = p_from::text
      AND EXISTS (SELECT 1 FROM product_categories x WHERE x.tenant_id::text = p_into::text AND x.name = c.name AND x.category_type = c.category_type);
-  v_suffix := COALESCE((SELECT p_options -> 'from_prefixes' ->> (from_branch_ids[1])::text),
-                       (SELECT order_prefix FROM branches WHERE id = from_branch_ids[1]), 'B2');
+  -- The suffix as set on screen; else the merged-in branch's prefix; else B2. Never empty.
+  v_suffix := upper(COALESCE(NULLIF(trim(p_options ->> 'code_suffix'), ''),
+                             NULLIF(trim(p_options -> 'from_prefixes' ->> (from_branch_ids[1])::text), ''),
+                             NULLIF(trim((SELECT order_prefix FROM branches WHERE id = from_branch_ids[1])), ''), 'B2'));
+  IF v_suffix !~ '^[A-Z0-9]{1,5}$' THEN RAISE EXCEPTION 'the code suffix must be 1-5 letters or digits'; END IF;
   UPDATE employees e SET employee_code = e.employee_code || '-' || v_suffix
    WHERE e.tenant_id::text = p_from::text AND e.employee_code IS NOT NULL
      AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id::text = p_into::text AND x.employee_code = e.employee_code);

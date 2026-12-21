@@ -95,6 +95,7 @@ export const handler = withErrorLogging('account_merge', async (event) => {
       from_prefixes: cleanMap(o.from_prefixes, PREFIX_RE),
       from_names: cleanMap(o.from_names, null),
       products: o.products === 'leave' ? 'leave' : 'move',
+      code_suffix: cleanSuffix(o.code_suffix),
     }
   } catch (e) {
     return cors(400, { error: String(e.message) })
@@ -113,6 +114,13 @@ export const handler = withErrorLogging('account_merge', async (event) => {
     return cors(409, { error: msg })
   }
 })
+
+// The suffix for clashing employee codes and PO numbers: 1-5 letters or digits, or none (the default applies).
+function cleanSuffix(v) {
+  const val = String(v ?? '').trim().toUpperCase()
+  if (val !== '' && !/^[A-Z0-9]{1,5}$/.test(val)) throw new Error('SUFFIX_INVALID')
+  return val
+}
 
 function userIdFromToken(event) {
   try {

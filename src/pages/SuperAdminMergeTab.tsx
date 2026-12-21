@@ -38,6 +38,7 @@ export default function SuperAdminMergeTab() {
   const [fromNames, setFromNames] = useState<Record<string, string>>({})
   const [fromPrefixes, setFromPrefixes] = useState<Record<string, string>>({})
   const [intoPrefixes, setIntoPrefixes] = useState<Record<string, string>>({})
+  const [codeSuffix, setCodeSuffix] = useState('')
   const [products, setProducts] = useState<'move' | 'leave'>('move')
   const [ackPowerBi, setAckPowerBi] = useState(false)
   const [ackSnapshot, setAckSnapshot] = useState(false)
@@ -59,7 +60,7 @@ export default function SuperAdminMergeTab() {
 
   useEffect(() => {
     setPreview(null); setPreviewErr(null); setResult(null)
-    setFromNames({}); setFromPrefixes({}); setIntoPrefixes({}); setProducts('move')
+    setFromNames({}); setFromPrefixes({}); setIntoPrefixes({}); setCodeSuffix(''); setProducts('move')
     setAckPowerBi(false); setAckSnapshot(false); setAckSettings(false); setTyped('')
     if (!fromId || !intoId || fromId === intoId) return
     setLoading(true)
@@ -98,8 +99,15 @@ export default function SuperAdminMergeTab() {
     ...p.from_branches.map((b: Branch) => (fromPrefixes[b.id] ?? '').trim().toUpperCase()),
   ].filter(Boolean) : []
   const prefixesOk = prefixes.every(x => /^[A-Z0-9]{1,3}$/.test(x)) && new Set(prefixes).size === prefixes.length
+  // What the merge adds to clashing employee codes and PO numbers: as typed, else the
+  // merged-in branch's prefix, else B2 (same order as account_merge).
+  const firstFrom = p?.from_branches?.[0]
+  const suffixDefault = ((firstFrom && (fromPrefixes[firstFrom.id] ?? '').trim()) || (firstFrom?.prefix ?? '').trim() || 'B2').toUpperCase()
+  const suffix = codeSuffix.trim() || suffixDefault
+  const suffixOk = /^[A-Z0-9]{1,5}$/.test(suffix)
+  const hasCodeClash = !!p && (p.clashes.employee_codes.length > 0 || p.clashes.po_numbers.length > 0)
   const fromName = p?.from?.name ?? ''
-  const canMerge = !!p && blocking.length === 0 && branchNamesOk && prefixesOk && ackPowerBi && ackSnapshot
+  const canMerge = !!p && blocking.length === 0 && branchNamesOk && prefixesOk && suffixOk && ackPowerBi && ackSnapshot
     && (settingsDiffer.length === 0 || ackSettings) && typed === fromName && !busy
     && !(products === 'leave' && Number(p.products.referenced) > 0)
 
@@ -108,7 +116,7 @@ export default function SuperAdminMergeTab() {
     try {
       const d = await call('POST', '', {
         action: 'merge', from: fromId, into: intoId, confirm_name: typed,
-        options: { from_names: fromNames, from_prefixes: fromPrefixes, into_prefixes: intoPrefixes, products },
+        options: { from_names: fromNames, from_prefixes: fromPrefixes, into_prefixes: intoPrefixes, code_suffix: codeSuffix.trim(), products },
       })
       setResult({ ok: true, text: `Merged. ${d.report.rows_checked} records checked unchanged; checks before ${d.report.checks_before}, after ${d.report.checks_after}.` })
       setFromId(''); setIntoId('')
@@ -173,13 +181,22 @@ export default function SuperAdminMergeTab() {
 
           <h4>3. Clashes, fixed on the merged-in side only</h4>
           <ul className="merge-tab__list">
-            <li>Employee codes in both: {p.clashes.employee_codes.length ? `${p.clashes.employee_codes.join(', ')} get "-${(fromPrefixes[p.from_branches[0]?.id] || 'B2').toUpperCase()}" added` : 'none'}</li>
+            <li>Employee codes in both: {p.clashes.employee_codes.length ? p.clashes.employee_codes.map((c: string) => `${c} → ${c}-${suffix}`).join(', ') : 'none'}</li>
             <li>Job titles joined by name: {p.clashes.job_titles_joined.length ? p.clashes.job_titles_joined.join(', ') : 'none'}</li>
             <li>Partners renamed "(…{fromName})": {p.clashes.partners.length ? p.clashes.partners.join(', ') : 'none'}</li>
             <li>Suppliers renamed "(…{fromName})": {p.clashes.suppliers.length ? p.clashes.suppliers.join(', ') : 'none'}</li>
-            <li>PO numbers suffixed: {p.clashes.po_numbers.length ? p.clashes.po_numbers.join(', ') : 'none'}</li>
+            <li>PO numbers in both: {p.clashes.po_numbers.length ? p.clashes.po_numbers.map((c: string) => `${c} → ${c}-${suffix}`).join(', ') : 'none'}</li>
             <li>Product categories joined: {p.clashes.categories_joined}</li>
           </ul>
+          {hasCodeClash && (
+            <div className="merge-tab__branch merge-tab__branch--suffix">
+              <span>Suffix for codes in both</span>
+              <input className="branch-prefix__input" placeholder={suffixDefault} maxLength={5} value={codeSuffix}
+                onChange={e => setCodeSuffix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+            </div>
+          )}
+          {hasCodeClash && <p className="helper">Added to the merged-in account's employee codes and PO numbers that also exist in the receiving account. Only what is shown changes; employees still sign in with their links. Empty uses {suffixDefault}.</p>}
+          {!suffixOk && <p className="merge-tab__bad">The suffix must be 1–5 letters or digits.</p>}
 
           <h4>4. Branches and order-number prefixes</h4>
           <p className="helper">Every branch gets its own order-number prefix. The receiving branches' stored numbers never change; leave a prefix empty to keep that branch's numbers shown as today.</p>
