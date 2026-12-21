@@ -181,21 +181,21 @@ export default function SuperAdminMergeTab() {
 
           <h4>3. Clashes, fixed on the merged-in side only</h4>
           <ul className="merge-tab__list">
-            <li>Employee codes in both: {p.clashes.employee_codes.length ? p.clashes.employee_codes.map((c: string) => `${c} → ${c}-${suffix}`).join(', ') : 'none'}</li>
+            <li>Employee codes {p.into.name} already uses: {p.clashes.employee_codes.length ? `${fromName}'s ${p.clashes.employee_codes.map((c: string) => `${c} becomes ${c}-${suffix}`).join(', ')}` : 'none'}</li>
             <li>Job titles joined by name: {p.clashes.job_titles_joined.length ? p.clashes.job_titles_joined.join(', ') : 'none'}</li>
             <li>Partners renamed "(…{fromName})": {p.clashes.partners.length ? p.clashes.partners.join(', ') : 'none'}</li>
             <li>Suppliers renamed "(…{fromName})": {p.clashes.suppliers.length ? p.clashes.suppliers.join(', ') : 'none'}</li>
-            <li>PO numbers in both: {p.clashes.po_numbers.length ? p.clashes.po_numbers.map((c: string) => `${c} → ${c}-${suffix}`).join(', ') : 'none'}</li>
+            <li>PO numbers {p.into.name} already uses: {p.clashes.po_numbers.length ? `${fromName}'s ${p.clashes.po_numbers.map((c: string) => `${c} becomes ${c}-${suffix}`).join(', ')}` : 'none'}</li>
             <li>Product categories joined: {p.clashes.categories_joined}</li>
           </ul>
           {hasCodeClash && (
             <div className="merge-tab__branch merge-tab__branch--suffix">
-              <span>Suffix for codes in both</span>
+              <span>Ending to add</span>
               <input className="branch-prefix__input" placeholder={suffixDefault} maxLength={5} value={codeSuffix}
                 onChange={e => setCodeSuffix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
             </div>
           )}
-          {hasCodeClash && <p className="helper">Added to the merged-in account's employee codes and PO numbers that also exist in the receiving account. Only what is shown changes; employees still sign in with their links. Empty uses {suffixDefault}.</p>}
+          {hasCodeClash && <p className="helper">An account can't use the same code twice, so {fromName}'s codes that {p.into.name} already uses get this ending. {p.into.name}'s codes don't change. Employees still sign in with their links. Left empty, the ending is {suffixDefault}.</p>}
           {!suffixOk && <p className="merge-tab__bad">The suffix must be 1–5 letters or digits.</p>}
 
           <h4>4. Branches and order-number prefixes</h4>
