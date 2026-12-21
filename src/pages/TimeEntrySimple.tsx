@@ -260,6 +260,20 @@ function toLocalYMD(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
   return `${yyyy}-${mm}-${dd}`
 }
+/**
+ * A failed response, read once: its JSON (or {} when it is not JSON) and, for an
+ * answer with no error text, a short description to show instead of a bare
+ * "Save failed": the status and the start of what the server sent. A timeout or a
+ * platform error page then says so on screen, so it can be reported.
+ */
+async function readFailure(res: Response): Promise<{ data: any; detail: string }> {
+  const text = await res.text().catch(() => '')
+  let data: any = {}
+  try { data = text ? JSON.parse(text) : {} } catch { data = {} }
+  const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  return { data, detail: `${res.status}${snippet ? ': ' + snippet : ''}` }
+}
+
 export default function TimeEntrySimple() {
   const [lang, setLang] = useState<Language>('es')
   const t = translations[lang]
@@ -653,8 +667,8 @@ const to = toLocalYMD(toDate)
       })
 
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}))
-        throw new Error(errData.error === 'SHIFT_STILL_OPEN' ? t.errShiftStillOpen : (errData.error || t.saveFailed))
+        const { data: errData, detail } = await readFailure(res)
+        throw new Error(errData.error === 'SHIFT_STILL_OPEN' ? t.errShiftStillOpen : (errData.error || `${t.saveFailed} (${detail})`))
       }
 
       alert(t.clockInSuccess)
@@ -683,8 +697,8 @@ const to = toLocalYMD(toDate)
       })
 
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}))
-        throw new Error(errData.error || t.saveFailed)
+        const { data: errData, detail } = await readFailure(res)
+        throw new Error(errData.error || `${t.saveFailed} (${detail})`)
       }
 
       alert(t.clockOutSuccess)
@@ -730,8 +744,10 @@ const to = toLocalYMD(toDate)
         body: JSON.stringify(action === 'fixed' ? { action, minutes } : { action }),
       })
 
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(breakErrorMessage(data.error, data))
+      if (!res.ok) {
+        const { data, detail } = await readFailure(res)
+        throw new Error(data.error ? breakErrorMessage(data.error, data) : `${t.saveFailed} (${detail})`)
+      }
 
       // No confirmation popup: the button flips to End Break and the line beneath
       // it reads "On break since HH:MM" as soon as the reload lands, which says the

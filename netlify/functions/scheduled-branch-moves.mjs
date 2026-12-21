@@ -15,17 +15,16 @@ export const handler = withErrorLogging('scheduled_branch_moves', async () => {
   const sql = neon(DATABASE_URL)
 
   const due = await sql`
-    SELECT id, tenant_id, entity, entity_id, to_branch, mode, from_date::text AS from_date, include_stock
+    SELECT id, tenant_id, entity, entity_id, from_branch, to_branch, mode, from_date::text AS from_date, include_stock
       FROM branch_moves
      WHERE status = 'scheduled'
        AND from_date <= (now() AT TIME ZONE tz_for(tenant_id, NULL))::date
      ORDER BY from_date, created_at`
   let done = 0, failed = 0
   for (const m of due) {
-    if (m.entity !== 'customer' && m.entity !== 'employee') continue
     try {
       await sql.transaction([
-        sql`SELECT ${moveCall(sql, m.entity, m.tenant_id, m.entity_id, m.to_branch, m.mode, m.from_date, m.include_stock, true)}`,
+        sql`SELECT ${moveCall(sql, m.entity, m.tenant_id, m.entity_id, m.to_branch, m.mode, m.from_date, m.include_stock, true, m.from_branch)}`,
         sql`UPDATE branch_moves SET status = 'done', applied_at = now()
              WHERE id = ${m.id}::uuid AND status = 'scheduled'`,
       ])

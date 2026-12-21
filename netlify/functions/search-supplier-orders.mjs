@@ -74,6 +74,10 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
     SELECT
       os.id,
       os.order_no, order_ref(os.branch_id, os.order_no, 'supply') AS order_ref,
+      -- Numbers it had in other branches before a move (db/115): "was SD12".
+      (SELECT array_agg(order_ref(h.branch_id, h.order_no, 'supply') ORDER BY h.created_at)
+         FROM order_number_history h
+        WHERE h.order_id = os.id AND h.kind = 'supply' AND h.branch_id <> os.branch_id) AS previous_refs,
       os.branch_id,
       os.order_date::text,
       os.delivered,
@@ -102,6 +106,10 @@ export const handler = withErrorLogging('search_supplier_orders', async (event) 
         s.name            ILIKE ${'%' + q + '%'} OR
         os.order_no::text ILIKE ${'%' + q + '%'} OR
         order_ref(os.branch_id, os.order_no, 'supply') ILIKE ${'%' + q + '%'} OR
+        EXISTS (SELECT 1 FROM order_number_history h
+                 WHERE h.order_id = os.id AND h.kind = 'supply' AND h.branch_id <> os.branch_id
+                   AND (h.order_no::text ILIKE ${'%' + q + '%'}
+                        OR order_ref(h.branch_id, h.order_no, 'supply') ILIKE ${'%' + q + '%'})) OR
         t.product_list    ILIKE ${'%' + q + '%'} OR
         os.notes          ILIKE ${'%' + q + '%'} OR
         os.tracking_number ILIKE ${'%' + q + '%'}
