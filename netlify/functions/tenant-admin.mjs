@@ -481,6 +481,9 @@ async function handleGet(event) {
       const rows = branchAdminOf ? all.filter(r => branchAdminOf.includes(String(r.id))) : all
       return cors(200, {
         branchAdmin: !!branchAdminOf,
+        // Whether the account has several branches, even when a branch admin sees one:
+        // then their branch has its own values and every read and save names it.
+        several: all.length > 1,
         branches: rows.map(r => ({
           id: r.id, name: r.name, overrides: overriddenSettings(r),
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,

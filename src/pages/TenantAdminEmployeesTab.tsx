@@ -4,7 +4,7 @@ import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { EMPLOYEE_PAGES, employeePageDefaultsFrom, type TimePagesLayout, type EmployeeLanguageSetting, type EmployeePages } from '../lib/tenantConfig'
 import { API_BASE } from '../lib/apiBase'
-import { fetchBranches, type Branch } from './TenantAdminBranchesTab'
+import { fetchBranchList, type Branch } from './TenantAdminBranchesTab'
 import BranchSettingPicker from '../components/BranchSettingPicker'
 
 type EmployeeSubTab = 'time-approval' | 'breaks' | 'other'
@@ -80,6 +80,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
   // either follows the whole business (inherit) or keeps its own options.
   const [branches, setBranches] = useState<Branch[]>([])
   const [branchesLoaded, setBranchesLoaded] = useState(false)
+  const [several, setSeveral] = useState(false)
   const [breakScope, setBreakScope] = useState('')
   const [breakInherit, setBreakInherit] = useState(false)
   const [breakInheritLoaded, setBreakInheritLoaded] = useState(false)
@@ -136,7 +137,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
   useEffect(() => { if (!branchOnly) loadUsers() }, [branchOnly])
   // A branch admin waits for their branch list: with several branches a branch is
   // picked first; with one, its values are the account's (no scope).
-  const waitForBranch = (scope: string) => branchOnly && (!branchesLoaded || (branches.length > 1 && !scope))
+  const waitForBranch = (scope: string) => branchOnly && (!branchesLoaded || (several && !scope))
   useEffect(() => { if (subTab === 'other' && !waitForBranch(sortScope)) loadSortSettings(sortScope) }, [subTab, sortScope, branchesLoaded])
   useEffect(() => { if (subTab === 'other' && !branchOnly) { loadCombinedSetting(); loadEmpLangSetting(); loadEmpPagesSetting(); loadPendingViewsSetting() } }, [subTab])
   // Re-read each time the tab is opened, so it never shows a stale copy of what
@@ -144,9 +145,11 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
   useEffect(() => { if (subTab === 'breaks' && !waitForBranch(breakScope)) loadBreakSettings(breakScope) }, [subTab, breakScope, branchesLoaded])
   useEffect(() => {
     if (subTab !== 'breaks' && subTab !== 'other') return
-    fetchBranches().then(list => {
+    fetchBranchList().then(({ branches: list, several: many }) => {
       setBranches(list)
-      if (branchOnly && list.length > 1) {
+      setSeveral(many)
+      // A branch admin in an account with several branches works on their branch.
+      if (branchOnly && many && list.length) {
         setBreakScope(s => s || list[0].id)
         setSortScope(s => s || list[0].id)
       }
@@ -598,7 +601,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
         </p>
 
         {/* Per-branch breaks: hidden while the account has one branch */}
-        <BranchSettingPicker
+        <BranchSettingPicker several={several}
           branches={branches} scope={breakScope} onScope={setBreakScope}
           inherit={breakInherit} onInherit={toggleBreakInherit} branchOnly={branchOnly}
         />
@@ -673,7 +676,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
           {t('tenantAdmin.employees.approvalSortDesc')}
         </p>
 
-        <BranchSettingPicker
+        <BranchSettingPicker several={several}
           branches={branches} scope={sortScope} onScope={setSortScope}
           inherit={sortInherit} onInherit={toggleSortInherit} branchOnly={branchOnly}
         />

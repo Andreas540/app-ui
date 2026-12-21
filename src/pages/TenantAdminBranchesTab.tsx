@@ -42,10 +42,20 @@ async function post(body: object) {
 
 /** The account's branches. Shared with the tabs that offer per-branch settings. */
 export async function fetchBranches(): Promise<Branch[]> {
+  return (await fetchBranchList()).branches
+}
+
+/**
+ * The branches shown, and whether the account has several. A branch admin may see
+ * one branch of an account that has several: their branch then has its own values,
+ * so every read and save names it (the account's values are not theirs to change).
+ */
+export async function fetchBranchList(): Promise<{ branches: Branch[]; several: boolean }> {
   const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getBranches`, { headers: getAuthHeaders() })
-  if (!res.ok) return []
+  if (!res.ok) return { branches: [], several: false }
   const data = await res.json().catch(() => ({}))
-  return Array.isArray(data.branches) ? data.branches : []
+  const branches: Branch[] = Array.isArray(data.branches) ? data.branches : []
+  return { branches, several: data.several ?? branches.length > 1 }
 }
 
 export default function TenantAdminBranchesTab() {
