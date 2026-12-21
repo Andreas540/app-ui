@@ -6,7 +6,7 @@ import {
   overriddenSettings, resolvePageBranch, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
-import { firstBranchId } from './utils/scope.mjs'
+import { firstBranchId, customerVisibleIn } from './utils/scope.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
 async function ensureBreakSchema(sql) {
@@ -67,13 +67,13 @@ async function handleGet(event) {
 
     const { userId, tenantId } = authInfo
 
-    // Check if user is super_admin OR tenant_admin for this tenant
-    const isSuperAdmin = await checkSuperAdmin(sql, userId)
-    const isTenantAdmin = await checkTenantAdmin(sql, userId, tenantId)
-    
+    // Check if user is super_admin OR tenant_admin for this tenant. A SuperAdmin
+    // impersonating a user of the account gets exactly that user's Admin (actingAs).
+    const { isSuperAdmin, isTenantAdmin, actingUserId } = await actingAs(sql, event, userId, tenantId)
+
     // Not an account admin: a branch admin may still use their branch's settings (below).
     const branchAdminOf = (!isSuperAdmin && !isTenantAdmin)
-      ? await loadAdminBranchIds(sql, { tenantId, userId })
+      ? await loadAdminBranchIds(sql, { tenantId, userId: actingUserId })
       : null
     if (branchAdminOf && branchAdminOf.length === 0) {
       return cors(403, { error: 'Tenant admin access required' })
@@ -303,6 +303,9 @@ async function handleGet(event) {
               LEFT JOIN tenant_customer_sort    ts  ON ts.customer_id  = c.id AND ts.tenant_id  = ${tenantId}::uuid
               LEFT JOIN tenant_hidden_customers thc ON thc.customer_id = c.id AND thc.tenant_id = ${tenantId}::uuid
              WHERE c.tenant_id = ${tenantId}::uuid
+               -- A branch admin sees only their branches' customers (same rule as the
+               -- Customers page); partners are shared, so all of them show.
+               AND ${customerVisibleIn(sql, branchAdminOf, 'c')}
              ORDER BY COALESCE(ts.sort_order, 2147483647) ASC, c.name ASC`
       // ?branch_id=: that branch's own defaults too (null = same as the whole
       // business). The custom order itself (rows) is the account's either way.
@@ -610,13 +613,13 @@ async function handlePost(event) {
 
     const { userId, tenantId } = authInfo
 
-    // Check if user is super_admin OR tenant_admin for this tenant
-    const isSuperAdmin = await checkSuperAdmin(sql, userId)
-    const isTenantAdmin = await checkTenantAdmin(sql, userId, tenantId)
-    
+    // Check if user is super_admin OR tenant_admin for this tenant. A SuperAdmin
+    // impersonating a user of the account gets exactly that user's Admin (actingAs).
+    const { isSuperAdmin, isTenantAdmin, actingUserId } = await actingAs(sql, event, userId, tenantId)
+
     // Not an account admin: a branch admin may still use their branch's settings (below).
     const branchAdminOf = (!isSuperAdmin && !isTenantAdmin)
-      ? await loadAdminBranchIds(sql, { tenantId, userId })
+      ? await loadAdminBranchIds(sql, { tenantId, userId: actingUserId })
       : null
     if (branchAdminOf && branchAdminOf.length === 0) {
       return cors(403, { error: 'Tenant admin access required' })
@@ -1736,6 +1739,23 @@ function getUserAndTenantFromToken(event) {
     console.error('Token decode error:', e)
     return null
   }
+}
+
+/**
+ * Whose permissions apply. A SuperAdmin impersonating a chosen user of this account
+ * (X-Active-User, verified as a member) is treated as that user, so Admin shows and
+ * allows exactly what they get. Otherwise the caller's own.
+ */
+async function actingAs(sql, event, userId, tenantId) {
+  const isSuper = await checkSuperAdmin(sql, userId)
+  const asUser = event.headers?.['x-active-user'] || event.headers?.['X-Active-User']
+  if (isSuper && asUser && asUser !== userId && tenantId) {
+    const [m] = await sql`
+      SELECT 1 FROM tenant_memberships WHERE tenant_id = ${tenantId}::uuid AND user_id = ${asUser}::uuid LIMIT 1
+    `.catch(() => [])
+    if (m) return { isSuperAdmin: false, isTenantAdmin: await checkTenantAdmin(sql, asUser, tenantId), actingUserId: asUser }
+  }
+  return { isSuperAdmin: isSuper, isTenantAdmin: await checkTenantAdmin(sql, userId, tenantId), actingUserId: userId }
 }
 
 // Check if user is super-admin by email
