@@ -134,7 +134,8 @@ function legacyShortcuts(): string[] {
 export async function loadShortcuts(): Promise<string[]> {
   try {
     const res = await fetch(`${API_BASE}/api/user-shortcuts`, { cache: 'no-store', headers: getAuthHeaders() })
-    if (!res.ok) return DEFAULT_SHORTCUTS
+    // Server unavailable (or db/119 not run yet): this browser's list, as before
+    if (!res.ok) return legacyShortcuts()
     const data = await res.json()
     if (Array.isArray(data.shortcuts)) return data.shortcuts
     // Never saved for this person in this account: carry the browser's old list over,
@@ -143,7 +144,7 @@ export async function loadShortcuts(): Promise<string[]> {
     if (old.length) await saveShortcuts(old, false).catch(() => {})
     return old
   } catch {
-    return DEFAULT_SHORTCUTS
+    return legacyShortcuts()
   }
 }
 
