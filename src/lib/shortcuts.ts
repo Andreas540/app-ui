@@ -4,6 +4,7 @@ import { AVAILABLE_FEATURES, type FeatureId } from './features'
 import { NAV_ITEMS } from './navItems'
 import { getAuthHeaders } from './api'
 import { API_BASE } from './apiBase'
+import { getViewableBranches } from './branchView'
 
 // Feature IDs excluded from the quick-access shortcut picker
 // Note: tenant-admin and settings are NOT excluded — they are filtered by role in Settings.tsx
@@ -106,7 +107,8 @@ export function getShortcutLetter(featureId: FeatureId): string {
 // the effective role (the impersonated user's when a SuperAdmin acts as one).
 export function shortcutAvailable(id: string, hasFeature: (id: any) => boolean, role: string | undefined): boolean {
   if (!ALL_SHORTCUTS.some(s => s.id === id)) return false
-  if (id === 'tenant-admin') return role === 'tenant_admin' || role === 'super_admin'
+  // Admin follows the menu: account admins, and branch admins (their branch's Admin page)
+  if (id === 'tenant-admin') return role === 'tenant_admin' || role === 'super_admin' || getViewableBranches().some(b => b.admin)
   if (id === 'settings' || id === 'contact') return true
   return role === 'super_admin' || hasFeature(id)
 }
