@@ -273,24 +273,54 @@ BEGIN
       tenant_id    = p_into,
       name         = COALESCE(p_options -> 'from_names' ->> b.id::text, b.name),
       order_prefix = COALESCE(NULLIF(p_options -> 'from_prefixes' ->> b.id::text, ''), b.order_prefix),
-      theme_skin   = COALESCE(b.theme_skin, CASE WHEN (f.ui_config -> 'theme') IS DISTINCT FROM (i.ui_config -> 'theme')
-                                                 THEN f.ui_config -> 'theme' ->> 'overrideSkin' END),
-      theme_mode   = COALESCE(b.theme_mode, CASE WHEN (f.ui_config -> 'theme') IS DISTINCT FROM (i.ui_config -> 'theme')
-                                                 THEN f.ui_config -> 'theme' ->> 'overrideMode' END),
+      -- Theme is a pair too (branches_theme_chk, db/97): both or neither.
+      theme_skin   = CASE WHEN b.theme_skin IS NOT NULL THEN b.theme_skin
+                          WHEN (f.ui_config -> 'theme') IS DISTINCT FROM (i.ui_config -> 'theme')
+                           AND f.ui_config -> 'theme' ->> 'overrideSkin' IS NOT NULL
+                           AND f.ui_config -> 'theme' ->> 'overrideMode' IN ('dark', 'light')
+                          THEN f.ui_config -> 'theme' ->> 'overrideSkin' END,
+      theme_mode   = CASE WHEN b.theme_skin IS NOT NULL THEN b.theme_mode
+                          WHEN (f.ui_config -> 'theme') IS DISTINCT FROM (i.ui_config -> 'theme')
+                           AND f.ui_config -> 'theme' ->> 'overrideSkin' IS NOT NULL
+                           AND f.ui_config -> 'theme' ->> 'overrideMode' IN ('dark', 'light')
+                          THEN f.ui_config -> 'theme' ->> 'overrideMode' END,
       default_timezone = COALESCE(b.default_timezone,
                            CASE WHEN f.default_timezone IS DISTINCT FROM i.default_timezone THEN f.default_timezone END),
       break_flexible_enabled = CASE WHEN b.break_fixed_minutes IS NOT NULL OR b.break_flexible_enabled IS NOT NULL THEN b.break_flexible_enabled
                                     WHEN (f.break_flexible_enabled, f.break_fixed_minutes) IS DISTINCT FROM (i.break_flexible_enabled, i.break_fixed_minutes)
+                                     AND f.break_flexible_enabled IS NOT NULL AND f.break_fixed_minutes IS NOT NULL
                                     THEN f.break_flexible_enabled END,
       break_fixed_minutes    = CASE WHEN b.break_fixed_minutes IS NOT NULL OR b.break_flexible_enabled IS NOT NULL THEN b.break_fixed_minutes
                                     WHEN (f.break_flexible_enabled, f.break_fixed_minutes) IS DISTINCT FROM (i.break_flexible_enabled, i.break_fixed_minutes)
+                                     AND f.break_flexible_enabled IS NOT NULL AND f.break_fixed_minutes IS NOT NULL
                                     THEN f.break_fixed_minutes END,
-      default_customer_sort    = COALESCE(b.default_customer_sort,    CASE WHEN f.default_customer_sort    IS DISTINCT FROM i.default_customer_sort    THEN f.default_customer_sort END),
-      customer_sort_use_custom = COALESCE(b.customer_sort_use_custom, CASE WHEN f.customer_sort_use_custom IS DISTINCT FROM i.customer_sort_use_custom THEN f.customer_sort_use_custom END),
-      default_partner_sort     = COALESCE(b.default_partner_sort,     CASE WHEN f.default_partner_sort     IS DISTINCT FROM i.default_partner_sort     THEN f.default_partner_sort END),
-      partner_sort_use_custom  = COALESCE(b.partner_sort_use_custom,  CASE WHEN f.partner_sort_use_custom  IS DISTINCT FROM i.partner_sort_use_custom  THEN f.partner_sort_use_custom END),
-      time_approval_sort       = COALESCE(b.time_approval_sort,       CASE WHEN f.time_approval_sort       IS DISTINCT FROM i.time_approval_sort       THEN f.time_approval_sort END),
-      time_approval_sort_desc  = COALESCE(b.time_approval_sort_desc,  CASE WHEN f.time_approval_sort_desc  IS DISTINCT FROM i.time_approval_sort_desc  THEN f.time_approval_sort_desc END)
+      -- Each sort group is stored as a pair, both set or both empty (branches_*_sort_chk,
+      -- db/98): a branch already set keeps its pair; otherwise the old account's pair is
+      -- carried over whole where it differs and is a value branches allow.
+      default_customer_sort    = CASE WHEN b.default_customer_sort IS NOT NULL THEN b.default_customer_sort
+                                      WHEN (f.default_customer_sort, f.customer_sort_use_custom) IS DISTINCT FROM (i.default_customer_sort, i.customer_sort_use_custom)
+                                       AND f.default_customer_sort IN ('name', 'owed') AND f.customer_sort_use_custom IS NOT NULL
+                                      THEN f.default_customer_sort END,
+      customer_sort_use_custom = CASE WHEN b.default_customer_sort IS NOT NULL THEN b.customer_sort_use_custom
+                                      WHEN (f.default_customer_sort, f.customer_sort_use_custom) IS DISTINCT FROM (i.default_customer_sort, i.customer_sort_use_custom)
+                                       AND f.default_customer_sort IN ('name', 'owed') AND f.customer_sort_use_custom IS NOT NULL
+                                      THEN f.customer_sort_use_custom END,
+      default_partner_sort     = CASE WHEN b.default_partner_sort IS NOT NULL THEN b.default_partner_sort
+                                      WHEN (f.default_partner_sort, f.partner_sort_use_custom) IS DISTINCT FROM (i.default_partner_sort, i.partner_sort_use_custom)
+                                       AND f.default_partner_sort IN ('name', 'owed') AND f.partner_sort_use_custom IS NOT NULL
+                                      THEN f.default_partner_sort END,
+      partner_sort_use_custom  = CASE WHEN b.default_partner_sort IS NOT NULL THEN b.partner_sort_use_custom
+                                      WHEN (f.default_partner_sort, f.partner_sort_use_custom) IS DISTINCT FROM (i.default_partner_sort, i.partner_sort_use_custom)
+                                       AND f.default_partner_sort IN ('name', 'owed') AND f.partner_sort_use_custom IS NOT NULL
+                                      THEN f.partner_sort_use_custom END,
+      time_approval_sort       = CASE WHEN b.time_approval_sort IS NOT NULL THEN b.time_approval_sort
+                                      WHEN (f.time_approval_sort, f.time_approval_sort_desc) IS DISTINCT FROM (i.time_approval_sort, i.time_approval_sort_desc)
+                                       AND f.time_approval_sort IN ('name', 'code', 'salary', 'role', 'recent') AND f.time_approval_sort_desc IS NOT NULL
+                                      THEN f.time_approval_sort END,
+      time_approval_sort_desc  = CASE WHEN b.time_approval_sort IS NOT NULL THEN b.time_approval_sort_desc
+                                      WHEN (f.time_approval_sort, f.time_approval_sort_desc) IS DISTINCT FROM (i.time_approval_sort, i.time_approval_sort_desc)
+                                       AND f.time_approval_sort IN ('name', 'code', 'salary', 'role', 'recent') AND f.time_approval_sort_desc IS NOT NULL
+                                      THEN f.time_approval_sort_desc END
     WHERE id = b.id;
   END LOOP;
   -- The receiving branches' prefixes, only as confirmed on screen.
