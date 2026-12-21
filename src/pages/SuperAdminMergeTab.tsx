@@ -118,7 +118,8 @@ export default function SuperAdminMergeTab() {
         action: 'merge', from: fromId, into: intoId, confirm_name: typed,
         options: { from_names: fromNames, from_prefixes: fromPrefixes, into_prefixes: intoPrefixes, code_suffix: codeSuffix.trim(), products },
       })
-      setResult({ ok: true, text: `Merged. ${d.report.rows_checked} records checked unchanged; checks before ${d.report.checks_before}, after ${d.report.checks_after}.` })
+      const branchesText = (d.report.branches || []).map((b: any) => `${b.name}: ${b.prefix ? `prefix ${b.prefix}` : 'no prefix'}`).join(', ')
+      setResult({ ok: true, text: `Merged. ${d.report.rows_checked} records checked unchanged; checks before ${d.report.checks_before}, after ${d.report.checks_after}. Merged-in branches: ${branchesText}.` })
       setFromId(''); setIntoId('')
       await load()
     } catch (e: any) {
@@ -207,6 +208,7 @@ export default function SuperAdminMergeTab() {
               <input className="branch-prefix__input" placeholder="prefix" maxLength={3} value={fromPrefixes[b.id] ?? ''}
                 onChange={e => setFromPrefixes(m => ({ ...m, [b.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))} />
               {p.into_branches.some((x: Branch) => x.name === (fromNames[b.id] ?? '').trim()) && <span className="merge-tab__bad">name taken</span>}
+              {!(fromPrefixes[b.id] ?? '').trim() && <span className="merge-tab__bad">no prefix: its orders show plain numbers</span>}
             </div>
           ))}
           {p.into_branches.map((b: Branch) => (
