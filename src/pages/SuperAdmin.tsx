@@ -1,4 +1,5 @@
 // src/pages/SuperAdmin.tsx
+import SuperAdminMergeTab from './SuperAdminMergeTab'
 import { useEffect, useState } from 'react'
 import { TimezoneOptions } from '../lib/timezones'
 import { useTranslation } from 'react-i18next'
@@ -137,7 +138,7 @@ export default function SuperAdmin() {
   const [creatingUser, setCreatingUser] = useState(false)
 
   // UI state
-  const [activeTab, setActiveTab] = useState<'tenants' | 'users' | 'webhooks' | 'business-types'>('tenants')
+  const [activeTab, setActiveTab] = useState<'tenants' | 'users' | 'webhooks' | 'business-types' | 'merge'>('tenants')
 
   // Webhook events state
   const [webhookEvents, setWebhookEvents] = useState<WebhookEvent[]>([])
@@ -1108,7 +1109,16 @@ async function handleSaveStripeCustomerId() {
         >
           Business Types
         </button>
+        <button
+          className={activeTab === 'merge' ? 'primary' : ''}
+          onClick={() => setActiveTab('merge')}
+          style={{ height: CONTROL_H, flex: 1 }}
+        >
+          Merge accounts
+        </button>
       </div>
+
+      {activeTab === 'merge' && <SuperAdminMergeTab />}
 
       {/* Tenants Tab */}
       {activeTab === 'tenants' && (

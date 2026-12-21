@@ -1,4 +1,5 @@
 // netlify/functions/employee-session.mjs
+import { accountAfterMerges } from './utils/employee-auth.mjs'
 import { checkMaintenance } from './utils/maintenance.mjs'
 import { loadBreakConfig } from './utils/break-config.mjs'
 import { validEmployeeLanguage, tenantEmployeeLanguage } from './utils/employee-language.mjs'
@@ -122,6 +123,8 @@ async function createEmployeeSession(event) {
     const token = body.token
     const v = verifyEmployeeToken(token)
     if (v.error) return cors(403, { error: v.error }, event)
+    // A link made before an account merge names the old account (db/117).
+    v.tenantId = await accountAfterMerges(sql, v.tenantId)
 
     // Confirm employee exists & is active
     const emp = await sql`

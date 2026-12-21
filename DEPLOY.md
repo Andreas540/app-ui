@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/117_account_merge.sql` — the account merge (SuperAdmin → Merge accounts only): `tenants.merged_into/merged_at`, `account_merges`, three references made checkable at commit (still checked on every normal save), `account_merge_preview()`, `account_merge()` (proves the receiving account's records unchanged, else undoes everything), `tenant_after_merges()` for old employee links. Additive; nothing runs until a SuperAdmin confirms a merge. Run before the code. Not yet applied to staging.
 
 **Applied to production:**
 - Believed current through `db/116_order_cost_move_safeguard.sql`.
