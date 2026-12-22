@@ -1854,6 +1854,7 @@
       "nameTaken": "Another branch already has that name.",
       "accessTitle": "Branch access",
       "accessDesc": "Choose which branches each user has access to. A user with no branch chosen sees every branch. Account admins always see every branch.",
+      "accessPagesHint": "Which pages a user has in each branch is set under Users → Permissions → Features for.",
       "roleNone": "—",
       "roleMember": "Member",
       "roleAdmin": "Branch admin",

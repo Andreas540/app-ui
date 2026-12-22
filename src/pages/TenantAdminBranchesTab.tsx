@@ -436,6 +436,8 @@ export default function TenantAdminBranchesTab() {
           </div>
         ))}
       </div>
+      {/* Pages per branch live elsewhere (db/111): say where. */}
+      <p className="helper" style={{ margin: '8px 0 0' }}>{t('tenantAdmin.branches.accessPagesHint')}</p>
 
       <div className="branch-save-row">
         <button
