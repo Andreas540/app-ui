@@ -25,11 +25,13 @@
 -- already has. Its products stay too when p_options.products = 'leave' (only allowed
 -- while nothing of the account refers to them).
 --
--- People: a user only in the old account gets a membership in the receiving one as
--- a regular user, with access to the merged branches only, as branch admin if they
--- were the old account's admin (decided 2026-12-17), with their old features. A user
--- in both keeps the receiving membership untouched and gets the merged branches with
--- the old account's features. Old employee links keep working through
+-- People: an account admin stays an account admin (Andreas, 2026-12-22, replacing
+-- "branch admin" of 2026-12-17): an admin of the old account becomes an admin of the
+-- receiving one, also when already a user there (the one change to a receiving row;
+-- memberships are outside the fingerprint proof). A user only in the old account
+-- becomes a regular user of the receiving one, a member of the merged branches only,
+-- with their old features. A user in both keeps the receiving membership untouched
+-- and gets the merged branches with the old account's features. Old employee links keep working through
 -- account_merges (utils/employee-auth.mjs, employee-session.mjs).
 --
 -- Afterwards the old account is empty except for what stays, marked merged_into, and
@@ -345,27 +347,33 @@ BEGIN
                    r.sch, r.tbl, p_into::text, p_from::text, v_filter);
   END LOOP;
 
-  -- e) People.
+  -- e) People. An account admin stays an account admin (Andreas, 2026-12-22): an
+  --    admin of the old account becomes an admin of the receiving one, also when
+  --    already a user there. Account admins span every branch, so their branch rows
+  --    are left as they are. Everyone else is a member of the branches they get.
   FOR m IN SELECT * FROM tenant_memberships WHERE tenant_id::text = p_from::text AND role <> 'super_admin' LOOP
     IF NOT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id::text = p_into::text AND user_id = m.user_id) THEN
-      -- Only in the old account: a regular user of the receiving account, limited to
-      -- the merged branches (its own branch rows, now moved, or all of them).
+      -- Only in the old account: the same role in the receiving account; a regular
+      -- user is limited to the merged branches (its own branch rows, now moved, or
+      -- all of them).
       INSERT INTO tenant_memberships
       SELECT (jsonb_populate_record(NULL::tenant_memberships,
-                to_jsonb(m) || jsonb_build_object('tenant_id', p_into, 'role', 'tenant_user'))).*;
-      IF NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id
-                                                   AND branch_id = ANY (from_branch_ids)) THEN
+                to_jsonb(m) || jsonb_build_object('tenant_id', p_into,
+                  'role', CASE WHEN m.role = 'tenant_admin' THEN 'tenant_admin' ELSE 'tenant_user' END))).*;
+      IF m.role <> 'tenant_admin' AND NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id
+                                                                              AND branch_id = ANY (from_branch_ids)) THEN
         INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
-        SELECT p_into, m.user_id, x, CASE WHEN m.role = 'tenant_admin' THEN 'admin' ELSE 'member' END
-          FROM unnest(from_branch_ids) x;
-      ELSIF m.role = 'tenant_admin' THEN
-        UPDATE user_branches SET role = 'admin'
-         WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
+        SELECT p_into, m.user_id, x, 'member' FROM unnest(from_branch_ids) x;
       END IF;
+    ELSIF m.role = 'tenant_admin' THEN
+      -- In both, admin of the old account: admin of the receiving one too.
+      UPDATE tenant_memberships SET role = 'tenant_admin'
+       WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND role = 'tenant_user';
     ELSE
-      -- In both: the receiving membership is untouched. Unless they are an admin of
-      -- the receiving account (every branch already), they keep exactly the branches
-      -- they had there and get the merged ones with the old account's features.
+      -- In both, a user of the old account: the receiving membership is untouched.
+      -- Unless they are an admin of the receiving account (every branch already),
+      -- they keep exactly the branches they had there and get the merged ones with
+      -- the old account's features.
       IF NOT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id::text = p_into::text AND user_id = m.user_id
                                                          AND role IN ('tenant_admin', 'super_admin')) THEN
         IF NOT EXISTS (SELECT 1 FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id
@@ -375,8 +383,7 @@ BEGIN
         END IF;
         DELETE FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);
         INSERT INTO user_branches (tenant_id, user_id, branch_id, role, features)
-        SELECT p_into, m.user_id, x, CASE WHEN m.role = 'tenant_admin' THEN 'admin' ELSE 'member' END,
-               COALESCE(m.features, f.features)
+        SELECT p_into, m.user_id, x, 'member', COALESCE(m.features, f.features)
           FROM unnest(from_branch_ids) x;
       ELSE
         DELETE FROM user_branches WHERE tenant_id::text = p_into::text AND user_id = m.user_id AND branch_id = ANY (from_branch_ids);

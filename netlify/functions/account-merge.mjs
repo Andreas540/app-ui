@@ -47,7 +47,7 @@ export const handler = withErrorLogging('account_merge', async (event) => {
       if (q.from === q.into) return cors(400, { error: 'Choose two different accounts' })
       try {
         const [r] = await sql`SELECT account_merge_preview(${q.from}::uuid, ${q.into}::uuid) AS p`
-        return cors(200, { preview: r.p })
+        return cors(200, { preview: { ...r.p, integrations: await integrations(sql, q.from, q.into) } })
       } catch (e) {
         return cors(400, { error: String(e?.message || e) })
       }
@@ -140,6 +140,22 @@ async function isSuperAdmin(sql, userId) {
   if (!list.length) return false
   const [u] = await sql`SELECT email FROM users WHERE id = ${userId}::uuid`
   return !!u && list.includes(String(u.email).toLowerCase())
+}
+
+// Payment providers (Stripe, AMP) and booking connections (SimplyBook) set up in
+// each account. They are account-level and stay where they are: after a merge the
+// receiving account's setup serves every branch (Andreas, 2026-12-22). The tables
+// are created on first use, so a missing one reads as none.
+const PROVIDER_NAMES = { stripe: 'Stripe', amp: 'AMP', simplybook: 'SimplyBook' }
+async function integrations(sql, from, into) {
+  const [pay, book] = await Promise.all([
+    sql`SELECT tenant_id::text AS t, provider FROM tenant_payment_providers
+         WHERE tenant_id IN (${from}::uuid, ${into}::uuid) AND enabled`.catch(() => []),
+    sql`SELECT tenant_id::text AS t, provider FROM provider_connections
+         WHERE tenant_id IN (${from}::uuid, ${into}::uuid) AND connection_status = 'connected'`.catch(() => []),
+  ])
+  const names = id => [...new Set([...pay, ...book].filter(r => r.t === id).map(r => PROVIDER_NAMES[r.provider] || r.provider))]
+  return { from: names(from), into: names(into) }
 }
 
 function cors(status, body) {
