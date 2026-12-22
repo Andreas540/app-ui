@@ -1825,3 +1825,6 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .merge-tab__ok { color: var(--color-success); margin: 0; }
 .merge-tab__warn { color: var(--text); background: var(--color-warning-bg); border-left: 3px solid var(--color-warning); padding: 8px 10px; border-radius: 6px; }
 .merge-tab__bad { color: var(--color-error); margin: 0; }
+
+/* SuperAdmin: an account merged into another (db/117) */
+.tenant-merged { font-size: 12px; margin-top: 2px; color: var(--muted); font-style: italic; }

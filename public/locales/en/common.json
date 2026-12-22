@@ -2032,6 +2032,7 @@
     "showRefreshDesktopHelp": "Show the refresh button above each page on desktop screens. It reloads the page’s data. On by default."
   },
   "superAdmin": {
+    "mergedInto": "Merged into {{name}}",
     "title": "Super Admin",
     "tabTenants": "Tenants",
     "tabUsers": "Users",

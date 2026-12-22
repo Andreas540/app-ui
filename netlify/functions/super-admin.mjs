@@ -28,11 +28,14 @@ async function handleGet(event) {
     const action = new URL(event.rawUrl || `http://x${event.path}`).searchParams.get('action')
 
     if (action === 'listTenants') {
+      // A merged account stays listed, named with the account it went into (db/117).
       const tenants = await sql`
-        SELECT id, name, business_type, features, created_at, stripe_customer_id,
-               default_language, default_currency, default_timezone
-        FROM tenants
-        ORDER BY name ASC
+        SELECT t.id, t.name, t.business_type, t.features, t.created_at, t.stripe_customer_id,
+               t.default_language, t.default_currency, t.default_timezone,
+               t.merged_into, m.name AS merged_into_name
+        FROM tenants t
+        LEFT JOIN tenants m ON m.id = t.merged_into
+        ORDER BY t.name ASC
       `
       return cors(200, { tenants })
     }

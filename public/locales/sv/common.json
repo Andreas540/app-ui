@@ -2032,6 +2032,7 @@
     "showRefreshDesktopHelp": "Visar uppdateringsknappen ovanför varje sida på datorskärmar. Den hämtar sidans data på nytt. På som standard."
   },
   "superAdmin": {
+    "mergedInto": "Uppgått i {{name}}",
     "title": "Super Admin",
     "tabTenants": "Organisationer",
     "tabUsers": "Användare",

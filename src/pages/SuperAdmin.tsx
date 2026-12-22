@@ -25,6 +25,9 @@ interface Tenant {
   default_language?: string | null
   default_currency?: string | null
   default_timezone?: string | null
+  /** Set once the account was merged into another (db/117) */
+  merged_into?: string | null
+  merged_into_name?: string | null
 }
 
 interface BusinessType {
@@ -1184,6 +1187,9 @@ async function handleSaveStripeCustomerId() {
                   >
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 600 }}>{tenant.name}</div>
+                      {tenant.merged_into && (
+                        <div className="tenant-merged">{t('superAdmin.mergedInto', { name: tenant.merged_into_name ?? '' })}</div>
+                      )}
                       <div className="helper" style={{ fontSize: 12, marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                         {editingTenantBtId === tenant.id ? (
                           <>
@@ -1348,9 +1354,10 @@ async function handleSaveStripeCustomerId() {
                       style={{ height: CONTROL_H }}
                     >
                       <option value="">{t('superAdmin.addMembershipPlaceholder')}</option>
+                      {/* A merged account has no users of its own any more: shown, not choosable. */}
                       {tenants.map((tenant) => (
-                        <option key={tenant.id} value={tenant.id}>
-                          {tenant.name}
+                        <option key={tenant.id} value={tenant.id} disabled={!!tenant.merged_into && tenant.id !== membership.tenant_id}>
+                          {tenant.merged_into ? `${tenant.name} (${t('superAdmin.mergedInto', { name: tenant.merged_into_name ?? '' })})` : tenant.name}
                         </option>
                       ))}
                     </select>
