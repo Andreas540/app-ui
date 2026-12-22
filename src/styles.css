@@ -1800,3 +1800,28 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .branch-move__history { font-size: 13px; border-top: 1px solid var(--border); padding-top: 10px; }
 .branch-move__history ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
 .branch-move__cancel { height: 26px; padding: 0 10px; font-size: 12px; margin-left: 8px; }
+
+/* SuperAdmin → Merge accounts (SuperAdminMergeTab) */
+.merge-tab { display: grid; gap: 10px; }
+.merge-tab h4 { margin: 14px 0 2px; }
+.merge-tab__pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.merge-tab__pick label, .merge-tab__type { display: grid; gap: 4px; min-width: 0; }
+.merge-tab__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.merge-tab__counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; font-size: 13px; }
+.merge-tab__counts div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); }
+.merge-tab__branch { display: grid; grid-template-columns: 140px minmax(0, 1fr) 90px auto; gap: 8px; align-items: center; }
+/* App Settings: a chosen quick-access shortcut (click removes it) */
+.shortcut-chip {
+  width: 40px; height: 40px; flex-shrink: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--primary); background: var(--primary); color: var(--brand-contrast);
+  border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px;
+}
+.shortcut-chip--two { font-size: 11px; letter-spacing: -0.5px; }
+.merge-tab__branch--suffix { grid-template-columns: 140px 90px; }
+.merge-tab__ack { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+.merge-tab__ack input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 2px; }
+.merge-tab__go { height: 44px; }
+.merge-tab__ok { color: var(--color-success); margin: 0; }
+.merge-tab__warn { color: var(--text); background: var(--color-warning-bg); border-left: 3px solid var(--color-warning); padding: 8px 10px; border-radius: 6px; }
+.merge-tab__bad { color: var(--color-error); margin: 0; }

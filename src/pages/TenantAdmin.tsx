@@ -48,7 +48,7 @@ interface TenantGeo {
 }
 
 export default function TenantAdmin() {
-  const { user, verifyAuth, pinLock, isSuperAdmin } = useAuth()
+  const { user, verifyAuth, pinLock } = useAuth()
   const { t } = useTranslation()
   const { fmtMoney } = useCurrency()
   const { currency } = useLocale()
@@ -969,10 +969,11 @@ export default function TenantAdmin() {
           const paymentProvidersDisabled = getTenantConfig(tenantId).special?.paymentProvidersDisabled ?? false
           const tabs: { id: typeof activeTab; label: string }[] = [
             { id: 'booking',           label: t('tenantAdmin.tabBooking') },
-            // SuperAdmin only until a second branch can be added (branch model step 5)
             // Moving customers between branches: admins, once there are two branches.
             ...(getViewableBranches().length > 1 ? [{ id: 'branch-moves' as const, label: t('tenantAdmin.tabBranchMoves') }] : []),
-            ...(isSuperAdmin ? [{ id: 'branches' as const, label: t('tenantAdmin.tabBranches') }] : []),
+            // Branches: account admins and SuperAdmins (branch admins have their own
+            // page, BranchAdmin). Adding and deleting a branch stays SuperAdmin only.
+            { id: 'branches', label: t('tenantAdmin.tabBranches') },
             { id: 'cash',              label: t('tenantAdmin.tabCash') },
             { id: 'customer-settings', label: t('tenantAdmin.tabCustomerSettings') },
             { id: 'accounting',        label: t('tenantAdmin.tabData') },
@@ -1554,7 +1555,7 @@ export default function TenantAdmin() {
           </>
         )}
 
-        {activeTab === 'branches' && isSuperAdmin && (
+        {activeTab === 'branches' && (
           <>
             <h4 style={{ margin: '0 0 12px' }}>{t('tenantAdmin.branches.title')}</h4>
             <TenantAdminBranchesTab />

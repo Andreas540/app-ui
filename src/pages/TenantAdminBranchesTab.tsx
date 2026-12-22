@@ -8,8 +8,10 @@ import { useAuth } from '../contexts/AuthContext'
 
 // Branch model: the account's branches and which users have access to which.
 // No access rows = every branch; account admins always span every branch.
-// SuperAdmins create branches here (name + order-number prefix; existing branches
-// without a prefix get one at the same time) and delete one while it has no records.
+// Account admins and SuperAdmins rename branches, set their theme, timezone and
+// prefix, and choose who has which branch. Only a SuperAdmin (not impersonating)
+// creates branches (name + order-number prefix; existing branches without a prefix
+// get one at the same time) and deletes one while it has no records.
 
 export interface Branch {
   id: string; name: string; overrides: string[]
@@ -42,10 +44,20 @@ async function post(body: object) {
 
 /** The account's branches. Shared with the tabs that offer per-branch settings. */
 export async function fetchBranches(): Promise<Branch[]> {
+  return (await fetchBranchList()).branches
+}
+
+/**
+ * The branches shown, and whether the account has several. A branch admin may see
+ * one branch of an account that has several: their branch then has its own values,
+ * so every read and save names it (the account's values are not theirs to change).
+ */
+export async function fetchBranchList(): Promise<{ branches: Branch[]; several: boolean }> {
   const res = await fetch(`${apiBase()}/.netlify/functions/tenant-admin?action=getBranches`, { headers: getAuthHeaders() })
-  if (!res.ok) return []
+  if (!res.ok) return { branches: [], several: false }
   const data = await res.json().catch(() => ({}))
-  return Array.isArray(data.branches) ? data.branches : []
+  const branches: Branch[] = Array.isArray(data.branches) ? data.branches : []
+  return { branches, several: data.several ?? branches.length > 1 }
 }
 
 export default function TenantAdminBranchesTab() {
@@ -65,7 +77,9 @@ export default function TenantAdminBranchesTab() {
   const [savedTz, setSavedTz] = useState<string | null>(null)
   const [savedPrefix, setSavedPrefix] = useState<string | null>(null)
   const [prefixDraft, setPrefixDraft] = useState<Record<string, string>>({})
-  const { verifyAuth } = useAuth()
+  const { verifyAuth, isSuperAdmin, user } = useAuth()
+  // Adding and deleting: a SuperAdmin as themselves, as the server checks.
+  const canAddRemove = isSuperAdmin && !user?.impersonatingUser
   // New branch form
   const [newOpen, setNewOpen] = useState(false)
   const [newName, setNewName] = useState('')
@@ -84,7 +98,9 @@ export default function TenantAdminBranchesTab() {
       setNames(Object.fromEntries(list.map(b => [b.id, b.name])))
       const us: AccessUser[] = Array.isArray(accessRes.users) ? accessRes.users : []
       setUsers(us)
-      const map = Object.fromEntries(us.map(u => [u.id, Object.fromEntries(u.branches.map(b => [b.branch_id, b.role as Role]))]))
+      // Branch admin is not offered (Andreas, 2026-12-22): a leftover 'admin' row
+      // shows, and saves, as member.
+      const map = Object.fromEntries(us.map(u => [u.id, Object.fromEntries(u.branches.map(b => [b.branch_id, 'member' as Role]))]))
       setAccess(map)
       setLoaded(map)
     } finally {
@@ -262,7 +278,7 @@ export default function TenantAdminBranchesTab() {
                 {t('save')}
               </button>
               {savedName === b.id && <span className="branch-saved">{t('saved')}</span>}
-              {branches.length > 1 && (
+              {canAddRemove && branches.length > 1 && (
                 <button className="branch-list__delete" onClick={() => deleteBranch(b)}>
                   {t('tenantAdmin.branches.delete')}
                 </button>
@@ -272,7 +288,7 @@ export default function TenantAdminBranchesTab() {
         })}
       </div>
 
-      <div className="branch-new">
+      {canAddRemove && <div className="branch-new">
         <button type="button" className="branch-new__toggle" onClick={() => setNewOpen(o => !o)}>
           <span aria-hidden="true">{newOpen ? '▼' : '▶'}</span> {t('tenantAdmin.branches.newTitle')}
         </button>
@@ -313,7 +329,7 @@ export default function TenantAdminBranchesTab() {
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* A branch theme only matters once there is a second branch to differ from. */}
       {branches.length > 1 && (
@@ -413,7 +429,8 @@ export default function TenantAdminBranchesTab() {
               >
                 <option value="">{t('tenantAdmin.branches.roleNone')}</option>
                 <option value="member">{t('tenantAdmin.branches.roleMember')}</option>
-                <option value="admin">{t('tenantAdmin.branches.roleAdmin')}</option>
+                {/* Not offered (2026-12-22); shown greyed out as a reminder it can return. */}
+                <option value="admin" disabled>{t('tenantAdmin.branches.roleAdmin')}</option>
               </select>
             ))}
           </div>

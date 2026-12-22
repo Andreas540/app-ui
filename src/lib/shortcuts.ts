@@ -1,5 +1,10 @@
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AVAILABLE_FEATURES, type FeatureId } from './features'
 import { NAV_ITEMS } from './navItems'
+import { getAuthHeaders } from './api'
+import { API_BASE } from './apiBase'
+import { getViewableBranches } from './branchView'
 
 // Feature IDs excluded from the quick-access shortcut picker
 // Note: tenant-admin and settings are NOT excluded — they are filtered by role in Settings.tsx
@@ -95,4 +100,62 @@ export const ALL_SHORTCUTS = _rawShortcuts.map(f => ({
 // Convenience lookup: given a feature ID, return the display letter
 export function getShortcutLetter(featureId: FeatureId): string {
   return _letterMap.get(featureId) ?? featureId[0].toUpperCase()
+}
+
+// ── Which shortcuts a person has ──────────────────────────────────────────────
+// One rule for the top bar and App Settings, so both show the same list. role is
+// the effective role (the impersonated user's when a SuperAdmin acts as one).
+export function shortcutAvailable(id: string, hasFeature: (id: any) => boolean, role: string | undefined): boolean {
+  if (!ALL_SHORTCUTS.some(s => s.id === id)) return false
+  // Admin follows the menu: account admins, and branch admins (their branch's Admin page)
+  if (id === 'tenant-admin') return role === 'tenant_admin' || role === 'super_admin' || getViewableBranches().some(b => b.admin)
+  if (id === 'settings' || id === 'contact') return true
+  return role === 'super_admin' || hasFeature(id)
+}
+
+/** Letters from the menu names in the current language, the same everywhere. */
+export function useShortcutLetters(): Map<string, { label: string; letter: string }> {
+  const { t } = useTranslation('navigation')
+  return useMemo(() => {
+    const withNames = ALL_SHORTCUTS.map(s => ({ ...s, name: t(FEATURE_NAV_KEY[s.id] ?? s.id, { defaultValue: s.label }) }))
+    const letterMap = buildLetterMap(withNames as any)
+    return new Map(withNames.map(s => [s.id as string, { label: s.name, letter: letterMap.get(s.id as any) ?? s.letter }]))
+  }, [t])
+}
+
+// ── Stored per user and account on the server (db/119) ────────────────────────
+// Follows the person to every device. The browser's old list (localStorage
+// 'userSettings', from before db/119) is offered once, when the server has none.
+
+export const SHORTCUTS_EVENT = 'shortcuts-change'
+
+function legacyShortcuts(): string[] {
+  try { return JSON.parse(localStorage.getItem('userSettings') || '{}').selectedShortcuts || [] } catch { return [] }
+}
+
+export async function loadShortcuts(): Promise<string[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/user-shortcuts`, { cache: 'no-store', headers: getAuthHeaders() })
+    // Server unavailable (or db/119 not run yet): this browser's list, as before
+    if (!res.ok) return legacyShortcuts()
+    const data = await res.json()
+    if (Array.isArray(data.shortcuts)) return data.shortcuts
+    // Never saved for this person in this account: carry the browser's old list over,
+    // unless a SuperAdmin is acting as someone (that list is the SuperAdmin's browser's).
+    const old = localStorage.getItem('activeUserId') ? [] : legacyShortcuts().filter(id => ALL_SHORTCUTS.some(s => s.id === id)).slice(0, 4)
+    if (old.length) await saveShortcuts(old, false).catch(() => {})
+    return old
+  } catch {
+    return legacyShortcuts()
+  }
+}
+
+export async function saveShortcuts(list: string[], announce = true): Promise<string[]> {
+  const res = await fetch(`${API_BASE}/api/user-shortcuts`, {
+    method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ shortcuts: list }),
+  })
+  if (!res.ok) throw new Error(`status ${res.status}`)
+  const data = await res.json()
+  if (announce) window.dispatchEvent(new CustomEvent(SHORTCUTS_EVENT, { detail: data.shortcuts }))
+  return data.shortcuts
 }

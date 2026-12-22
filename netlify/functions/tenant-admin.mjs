@@ -6,7 +6,7 @@ import {
   overriddenSettings, resolvePageBranch, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
-import { firstBranchId } from './utils/scope.mjs'
+import { firstBranchId, customerVisibleIn } from './utils/scope.mjs'
 
 // Keeps the break-options tab working on tenants whose DB predates db/76_break_options.sql.
 async function ensureBreakSchema(sql) {
@@ -67,13 +67,13 @@ async function handleGet(event) {
 
     const { userId, tenantId } = authInfo
 
-    // Check if user is super_admin OR tenant_admin for this tenant
-    const isSuperAdmin = await checkSuperAdmin(sql, userId)
-    const isTenantAdmin = await checkTenantAdmin(sql, userId, tenantId)
-    
+    // Check if user is super_admin OR tenant_admin for this tenant. A SuperAdmin
+    // impersonating a user of the account gets exactly that user's Admin (actingAs).
+    const { isSuperAdmin, isTenantAdmin, actingUserId } = await actingAs(sql, event, userId, tenantId)
+
     // Not an account admin: a branch admin may still use their branch's settings (below).
     const branchAdminOf = (!isSuperAdmin && !isTenantAdmin)
-      ? await loadAdminBranchIds(sql, { tenantId, userId })
+      ? await loadAdminBranchIds(sql, { tenantId, userId: actingUserId })
       : null
     if (branchAdminOf && branchAdminOf.length === 0) {
       return cors(403, { error: 'Tenant admin access required' })
@@ -303,6 +303,9 @@ async function handleGet(event) {
               LEFT JOIN tenant_customer_sort    ts  ON ts.customer_id  = c.id AND ts.tenant_id  = ${tenantId}::uuid
               LEFT JOIN tenant_hidden_customers thc ON thc.customer_id = c.id AND thc.tenant_id = ${tenantId}::uuid
              WHERE c.tenant_id = ${tenantId}::uuid
+               -- A branch admin sees only their branches' customers (same rule as the
+               -- Customers page); partners are shared, so all of them show.
+               AND ${customerVisibleIn(sql, branchAdminOf, 'c')}
              ORDER BY COALESCE(ts.sort_order, 2147483647) ASC, c.name ASC`
       // ?branch_id=: that branch's own defaults too (null = same as the whole
       // business). The custom order itself (rows) is the account's either way.
@@ -478,6 +481,9 @@ async function handleGet(event) {
       const rows = branchAdminOf ? all.filter(r => branchAdminOf.includes(String(r.id))) : all
       return cors(200, {
         branchAdmin: !!branchAdminOf,
+        // Whether the account has several branches, even when a branch admin sees one:
+        // then their branch has its own values and every read and save names it.
+        several: all.length > 1,
         branches: rows.map(r => ({
           id: r.id, name: r.name, overrides: overriddenSettings(r),
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
@@ -610,13 +616,13 @@ async function handlePost(event) {
 
     const { userId, tenantId } = authInfo
 
-    // Check if user is super_admin OR tenant_admin for this tenant
-    const isSuperAdmin = await checkSuperAdmin(sql, userId)
-    const isTenantAdmin = await checkTenantAdmin(sql, userId, tenantId)
-    
+    // Check if user is super_admin OR tenant_admin for this tenant. A SuperAdmin
+    // impersonating a user of the account gets exactly that user's Admin (actingAs).
+    const { isSuperAdmin, isTenantAdmin, actingUserId } = await actingAs(sql, event, userId, tenantId)
+
     // Not an account admin: a branch admin may still use their branch's settings (below).
     const branchAdminOf = (!isSuperAdmin && !isTenantAdmin)
-      ? await loadAdminBranchIds(sql, { tenantId, userId })
+      ? await loadAdminBranchIds(sql, { tenantId, userId: actingUserId })
       : null
     if (branchAdminOf && branchAdminOf.length === 0) {
       return cors(403, { error: 'Tenant admin access required' })
@@ -1084,10 +1090,10 @@ if (action === 'toggleUserStatus') {
       return cors(200, { ok: true })
     }
 
-    // A branch's own theme, or null = same as the whole business. SuperAdmin only,
-    // like the account's theme override it sits on top of.
+    // A branch's own theme, or null = same as the whole business. Account admins
+    // and SuperAdmins (Andreas, 2026-12-22); branch admins are refused above.
     if (action === 'setBranchTheme') {
-      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const theme = body.theme ?? null
       if (theme !== null && !validTheme(theme.skin, theme.mode)) {
@@ -1103,10 +1109,10 @@ if (action === 'toggleUserStatus') {
       return cors(200, { ok: true })
     }
 
-    // A branch's own timezone, or null = same as the whole business. SuperAdmin only,
-    // like the account's timezone (SuperAdmin → Geo). Read through tz_for() (db/96).
+    // A branch's own timezone, or null = same as the whole business. Account admins
+    // and SuperAdmins (Andreas, 2026-12-22). Read through tz_for() (db/96).
     if (action === 'setBranchTimezone') {
-      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const tz = body.timezone ?? null
       if (tz !== null && !validTimezone(tz)) return cors(400, { error: 'invalid timezone' })
@@ -1121,8 +1127,8 @@ if (action === 'toggleUserStatus') {
 
     // A branch's order-number prefix (db/105): 1-3 capital letters or digits, unique
     // in the account, or null = plain numbers. Shown in front of every order number
-    // (M12; supply orders SM3). SuperAdmin only, like adding a branch.
-    // A new branch (SuperAdmin only, for now). Once there are two branches every
+    // (M12; supply orders SM3). Account admins and SuperAdmins (2026-12-22).
+    // A new branch: SuperAdmin only, like deleting one. Once there are two branches every
     // branch needs an order-number prefix, so existing branches without one get
     // theirs in the same transaction (existing_prefixes: { branchId: 'M' }).
     if (action === 'createBranch') {
@@ -1201,7 +1207,7 @@ if (action === 'toggleUserStatus') {
     }
 
     if (action === 'setBranchOrderPrefix') {
-      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const raw = String(body.prefix ?? '').trim().toUpperCase()
       const prefix = raw || null
@@ -1227,8 +1233,12 @@ if (action === 'toggleUserStatus') {
       if (!Array.isArray(branches)) return cors(400, { error: 'branches must be an array' })
       const clean = []
       for (const b of branches) {
-        if (!b?.branch_id || !['member', 'admin'].includes(b.role)) {
-          return cors(400, { error: "each branch needs branch_id and role 'member' or 'admin'" })
+        // Only 'member': the branch admin role is not given any more (Andreas,
+        // 2026-12-22; db/120). The code that reads role 'admin' is left in place,
+        // dormant, so it can be offered again by allowing 'admin' here and in the
+        // Branches tab.
+        if (!b?.branch_id || b.role !== 'member') {
+          return cors(400, { error: "each branch needs branch_id and role 'member'" })
         }
         clean.push({ branch_id: String(b.branch_id), role: b.role })
       }
@@ -1736,6 +1746,23 @@ function getUserAndTenantFromToken(event) {
     console.error('Token decode error:', e)
     return null
   }
+}
+
+/**
+ * Whose permissions apply. A SuperAdmin impersonating a chosen user of this account
+ * (X-Active-User, verified as a member) is treated as that user, so Admin shows and
+ * allows exactly what they get. Otherwise the caller's own.
+ */
+async function actingAs(sql, event, userId, tenantId) {
+  const isSuper = await checkSuperAdmin(sql, userId)
+  const asUser = event.headers?.['x-active-user'] || event.headers?.['X-Active-User']
+  if (isSuper && asUser && asUser !== userId && tenantId) {
+    const [m] = await sql`
+      SELECT 1 FROM tenant_memberships WHERE tenant_id = ${tenantId}::uuid AND user_id = ${asUser}::uuid LIMIT 1
+    `.catch(() => [])
+    if (m) return { isSuperAdmin: false, isTenantAdmin: await checkTenantAdmin(sql, asUser, tenantId), actingUserId: asUser }
+  }
+  return { isSuperAdmin: isSuper, isTenantAdmin: await checkTenantAdmin(sql, userId, tenantId), actingUserId: userId }
 }
 
 // Check if user is super-admin by email

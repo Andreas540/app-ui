@@ -18,12 +18,14 @@ import type { Branch } from '../pages/TenantAdminBranchesTab'
  * account's, for account and branch admins alike (Andreas, 2026-12-15; the server
  * saves to the account then, see tenant-admin.mjs).
  */
-export function showBranchPicker(branches: Branch[]): boolean {
-  return branches.length > 1
+// several: the account has several branches (a branch admin may see only one of them).
+export function showBranchPicker(branches: Branch[], several: boolean = branches.length > 1): boolean {
+  return several && branches.length > 0
 }
 
-export default function BranchSettingPicker({ branches, scope, onScope, inherit, onInherit, branchOnly = false }: {
+export default function BranchSettingPicker({ branches, several, scope, onScope, inherit, onInherit, branchOnly = false }: {
   branches: Branch[]
+  several?: boolean
   scope: string
   onScope: (branchId: string) => void
   inherit: boolean
@@ -31,7 +33,7 @@ export default function BranchSettingPicker({ branches, scope, onScope, inherit,
   branchOnly?: boolean
 }) {
   const { t } = useTranslation()
-  if (!showBranchPicker(branches)) return null
+  if (!showBranchPicker(branches, several)) return null
   return (
     <div className="branch-setting-picker">
       {branchOnly && branches.length === 1 ? (

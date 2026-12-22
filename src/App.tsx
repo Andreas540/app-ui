@@ -6,7 +6,7 @@ import { RefreshIcon, ChevronIcon } from './components/RefreshIcon'
 import { hasRefreshHandlers, runRefreshHandlers } from './lib/appRefresh'
 import { useAuth } from './contexts/AuthContext'
 import { useTranslation, Trans } from 'react-i18next'
-import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, FEATURE_NAV_KEY, buildLetterMap } from './lib/shortcuts'
+import { DEFAULT_SHORTCUTS, ALL_SHORTCUTS, SHORTCUTS_EVENT, loadShortcuts, shortcutAvailable, useShortcutLetters } from './lib/shortcuts'
 import { NAV_ITEMS, NAV_SECTIONS, getFeatureLabelKey } from './lib/navItems'
 import { AVAILABLE_FEATURES, type FeatureId } from './lib/features'
 import { getTenantConfig, isTimePagesCombined, getTimePagesLayout } from './lib/tenantConfig'
@@ -500,15 +500,10 @@ function MainApp() {
   const [userName, setUserName] = useState('')
   const [selectedShortcuts, setSelectedShortcuts] = useState<string[]>(DEFAULT_SHORTCUTS)
 
-  // Build translated shortcut labels + letters from the current locale
-  const translatedShortcuts = useMemo(() => {
-    const withNames = ALL_SHORTCUTS.map(s => ({
-      ...s,
-      name: t(FEATURE_NAV_KEY[s.id] ?? s.id, { defaultValue: s.label }),
-    }))
-    const letterMap = buildLetterMap(withNames as any)
-    return new Map(withNames.map(s => [s.id, { label: s.name, letter: letterMap.get(s.id as any) ?? s.letter }]))
-  }, [t])
+  // Letters from the menu names in the current language (same as App Settings)
+  const translatedShortcuts = useShortcutLetters()
+  // App Settings saved (name, hidden menu items): re-render without a reload
+  const [, setSettingsTick] = useState(0)
 
   const [externalEvents, setExternalEvents] = useState<any[]>([])
   const [externalSeenAt, setExternalSeenAt] = useState<number>(() => Number(localStorage.getItem('externalSeenAt') || '0'))
@@ -718,7 +713,6 @@ function MainApp() {
         const settings = JSON.parse(saved)
         const loadedName = settings.userName || 'User'
         setUserName(loadedName)
-        setSelectedShortcuts(settings.selectedShortcuts || DEFAULT_SHORTCUTS)
       } else {
         setUserName('User')
       }
@@ -728,6 +722,35 @@ function MainApp() {
 
     const timer = setTimeout(() => setShowWelcome(false), 5000)
     return () => clearTimeout(timer)
+  }, [])
+
+  // The shortcuts shown: saved ones this person has the page for (same rule as App Settings)
+  const visibleShortcuts = selectedShortcuts.filter(id => shortcutAvailable(id, hasFeature, user?.impersonatingUser?.role ?? user?.role))
+
+  // Shortcuts are the person's own in this account (db/119), from the server: loaded
+  // again whenever who is logged in, or who is impersonated, changes.
+  const shortcutOwner = `${user?.tenantId ?? ''}:${user?.impersonatingUser?.id ?? user?.id ?? ''}`
+  useEffect(() => {
+    if (!isLoggedIn || !user) { setSelectedShortcuts(DEFAULT_SHORTCUTS); return }
+    let live = true
+    loadShortcuts().then(list => { if (live) setSelectedShortcuts(list) })
+    return () => { live = false }
+  }, [isLoggedIn, shortcutOwner])
+
+  // Saved in App Settings: shortcuts arrive with the event; name and hidden menu
+  // items are re-read from this browser.
+  useEffect(() => {
+    const onShortcuts = (e: Event) => setSelectedShortcuts((e as CustomEvent).detail ?? [])
+    const onSettings = () => {
+      try { setUserName(JSON.parse(localStorage.getItem('userSettings') || '{}').userName || 'User') } catch {}
+      setSettingsTick(n => n + 1)
+    }
+    window.addEventListener(SHORTCUTS_EVENT, onShortcuts)
+    window.addEventListener('user-settings-change', onSettings)
+    return () => {
+      window.removeEventListener(SHORTCUTS_EVENT, onShortcuts)
+      window.removeEventListener('user-settings-change', onSettings)
+    }
   }, [])
 
   useEffect(() => {
@@ -1060,11 +1083,11 @@ function MainApp() {
 
         <div className="quick-buttons" aria-label="Quick navigation">
   {user?.businessType !== 'physical_store' && (
-    selectedShortcuts.length === 0
+    visibleShortcuts.length === 0
       ? <NavLink to="/settings" className="add-quick-nav-link" onClick={() => setNavOpen(false)}>{t('addQuickNavigation')}</NavLink>
-      : selectedShortcuts.map(featureId => {
+      : visibleShortcuts.map(featureId => {
           const shortcut = ALL_SHORTCUTS.find(s => s.id === featureId)
-          if (!shortcut || !hasFeature(featureId as any)) return null
+          if (!shortcut) return null
           const translated = translatedShortcuts.get(featureId as any)
           return (
             <NavLink

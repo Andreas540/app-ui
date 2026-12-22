@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { type FeatureId } from '../lib/features'
-import { ALL_SHORTCUTS, DEFAULT_SHORTCUTS, FEATURE_NAV_KEY } from '../lib/shortcuts'
+import { ALL_SHORTCUTS, DEFAULT_SHORTCUTS, FEATURE_NAV_KEY, loadShortcuts, saveShortcuts, shortcutAvailable, useShortcutLetters } from '../lib/shortcuts'
 import { useTheme, skinSupportedModes } from '../lib/theme'
 import { NAV_ITEMS, NAV_SECTIONS } from '../lib/navItems'
 import { isTimePagesCombined } from '../lib/tenantConfig'
@@ -51,13 +51,9 @@ export default function Settings() {
   // the shortcut list reflects what the tenant actually sees, not the super_admin's view.
   const effectiveRole = user?.impersonatingUser?.role ?? user?.role
 
-  // Shortcuts filtered to what the current user has access to
-  const availableShortcuts = ALL_SHORTCUTS.filter(s => {
-    if (s.id === 'tenant-admin') return effectiveRole === 'tenant_admin' || effectiveRole === 'super_admin'
-    if (s.id === 'settings') return true  // always available to any logged-in user
-    if (s.id === 'contact')  return true  // always available
-    return effectiveRole === 'super_admin' || hasFeature(s.id)
-  })
+  // Shortcuts filtered to what the current user has access to (same rule as the top bar)
+  const availableShortcuts = ALL_SHORTCUTS.filter(s => shortcutAvailable(s.id, hasFeature, effectiveRole))
+  const shortcutLetters = useShortcutLetters()
   const unselectedShortcuts = availableShortcuts.filter(s => !selectedShortcuts.includes(s.id))
 
   // ── Tenant ────────────────────────────────────────────────────────────────
@@ -134,9 +130,13 @@ export default function Settings() {
     setSaving(true)
     try {
       const base = API_BASE
-      const saves: Promise<any>[] = [
-        Promise.resolve(localStorage.setItem('userSettings', JSON.stringify({ userName: userName.trim(), selectedShortcuts, hiddenNavItems }))),
-      ]
+      // Name and hidden menu items stay in this browser; the old shortcut list in the
+      // same key is kept as it was (offered once to accounts not yet on the server).
+      let prev: any = {}
+      try { prev = JSON.parse(localStorage.getItem('userSettings') || '{}') } catch {}
+      localStorage.setItem('userSettings', JSON.stringify({ ...prev, userName: userName.trim(), hiddenNavItems }))
+      const saves: Promise<any>[] = []
+      if (JSON.stringify(selectedShortcuts) !== JSON.stringify(loadedShortcuts)) saves.push(saveShortcuts(selectedShortcuts))
       if (defaultTenantId !== loadedDefaultTenantId) {
         saves.push(
           fetch(`${base}/api/user-tenants`, {
@@ -147,7 +147,11 @@ export default function Settings() {
         )
       }
       await Promise.all(saves)
-      window.location.reload()
+      // Takes effect at once, no reload: the top bar and menu listen for these.
+      setLoadedShortcuts(selectedShortcuts)
+      setLoadedHiddenNav(hiddenNavItems)
+      setLoadedDefaultTenantId(defaultTenantId)
+      window.dispatchEvent(new Event('user-settings-change'))
     } catch (err) {
       console.error('Failed to save settings:', err)
       alert(t('settingsPage.savingFailed'))
@@ -219,15 +223,25 @@ export default function Settings() {
 
   // ── Load saved settings on mount ──────────────────────────────────────────
 
+  // Shortcuts: the person's own in this account, from the server (db/119). Ones for
+  // pages they no longer have are left out, so the list matches the top bar.
+  useEffect(() => {
+    let live = true
+    loadShortcuts().then(list => {
+      if (!live) return
+      const own = list.filter(id => availableShortcuts.some(s => s.id === id)) as FeatureId[]
+      setSelectedShortcuts(own)
+      setLoadedShortcuts(own)
+    })
+    return () => { live = false }
+  }, [user?.tenantId, user?.impersonatingUser?.id, user?.id])
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem('userSettings')
       if (saved) {
         const s = JSON.parse(saved)
         setUserName(s.userName || '')
-        const shortcuts = s.selectedShortcuts || DEFAULT_SHORTCUTS
-        setSelectedShortcuts(shortcuts)
-        setLoadedShortcuts(shortcuts)
         const hidden = s.hiddenNavItems || []
         setHiddenNavItems(hidden)
         setLoadedHiddenNav(hidden)
@@ -425,29 +439,16 @@ export default function Settings() {
           {selectedShortcuts.map(id => {
             const s = ALL_SHORTCUTS.find(x => x.id === id)
             if (!s) return null
+            const letter = shortcutLetters.get(id)?.letter ?? s.letter
             return (
               <button
                 key={id}
+                type="button"
+                className={`shortcut-chip${letter.length > 1 ? ' shortcut-chip--two' : ''}`}
                 onClick={() => removeShortcut(id)}
                 title={t('settingsPage.removeTitle', { label: tNav(FEATURE_NAV_KEY[s.id] ?? s.id) })}
-                style={{
-                  width: 40,
-                  height: 40,
-                  border: '1px solid var(--primary)',
-                  background: 'var(--primary)',
-                  color: '#fff',
-                  borderRadius: 10,
-                  cursor: 'pointer',
-                  fontWeight: 700,
-                  fontSize: s.letter.length > 1 ? 11 : 14,
-                  letterSpacing: s.letter.length > 1 ? '-0.5px' : 'normal',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
               >
-                {s.letter}
+                {letter}
               </button>
             )
           })}

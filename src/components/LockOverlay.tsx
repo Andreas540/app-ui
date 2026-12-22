@@ -56,7 +56,12 @@ export default function LockOverlay() {
       const base = API_BASE
       const res = await fetch(`${base}/.netlify/functions/session-unlock`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        // The account goes along only so the unlock is logged under it.
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          ...(localStorage.getItem('activeTenantId') ? { 'X-Active-Tenant': localStorage.getItem('activeTenantId')! } : {}),
+        },
         body: JSON.stringify({ pin }),
       })
       const data = await res.json()

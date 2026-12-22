@@ -168,14 +168,15 @@ async function handleLogin(event) {
 
     console.log('Password verified successfully')
 
-    // Log successful login - pass userId directly since we don't have a token yet
-    await logActivity({
+    // Logged once it is known which account the person lands in (below): a
+    // SuperAdmin or someone with no account is logged under none.
+    const logLogin = (tenantId) => logActivity({
       sql,
       event,
       action: 'login_success',
       success: true,
       userId: user.id,
-      tenantId: null
+      tenantId
     })
 
     // Update last login
@@ -191,6 +192,7 @@ async function handleLogin(event) {
 
     if (isSuperAdmin) {
       console.log('User is SuperAdmin - no tenant required')
+      await logLogin(null)
       
       // Generate JWT token (identity only)
       const token = signToken({ userId: user.id, email: user.email, role: 'super_admin' })
@@ -239,6 +241,7 @@ async function handleLogin(event) {
 
     if (memberships.length === 0) {
       console.log('User has no tenant memberships')
+      await logLogin(null)
       return cors(403, { error: 'No tenant access. Contact administrator.' })
     }
 
@@ -246,6 +249,7 @@ async function handleLogin(event) {
     const primaryMembership =
       (user.default_tenant_id && memberships.find(m => m.tenant_id === user.default_tenant_id))
       || memberships[0]
+    await logLogin(primaryMembership.tenant_id)
     const tenantFeatures = primaryMembership.tenant_features || []
     const userFeatures = primaryMembership.user_features
     const effectiveFeatures = effectiveFeaturesFor(tenantFeatures, userFeatures, primaryMembership.role)

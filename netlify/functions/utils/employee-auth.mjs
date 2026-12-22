@@ -95,6 +95,18 @@ export function parseCookies(cookieHeader) {
  * handler can stamp the time without a second round trip. It is only filled in for
  * employee mode, because app mode takes its times from the request.
  */
+/**
+ * The account a link's account id now lives in: itself, or the account it was merged
+ * into (db/117, followed to the end of a chain). An employee link is signed for the
+ * account it was made in; after an account merge the same employee (same id) is in
+ * the receiving account, so the link keeps working (decided 2026-12-16, Andreas).
+ * Before db/117 exists this is simply the id itself.
+ */
+export async function accountAfterMerges(sql, tenantId) {
+  const rows = await sql`SELECT tenant_after_merges(${tenantId}::uuid)::text AS id`.catch(() => [])
+  return rows[0]?.id || tenantId
+}
+
 export async function getAuthContext({ sql, event, page = 'timeReporting' }) {
   const ctx = await resolveAuthContext({ sql, event })
   // An employee may only use the external pages they have (Tenant Admin →
@@ -119,6 +131,7 @@ async function resolveAuthContext({ sql, event }) {
   if (empToken) {
     const v = verifyEmployeeToken(empToken)
     if (v.error) return { error: v.error }
+    v.tenantId = await accountAfterMerges(sql, v.tenantId)
     // The employee's own branch's timezone, else the account's (tz_for, db/96).
     const tzRows = await sql`
       SELECT tz_for(${v.tenantId}::uuid,

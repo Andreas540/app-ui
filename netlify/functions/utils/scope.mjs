@@ -22,6 +22,21 @@ import { resolveAuthz } from './auth.mjs'
 import { effectiveFeaturesFor } from './user-features.mjs'
 import { ENDPOINT_FEATURES, endpointOf } from './endpoint-features.mjs'
 
+/**
+ * Whose branch access applies. A SuperAdmin acting as a chosen user of the account
+ * (impersonation) sees exactly what that user sees: that user's membership role and
+ * branch rows decide. Acting as the account without a chosen user spans every branch.
+ */
+export function accessOf(authz) {
+  const acting = authz.actingUserId && authz.actingUserId !== authz.userId
+  return {
+    tenantId: authz.tenantId,
+    userId: authz.actingUserId || authz.userId,
+    role: authz.role,
+    asMember: authz.mode === 'super_admin_impersonating' && !!acting,
+  }
+}
+
 /** Roles that span the whole account whatever user_branches says. */
 const ACCOUNT_ROLES = new Set(['tenant_admin', 'super_admin'])
 
@@ -31,7 +46,13 @@ const ACCOUNT_ROLES = new Set(['tenant_admin', 'super_admin'])
  * A failed read (db/95 not applied yet) means no rows, which is every branch:
  * the same answer as before branch access existed.
  */
-export async function loadBranchIds(sql, { tenantId, userId, role }, event = null) {
+export async function loadBranchIds(sql, { tenantId, userId, role, asMember = false }, event = null) {
+  if (asMember && tenantId && userId) {
+    const [m] = await sql`
+      SELECT role FROM tenant_memberships WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid LIMIT 1
+    `.catch(() => [])
+    if (m) role = m.role
+  }
   if (ACCOUNT_ROLES.has(role) || !userId) return null
   const rows = await sql`
     SELECT ub.branch_id, ub.features AS own, tm.features AS mine, t.features AS account
@@ -88,11 +109,7 @@ export function narrowToSelection(branchIds, event) {
  */
 export async function branchInView(sql, authz, event) {
   if (!authz?.tenantId) return null
-  const access = await loadBranchIds(sql, {
-    tenantId: authz.tenantId,
-    userId: authz.actingUserId || authz.userId,
-    role: authz.role,
-  }, event)
+  const access = await loadBranchIds(sql, accessOf(authz), event)
   const ids = narrowToSelection(access, event)
   if (ids) return ids.length === 1 ? ids[0] : null
   // Every branch: in view as one only if the account has just one.
@@ -125,11 +142,7 @@ export async function branchForCreate(sql, authz, event, given) {
     const [b] = await sql`
       SELECT id::text AS id FROM branches
        WHERE id = ${named}::uuid AND tenant_id = ${authz.tenantId}::uuid`
-    const access = await loadBranchIds(sql, {
-      tenantId: authz.tenantId,
-      userId: authz.actingUserId || authz.userId,
-      role: authz.role,
-    }, event)
+    const access = await loadBranchIds(sql, accessOf(authz), event)
     if (!b || (access && !access.includes(b.id))) return { error: 'BRANCH_NOT_ALLOWED', status: 403 }
     return { branchId: b.id }
   }
@@ -186,11 +199,7 @@ export async function customerPaymentBranches(sql, authz, event, customerId) {
                         WHERE o.tenant_id = b.tenant_id AND o.branch_id = b.id
                           AND o.customer_id = ${String(customerId)}::uuid))
      ORDER BY (b.id = ${c.branch_id}::uuid) DESC, b.name`
-  const access = await loadBranchIds(sql, {
-    tenantId: authz.tenantId,
-    userId: authz.actingUserId || authz.userId,
-    role: authz.role,
-  }, event)
+  const access = await loadBranchIds(sql, accessOf(authz), event)
   const options = access ? rows.filter(r => access.includes(r.id)) : rows
   const ids = options.map(o => o.id)
   const inView = await branchInView(sql, authz, event)
@@ -244,11 +253,7 @@ const COLUMN_RE = /^([a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*$/
  * handlers that resolve authz themselves.
  */
 export async function branchesInView(sql, authz, event) {
-  const access = await loadBranchIds(sql, {
-    tenantId: authz.tenantId,
-    userId: authz.actingUserId || authz.userId,
-    role: authz.role,
-  }, event)
+  const access = await loadBranchIds(sql, accessOf(authz), event)
   return narrowToSelection(access, event)
 }
 
@@ -308,13 +313,8 @@ export async function resolveScope({ sql, event }) {
   const authz = await resolveAuthz({ sql, event })
   if (authz.error) return { error: authz.error, status: 403 }
   if (!authz.tenantId) return { error: 'No tenant selected', status: 400 }
-  // A SuperAdmin keeps super_admin even when acting as a tenant user, and so spans
-  // every branch, the same way their features are not narrowed to that user's.
-  const access = await loadBranchIds(sql, {
-    tenantId: authz.tenantId,
-    userId: authz.actingUserId || authz.userId,
-    role: authz.role,
-  }, event)
+  // A SuperAdmin acting as a tenant user sees exactly that user's branches (accessOf).
+  const access = await loadBranchIds(sql, accessOf(authz), event)
   const branchIds = narrowToSelection(access, event)
   return { authz, tenantId: authz.tenantId, branchIds }
 }
