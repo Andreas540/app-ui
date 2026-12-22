@@ -179,6 +179,16 @@ export default function SuperAdminMergeTab() {
           {Object.keys(p.staying).length > 0 && (
             <p className="helper">Stays with the old account (account-level): {Object.entries(p.staying).map(([k, n]) => `${k} (${n})`).join(', ')}.</p>
           )}
+          {/* Only when the merged-in account has an integration of its own. */}
+          {p.integrations?.from?.length > 0 && (
+            <p className="merge-tab__warn">
+              {fromName} has {p.integrations.from.join(', ')} set up. Integrations are one per account and {p.into.name}'s are kept:{' '}
+              {p.integrations.from.map((n: string) => p.integrations.into.includes(n)
+                ? `${n}: the merged branch uses ${p.into.name}'s setup`
+                : `${n}: ${p.into.name} has none, so the merged branch has no ${n} until it is set up in ${p.into.name}`).join('; ')}.
+              {' '}{fromName}'s own setup stays with the old account and is no longer used.
+            </p>
+          )}
 
           <h4>3. Clashes, fixed on the merged-in side only</h4>
           <ul className="merge-tab__list">
@@ -234,9 +244,16 @@ export default function SuperAdminMergeTab() {
             {p.users.map((u: any) => (
               <li key={u.id}>
                 <b>{u.name}</b> ({u.role === 'tenant_admin' ? 'Account Admin' : 'user'}):{' '}
+                {/* An account admin stays an account admin (2026-12-22). */}
                 {u.in_into
-                  ? `already in ${p.into.name} as ${u.into_role === 'tenant_admin' ? 'Account Admin (sees every branch)' : 'user'}; keeps that, and gets the merged branch with their current features.`
-                  : `becomes a user of ${p.into.name} with access to the merged branch only${u.role === 'tenant_admin' ? ', as its branch admin' : ''}, with their current features.`}
+                  ? u.into_role === 'tenant_admin'
+                    ? `already Account Admin of ${p.into.name} (sees every branch); keeps that.`
+                    : u.role === 'tenant_admin'
+                      ? `already a user of ${p.into.name}; becomes Account Admin of ${p.into.name} (sees every branch).`
+                      : `already a user of ${p.into.name}; keeps that, and gets the merged branch with their current features.`
+                  : u.role === 'tenant_admin'
+                    ? `becomes Account Admin of ${p.into.name} (sees every branch).`
+                    : `becomes a user of ${p.into.name} with access to the merged branch only, with their current features.`}
               </li>
             ))}
             {p.users.length === 0 && <li>No users.</li>}

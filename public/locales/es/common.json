@@ -1854,6 +1854,7 @@
       "nameTaken": "Otra sucursal ya tiene ese nombre.",
       "accessTitle": "Acceso a sucursales",
       "accessDesc": "Elige a qué sucursales tiene acceso cada usuario. Un usuario sin ninguna sucursal elegida ve todas. Los administradores de la cuenta siempre ven todas las sucursales.",
+      "accessPagesHint": "Qué páginas tiene un usuario en cada sucursal se configura en Usuarios → Permisos → Funciones para.",
       "roleNone": "—",
       "roleMember": "Miembro",
       "roleAdmin": "Admin. de sucursal",
@@ -2032,6 +2033,7 @@
     "showRefreshDesktopHelp": "Muestra el botón de actualizar encima de cada página en pantallas de escritorio. Vuelve a cargar los datos de la página. Activado por defecto."
   },
   "superAdmin": {
+    "mergedInto": "Fusionada en {{name}}",
     "title": "Super Admin",
     "tabTenants": "Organizaciones",
     "tabUsers": "Usuarios",
