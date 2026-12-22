@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/117_account_merge.sql` (amended 2026-12-22, after it went live) — an account admin of the merged-in account becomes an account admin of the receiving one, also when already a user there; no one is made branch admin any more. Only `account_merge()` changes. Re-run the whole file. Check: `SELECT prosrc LIKE '%''role'', CASE WHEN m.role = ''tenant_admin'' THEN ''tenant_admin''%' FROM pg_proc WHERE proname = 'account_merge'` → true. Re-run on staging pending.
+- `db/117_account_merge.sql` (amended 2026-12-22, after it went live) — an account admin of the merged-in account becomes an account admin of the receiving one, also when already a user there; no one is made branch admin any more. Only `account_merge()` changes. Re-run the whole file. Check: `SELECT prosrc LIKE '%''role'', CASE WHEN m.role = ''tenant_admin'' THEN ''tenant_admin''%' FROM pg_proc WHERE proname = 'account_merge'` → true. Re-run on staging 2026-12-22 (check: true).
 
 **Applied to production:**
 - Believed current through `db/120_branch_admins_to_members.sql`.
