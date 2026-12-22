@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/117_account_merge.sql` (amended 2026-12-22, after it went live) — an account admin of the merged-in account becomes an account admin of the receiving one, also when already a user there; no one is made branch admin any more. Only `account_merge()` changes. Re-run the whole file. Check: `SELECT prosrc LIKE '%''role'', CASE WHEN m.role = ''tenant_admin'' THEN ''tenant_admin''%' FROM pg_proc WHERE proname = 'account_merge'` → true. Re-run on staging 2026-12-22 (check: true).
+- None.
 
 **Applied to production:**
 - Believed current through `db/120_branch_admins_to_members.sql`.
+- `db/117_account_merge.sql` (amended 2026-12-22, after it went live) — an account admin of the merged-in account becomes an account admin of the receiving one, also when already a user there; no one is made branch admin any more. Only `account_merge()` changes. Re-run the whole file. Check: `SELECT prosrc LIKE '%''role'', CASE WHEN m.role = ''tenant_admin'' THEN ''tenant_admin''%' FROM pg_proc WHERE proname = 'account_merge'` → true. Re-run on staging 2026-12-22 (check: true). Re-run on production 2026-12-22 (check: true).
 - `db/120_branch_admins_to_members.sql` — branch admins become members of their branch (the role is not offered any more; column and value kept so it can return). Same branches and pages per person; nothing else changes. Run with or after the code. Applied to staging 2026-12-22 (4 rows: Test_2 ×3, Admin user; no triggers; check 0). Applied to production 2026-12-22 (no branch admins, no triggers; nothing to change).
 - `db/119_user_shortcuts.sql` — quick-access shortcuts per user and account on the server (were per browser), so they follow the person to every device. New table only. Run before the code. Applied to staging 2026-12-22 (check: true; 6 rows by then, from use). Applied to production 2026-12-22 (check: true, 0).
 - `db/118_job_title_null_cleanup.sql` — turns the job title text "null" (from saving an employee with no title) back into no title, on employees and in the title list. Touches job_title only. Run after the employees.mjs fix is deployed, so it can't come back. Applied to staging 2026-12-22 (check: 0, 0). Applied to production 2026-12-22 (triggers as expected; check: 0, 0).
