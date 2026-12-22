@@ -18,6 +18,9 @@ interface Membership {
 interface Tenant {
   id: string;
   name: string;
+  /** Set once the account was merged into another (db/117) */
+  merged_into?: string | null;
+  merged_into_name?: string | null;
 }
 
 interface ManageUserModalProps {
@@ -316,8 +319,11 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
                       style={{ height: CONTROL_H }}
                     >
                       <option value="">{t('manageUserModal.selectTenant')}</option>
-                      {unassignedTenants.map(t => (
-                        <option key={t.id} value={t.id}>{t.name}</option>
+                      {/* A merged account has no users of its own any more: shown, not choosable. */}
+                      {unassignedTenants.map(tn => (
+                        <option key={tn.id} value={tn.id} disabled={!!tn.merged_into}>
+                          {tn.merged_into ? `${tn.name} (${t('superAdmin.mergedInto', { name: tn.merged_into_name ?? '' })})` : tn.name}
+                        </option>
                       ))}
                     </select>
                   </div>
