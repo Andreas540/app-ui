@@ -429,6 +429,8 @@ export default function TenantAdminBranchesTab() {
               >
                 <option value="">{t('tenantAdmin.branches.roleNone')}</option>
                 <option value="member">{t('tenantAdmin.branches.roleMember')}</option>
+                {/* Not offered (2026-12-22); shown greyed out as a reminder it can return. */}
+                <option value="admin" disabled>{t('tenantAdmin.branches.roleAdmin')}</option>
               </select>
             ))}
           </div>
