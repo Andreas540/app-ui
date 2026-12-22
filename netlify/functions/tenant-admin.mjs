@@ -1090,10 +1090,10 @@ if (action === 'toggleUserStatus') {
       return cors(200, { ok: true })
     }
 
-    // A branch's own theme, or null = same as the whole business. SuperAdmin only,
-    // like the account's theme override it sits on top of.
+    // A branch's own theme, or null = same as the whole business. Account admins
+    // and SuperAdmins (Andreas, 2026-12-22); branch admins are refused above.
     if (action === 'setBranchTheme') {
-      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const theme = body.theme ?? null
       if (theme !== null && !validTheme(theme.skin, theme.mode)) {
@@ -1109,10 +1109,10 @@ if (action === 'toggleUserStatus') {
       return cors(200, { ok: true })
     }
 
-    // A branch's own timezone, or null = same as the whole business. SuperAdmin only,
-    // like the account's timezone (SuperAdmin → Geo). Read through tz_for() (db/96).
+    // A branch's own timezone, or null = same as the whole business. Account admins
+    // and SuperAdmins (Andreas, 2026-12-22). Read through tz_for() (db/96).
     if (action === 'setBranchTimezone') {
-      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const tz = body.timezone ?? null
       if (tz !== null && !validTimezone(tz)) return cors(400, { error: 'invalid timezone' })
@@ -1127,8 +1127,8 @@ if (action === 'toggleUserStatus') {
 
     // A branch's order-number prefix (db/105): 1-3 capital letters or digits, unique
     // in the account, or null = plain numbers. Shown in front of every order number
-    // (M12; supply orders SM3). SuperAdmin only, like adding a branch.
-    // A new branch (SuperAdmin only, for now). Once there are two branches every
+    // (M12; supply orders SM3). Account admins and SuperAdmins (2026-12-22).
+    // A new branch: SuperAdmin only, like deleting one. Once there are two branches every
     // branch needs an order-number prefix, so existing branches without one get
     // theirs in the same transaction (existing_prefixes: { branchId: 'M' }).
     if (action === 'createBranch') {
@@ -1207,7 +1207,7 @@ if (action === 'toggleUserStatus') {
     }
 
     if (action === 'setBranchOrderPrefix') {
-      if (!isSuperAdmin) return cors(403, { error: 'SuperAdmin access required' })
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const raw = String(body.prefix ?? '').trim().toUpperCase()
       const prefix = raw || null
