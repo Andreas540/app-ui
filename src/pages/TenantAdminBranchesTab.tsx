@@ -98,7 +98,9 @@ export default function TenantAdminBranchesTab() {
       setNames(Object.fromEntries(list.map(b => [b.id, b.name])))
       const us: AccessUser[] = Array.isArray(accessRes.users) ? accessRes.users : []
       setUsers(us)
-      const map = Object.fromEntries(us.map(u => [u.id, Object.fromEntries(u.branches.map(b => [b.branch_id, b.role as Role]))]))
+      // Branch admin is not offered (Andreas, 2026-12-22): a leftover 'admin' row
+      // shows, and saves, as member.
+      const map = Object.fromEntries(us.map(u => [u.id, Object.fromEntries(u.branches.map(b => [b.branch_id, 'member' as Role]))]))
       setAccess(map)
       setLoaded(map)
     } finally {
@@ -427,7 +429,6 @@ export default function TenantAdminBranchesTab() {
               >
                 <option value="">{t('tenantAdmin.branches.roleNone')}</option>
                 <option value="member">{t('tenantAdmin.branches.roleMember')}</option>
-                <option value="admin">{t('tenantAdmin.branches.roleAdmin')}</option>
               </select>
             ))}
           </div>

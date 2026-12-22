@@ -1233,8 +1233,12 @@ if (action === 'toggleUserStatus') {
       if (!Array.isArray(branches)) return cors(400, { error: 'branches must be an array' })
       const clean = []
       for (const b of branches) {
-        if (!b?.branch_id || !['member', 'admin'].includes(b.role)) {
-          return cors(400, { error: "each branch needs branch_id and role 'member' or 'admin'" })
+        // Only 'member': the branch admin role is not given any more (Andreas,
+        // 2026-12-22; db/120). The code that reads role 'admin' is left in place,
+        // dormant, so it can be offered again by allowing 'admin' here and in the
+        // Branches tab.
+        if (!b?.branch_id || b.role !== 'member') {
+          return cors(400, { error: "each branch needs branch_id and role 'member'" })
         }
         clean.push({ branch_id: String(b.branch_id), role: b.role })
       }

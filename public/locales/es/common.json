@@ -1853,7 +1853,7 @@
       "name": "Nombre de la sucursal",
       "nameTaken": "Otra sucursal ya tiene ese nombre.",
       "accessTitle": "Acceso a sucursales",
-      "accessDesc": "Elige a qué sucursales tiene acceso cada usuario. Un usuario sin ninguna sucursal elegida ve todas. Un administrador de sucursal gestiona esa sucursal. Los administradores de la cuenta siempre ven todas las sucursales.",
+      "accessDesc": "Elige a qué sucursales tiene acceso cada usuario. Un usuario sin ninguna sucursal elegida ve todas. Los administradores de la cuenta siempre ven todas las sucursales.",
       "roleNone": "—",
       "roleMember": "Miembro",
       "roleAdmin": "Admin. de sucursal",

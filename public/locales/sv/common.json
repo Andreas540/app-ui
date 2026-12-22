@@ -1853,7 +1853,7 @@
       "name": "Filialens namn",
       "nameTaken": "En annan filial har redan det namnet.",
       "accessTitle": "Filialbehörighet",
-      "accessDesc": "Välj vilka filialer varje användare har tillgång till. En användare utan vald filial ser alla filialer. En filialadmin hanterar sin filial. Kontoadministratörer ser alltid alla filialer.",
+      "accessDesc": "Välj vilka filialer varje användare har tillgång till. En användare utan vald filial ser alla filialer. Kontoadministratörer ser alltid alla filialer.",
       "roleNone": "—",
       "roleMember": "Medlem",
       "roleAdmin": "Filialadmin",

@@ -1,0 +1,28 @@
+-- db/120: branch admins become members of their branch.
+--
+-- The branch admin role is not offered any more (Andreas, 2026-12-22): a user is a
+-- member of a branch, or an admin of the whole account. Every user_branches row
+-- with role 'admin' becomes 'member'. Nothing else changes: the person keeps the
+-- same branches and their own pages there (features, db/111). No time entry,
+-- salary or other record is touched.
+--
+-- The column and its 'admin' value stay, so the role can be brought back later.
+--
+-- Step 1, read-only: who is affected, and which triggers fire on user_branches.
+--   SELECT u.name, b.name AS branch, t.name AS account
+--     FROM user_branches ub
+--     JOIN users u ON u.id = ub.user_id
+--     JOIN branches b ON b.id = ub.branch_id
+--     JOIN tenants t ON t.id = ub.tenant_id
+--    WHERE ub.role = 'admin';
+--   SELECT tgname, tgfoid::regproc FROM pg_trigger
+--    WHERE tgrelid = 'user_branches'::regclass AND NOT tgisinternal;
+--   If the second query lists any trigger, send it before step 2: it has not
+--   been checked against the live database.
+--
+-- Step 2: run this file.
+--
+-- Check afterwards (expected 0):
+--   SELECT count(*) FROM user_branches WHERE role = 'admin';
+
+UPDATE user_branches SET role = 'member' WHERE role = 'admin';

@@ -1853,7 +1853,7 @@
       "name": "Branch name",
       "nameTaken": "Another branch already has that name.",
       "accessTitle": "Branch access",
-      "accessDesc": "Choose which branches each user has access to. A user with no branch chosen sees every branch. A branch admin manages that branch. Account admins always see every branch.",
+      "accessDesc": "Choose which branches each user has access to. A user with no branch chosen sees every branch. Account admins always see every branch.",
       "roleNone": "—",
       "roleMember": "Member",
       "roleAdmin": "Branch admin",
