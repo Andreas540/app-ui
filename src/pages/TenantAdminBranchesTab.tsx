@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
-import { BRANCH_PALETTE, branchColor, paletteKey } from '../lib/branchColors'
+import { branchColor, branchPalette } from '../lib/branchColors'
 import { TimezoneOptions } from '../lib/timezones'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -377,15 +377,16 @@ export default function TenantAdminBranchesTab() {
           </p>
           <div className="branch-theme">
             {branches.map(b => {
-              const themeHex = branchColor({ theme: b.theme, color: null })
-              const themeName = t(`tenantAdmin.branches.colors.${paletteKey(themeHex) ?? 'theme'}`)
+              // Only this branch's theme colours; the first is the default.
+              const palette = branchPalette(b)
+              const own = palette.some(c => c.hex === b.color) ? b.color! : ''
               return (
                 <label key={b.id} className="branch-color__row">
                   <span>{b.name}</span>
                   <span className="branch-dot branch-color__swatch" style={{ ['--branch-color' as string]: branchColor(b) } as CSSProperties} />
-                  <select value={b.color ?? ''} onChange={e => { setSavedColor(null); saveColor(b, e.target.value || null) }}>
-                    <option value="">{t('tenantAdmin.branches.colorFromTheme', { name: themeName })}</option>
-                    {BRANCH_PALETTE.map(c => <option key={c.key} value={c.hex}>{t(`tenantAdmin.branches.colors.${c.key}`)}</option>)}
+                  <select value={own} onChange={e => { setSavedColor(null); saveColor(b, e.target.value || null) }}>
+                    <option value="">{t('tenantAdmin.branches.colorFromTheme', { name: t(`tenantAdmin.branches.colors.${palette[0].key}`) })}</option>
+                    {palette.slice(1).map(c => <option key={c.key} value={c.hex}>{t(`tenantAdmin.branches.colors.${c.key}`)}</option>)}
                   </select>
                   {savedColor === b.id && <span className="branch-saved">{t('saved')}</span>}
                 </label>
