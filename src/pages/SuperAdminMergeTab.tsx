@@ -240,12 +240,24 @@ export default function SuperAdminMergeTab() {
           </ul>
           {hasCodeClash && (
             <div className="merge-tab__branch merge-tab__branch--suffix">
-              <span>Ending to add</span>
+              <span>Ending for {fromName}'s clashing codes</span>
               <input className="branch-prefix__input" placeholder={suffixDefault} maxLength={5} value={codeSuffix}
                 onChange={e => setCodeSuffix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
             </div>
           )}
-          {hasCodeClash && <p className="helper">An account can't use the same code twice, so {fromName}'s codes that {p.into.name} already uses get this ending. {p.into.name}'s codes don't change. Employees still sign in with their links. Left empty, the ending is {suffixDefault}.</p>}
+          {hasCodeClash && (() => {
+            const kinds = [p.clashes.employee_codes.length > 0 && 'employee codes', p.clashes.po_numbers.length > 0 && 'PO numbers'].filter(Boolean).join(' and ')
+            const ex = p.clashes.employee_codes[0] ?? p.clashes.po_numbers[0]
+            const fromPrefix = suffixDefault !== 'B2' || (firstFrom?.prefix ?? '').trim().toUpperCase() === 'B2'
+            return (
+              <p className="helper">
+                {p.into.name} already uses some of {fromName}'s {kinds} (listed above), and an account can't have the same code twice.
+                {' '}{fromName}'s copies get the ending typed in this box: with <b>{suffix}</b>, {fromName}'s <b>{ex}</b> becomes <b>{ex}-{suffix}</b>.
+                {' '}{p.into.name}'s codes don't change, and employees still sign in with their links.
+                {!codeSuffix.trim() && <>{' '}The box is empty, so <b>{suffixDefault}</b> is used ({fromPrefix ? `${fromName}'s order-number prefix in section 4` : 'the standard ending'}).</>}
+              </p>
+            )
+          })()}
           {!suffixOk && <p className="merge-tab__bad">The suffix must be 1–5 letters or digits.</p>}
 
           <h4>4. Branches and order-number prefixes</h4>
