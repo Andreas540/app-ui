@@ -26,6 +26,33 @@ async function call(method: 'GET' | 'POST', query: string, body?: object) {
 
 const SAME = (a: any, b: any) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
+// Plain names for the settings that matter most; anything else shows its path.
+const SETTING_NAMES: Record<string, string> = {
+  inventoryMode: 'Inventory mode',
+  inventoryEarlyRemoval: 'Early removal from inventory',
+  'labels.customer': 'Word for customer', 'labels.customers': 'Word for customers',
+  'labels.order': 'Word for order', 'labels.orders': 'Word for orders',
+  'labels.directLabel': 'Name for direct customers',
+  'ui.revenueByPaymentDate': 'Revenue counted by payment date',
+  'ui.excludeOrdersFromRevenue': 'Orders left out of revenue',
+  'ui.excludePartnerShareOrderRows': 'Partner share rows left out',
+  'ui.dashboardCards': 'Dashboard cards',
+  'ui.timePagesLayout': 'Time pages layout',
+  'payments.showOrderSelection': 'Payment can be tied to an order',
+  'payments.visibleCustomerPaymentTypes': 'Customer payment types',
+  'payments.visiblePartnerPaymentTypes': 'Partner payment types',
+  'payments.visibleSupplierPaymentTypes': 'Supplier payment types',
+  'payments.showPartnerTransfer': 'Partner transfers',
+}
+function settingLabel(path: string) { return SETTING_NAMES[path] ?? path.split('.').join(' › ') }
+function settingValue(v: unknown): string {
+  if (v === null || v === undefined) return 'not set (default)'
+  if (typeof v === 'boolean') return v ? 'on' : 'off'
+  if (Array.isArray(v)) return v.length ? v.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(', ') : 'none'
+  if (typeof v === 'object') return JSON.stringify(v)
+  return String(v)
+}
+
 export default function SuperAdminMergeTab() {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [history, setHistory] = useState<any[]>([])
@@ -77,6 +104,7 @@ export default function SuperAdminMergeTab() {
   }, [fromId, intoId])
 
   const p = preview
+  const settingsDiff: { path: string; from: unknown; into: unknown }[] = p?.settings_diff ?? []
   const blocking = p ? Object.entries(p.clashes.blocking).filter(([, n]) => Number(n) > 0) : []
   const settingsDiffer = p ? [
     !SAME(p.from.business_type, p.into.business_type) && `Business type: ${p.from.business_type} → ${p.into.business_type}`,
@@ -85,8 +113,6 @@ export default function SuperAdminMergeTab() {
     !SAME(p.from.locale, p.into.locale) && `Locale: ${p.from.locale} → ${p.into.locale}`,
     !SAME(p.from.pin_lock, p.into.pin_lock) && `PIN lock: ${p.from.pin_lock} → ${p.into.pin_lock}`,
     !SAME(p.from.idle_logout, p.into.idle_logout) && `Idle logout: ${p.from.idle_logout} → ${p.into.idle_logout}`,
-    p.invoice_config_differs && 'Invoice settings differ (the receiving account\'s apply)',
-    p.ui_config_differs.length > 0 && `Account settings that differ (the receiving account's apply): ${p.ui_config_differs.join(', ')}`,
     p.features_only_from.length > 0 && `Modules only the merged-in account has (its users lose these pages unless switched on in the receiving account first): ${p.features_only_from.join(', ')}`,
   ].filter(Boolean) as string[] : []
 
@@ -162,9 +188,22 @@ export default function SuperAdminMergeTab() {
       {p && (
         <>
           <h4>1. Comparison</h4>
-          {settingsDiffer.length === 0
-            ? <p className="merge-tab__ok">Business type, currency, language, locale, modules and account settings match.</p>
-            : <ul className="merge-tab__list merge-tab__warn">{settingsDiffer.map(x => <li key={x}>{x}</li>)}</ul>}
+          {settingsDiffer.length === 0 && settingsDiff.length === 0 && (
+            <p className="merge-tab__ok">Business type, currency, language, locale, modules and account settings match.</p>
+          )}
+          {settingsDiffer.length > 0 && <ul className="merge-tab__list merge-tab__warn">{settingsDiffer.map(x => <li key={x}>{x}</li>)}</ul>}
+          {/* Account settings side by side: the receiving account's apply after the merge. */}
+          {settingsDiff.length > 0 && (<>
+            <p className="helper" style={{ margin: 0 }}>Account settings that differ. After the merge {p.into.name}'s apply to every branch; {fromName}'s are no longer used.</p>
+            <div className="merge-tab__diff">
+              <div className="merge-tab__diff-head"><span>Setting</span><span>{fromName}</span><span>{p.into.name} (applies)</span></div>
+              {settingsDiff.map(d => (
+                <div key={d.path} className="merge-tab__diff-row">
+                  <span>{settingLabel(d.path)}</span><span>{settingValue(d.from)}</span><span>{settingValue(d.into)}</span>
+                </div>
+              ))}
+            </div>
+          </>)}
           {blocking.length > 0 && (
             <p className="merge-tab__bad">
               Blocked: the same outside system is linked to both accounts ({blocking.map(([k, n]) => `${k}: ${n}`).join(', ')}). Disconnect it from one first.
@@ -221,6 +260,18 @@ export default function SuperAdminMergeTab() {
               {!(fromPrefixes[b.id] ?? '').trim() && <span className="merge-tab__bad">no prefix: its orders show plain numbers</span>}
             </div>
           ))}
+          {/* What each merged-in branch keeps as its own (where it differs from the receiving account). */}
+          {p.from_branches.map((b: Branch) => {
+            const kept: string[] = p.carried?.[b.id] ?? []
+            const name = (fromNames[b.id] ?? '').trim() || b.name
+            return (
+              <p key={`kept-${b.id}`} className="helper" style={{ margin: 0 }}>
+                {kept.length
+                  ? `${name} keeps its own ${kept.join('; ')}. Everything else follows ${p.into.name}.`
+                  : `${name} follows ${p.into.name}'s theme, time zone, breaks and sorts (they are the same).`}
+              </p>
+            )
+          })}
           {p.into_branches.map((b: Branch) => (
             <div key={b.id} className="merge-tab__branch">
               <span>Receiving branch</span>

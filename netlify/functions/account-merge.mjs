@@ -47,7 +47,10 @@ export const handler = withErrorLogging('account_merge', async (event) => {
       if (q.from === q.into) return cors(400, { error: 'Choose two different accounts' })
       try {
         const [r] = await sql`SELECT account_merge_preview(${q.from}::uuid, ${q.into}::uuid) AS p`
-        return cors(200, { preview: { ...r.p, integrations: await integrations(sql, q.from, q.into) } })
+        return cors(200, { preview: { ...r.p,
+          integrations: await integrations(sql, q.from, q.into),
+          settings_diff: await settingsDiff(sql, q.from, q.into),
+          carried: await carriedToBranch(sql, q.from, q.into) } })
       } catch (e) {
         return cors(400, { error: String(e?.message || e) })
       }
@@ -140,6 +143,75 @@ async function isSuperAdmin(sql, userId) {
   if (!list.length) return false
   const [u] = await sql`SELECT email FROM users WHERE id = ${userId}::uuid`
   return !!u && list.includes(String(u.email).toLowerCase())
+}
+
+// What each merged-in branch keeps as its own settings, by the same rules as
+// account_merge step c) (db/117): a value the branch already has is kept; else the
+// old account's value where it differs from the receiving account's (and is a pair
+// branches allow). Keep in step with db/117 if those rules change.
+async function carriedToBranch(sql, from, into) {
+  const [t] = await sql`
+    SELECT row_to_json(f) AS f, row_to_json(i) AS i FROM tenants f, tenants i
+     WHERE f.id = ${from}::uuid AND i.id = ${into}::uuid`
+  if (!t) return {}
+  const { f, i } = t
+  const branches = await sql`SELECT * FROM branches WHERE tenant_id = ${from}::uuid ORDER BY created_at`
+  const differ = (a, b) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)
+  const fTheme = f.ui_config?.theme, iTheme = i.ui_config?.theme
+  const SORTS = ['name', 'owed'], APPROVAL = ['name', 'code', 'salary', 'role', 'recent']
+  const breaks = (flex, fixed) => `breaks: flexible ${flex ? 'on' : 'off'}, fixed ${fixed?.length ? fixed.join(', ') + ' min' : 'none'}`
+  const sort = (label, s, desc) => `${label}: ${s}${desc ? ' (descending)' : ''}`
+  const out = {}
+  for (const b of branches) {
+    const kept = []
+    if (b.theme_skin) kept.push(`theme: ${b.theme_skin} (${b.theme_mode})`)
+    else if (differ(fTheme, iTheme) && fTheme?.overrideSkin && ['dark', 'light'].includes(fTheme?.overrideMode)) kept.push(`theme: ${fTheme.overrideSkin} (${fTheme.overrideMode})`)
+    const tz = b.default_timezone || (differ(f.default_timezone, i.default_timezone) ? f.default_timezone : null)
+    if (tz) kept.push(`time zone: ${tz}`)
+    if (b.break_flexible_enabled != null || b.break_fixed_minutes != null) kept.push(breaks(b.break_flexible_enabled, b.break_fixed_minutes))
+    else if (differ([f.break_flexible_enabled, f.break_fixed_minutes], [i.break_flexible_enabled, i.break_fixed_minutes])
+             && f.break_flexible_enabled != null && f.break_fixed_minutes != null) kept.push(breaks(f.break_flexible_enabled, f.break_fixed_minutes))
+    if (b.default_customer_sort) kept.push(sort('customer sort', b.default_customer_sort, false))
+    else if (differ([f.default_customer_sort, f.customer_sort_use_custom], [i.default_customer_sort, i.customer_sort_use_custom])
+             && SORTS.includes(f.default_customer_sort) && f.customer_sort_use_custom != null)
+      kept.push(sort('customer sort', f.default_customer_sort + (f.customer_sort_use_custom ? ', custom order first' : ''), false))
+    if (b.default_partner_sort) kept.push(sort('partner sort', b.default_partner_sort, false))
+    else if (differ([f.default_partner_sort, f.partner_sort_use_custom], [i.default_partner_sort, i.partner_sort_use_custom])
+             && SORTS.includes(f.default_partner_sort) && f.partner_sort_use_custom != null)
+      kept.push(sort('partner sort', f.default_partner_sort + (f.partner_sort_use_custom ? ', custom order first' : ''), false))
+    if (b.time_approval_sort) kept.push(sort('time approval sort', b.time_approval_sort, b.time_approval_sort_desc))
+    else if (differ([f.time_approval_sort, f.time_approval_sort_desc], [i.time_approval_sort, i.time_approval_sort_desc])
+             && APPROVAL.includes(f.time_approval_sort) && f.time_approval_sort_desc != null)
+      kept.push(sort('time approval sort', f.time_approval_sort, f.time_approval_sort_desc))
+    out[b.id] = kept
+  }
+  return out
+}
+
+// Every account setting (ui_config, invoice_config) whose stored value differs,
+// one row per setting with both values, so the screen can show them side by side.
+// Theme is left out: it is carried to the merged branch (db/117).
+async function settingsDiff(sql, from, into) {
+  const [row] = await sql`
+    SELECT f.ui_config AS fu, i.ui_config AS iu, f.invoice_config AS fi, i.invoice_config AS ii
+      FROM tenants f, tenants i WHERE f.id = ${from}::uuid AND i.id = ${into}::uuid`
+  if (!row) return []
+  const obj = v => { if (typeof v === 'string') { try { return JSON.parse(v) } catch { return v } } return v }
+  const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+  const out = []
+  const walk = (a, b, path) => {
+    if (plain(a) && plain(b) || (plain(a) && b == null) || (a == null && plain(b))) {
+      for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+        if (!path && k === 'theme') continue
+        walk(a?.[k], b?.[k], path ? `${path}.${k}` : k)
+      }
+    } else if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) {
+      out.push({ path, from: a ?? null, into: b ?? null })
+    }
+  }
+  walk(obj(row.fu) || {}, obj(row.iu) || {}, '')
+  walk(obj(row.fi) || {}, obj(row.ii) || {}, 'invoice')
+  return out
 }
 
 // Payment providers (Stripe, AMP) and booking connections (SimplyBook) set up in
