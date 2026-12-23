@@ -343,6 +343,50 @@ html[data-theme="jersey-dark"] {
   --shadow-md:         0 4px 12px rgba(0,0,0,0.40);
 }
 
+/* ── Framayson dark (Navy & Gold) ──────────────────────── */
+html[data-theme="framayson-dark"] {
+  --brand-blue:        #c4a55a;
+  --brand-blue-hover:  #b0914a;
+  --brand-blue-active: #9a7d3d;
+  /* Gold buttons are light, so their label is the navy page colour, as on the site. */
+  --brand-contrast:    #15253f;
+  --primary:           #c4a55a;
+  --accent:            #c4a55a;
+  --danger:            #d9634f;
+  --color-success:     #5fa37a;
+  --color-warning:     #d9a441;
+  --color-error:       #d9634f;
+  --color-info:        #7d9cc9;
+  --color-neutral:     #8b97a8;
+  /* Layout */
+  --bg:            #15253f;
+  --panel:         #1b2d4a;
+  --card:          #1b2d4a;
+  --line:          #2b3f5e;
+  --border:        #33496b;
+  --input-border:  #8c7a4c;
+  --separator:     #5d6f8c;
+  --text:          #f4f6fa;
+  --text-secondary:#a9b4c6;
+  --muted:         #a9b4c6;
+  --input-bg:      #101d33;
+  --btn-bg:        #263a5a;
+  --nav-active:    #22375a;
+  --shadow:        0 1px 0 rgba(0,0,0,0.3);
+  --invoiced-row-bg: rgba(196,165,90,0.10);
+  /* Semantic state backgrounds */
+  --color-success-bg:  rgba(95,163,122,0.18);
+  --color-warning-bg:  rgba(217,164,65,0.18);
+  --color-error-bg:    rgba(217,99,79,0.20);
+  --color-info-bg:     rgba(125,156,201,0.18);
+  --color-neutral-bg:  rgba(139,151,168,0.16);
+  /* Overlays & surfaces */
+  --backdrop:          rgba(8,15,28,0.70);
+  --surface-subtle:    rgba(196,165,90,0.05);
+  --shadow-sm:         0 1px 3px rgba(0,0,0,0.25);
+  --shadow-md:         0 4px 12px rgba(0,0,0,0.40);
+}
+
 /* ── Fika&Wine light (Cream, Wine & Espresso) ─────────── */
 html[data-theme="fika-light"] {
   --brand-blue:        #8e2a57;
