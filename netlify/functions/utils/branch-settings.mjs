@@ -33,8 +33,8 @@ export function overriddenSettings(branchRow) {
 }
 
 // Must match ALL_SKINS and skinSupportedModes() in src/lib/theme.ts.
-export const THEME_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey', 'fika']
-const DARK_ONLY_SKINS = new Set(['miami', 'jersey'])
+export const THEME_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey', 'fika', 'framayson']
+const DARK_ONLY_SKINS = new Set(['miami', 'jersey', 'framayson'])
 const LIGHT_ONLY_SKINS = new Set(['fika'])
 
 /** Is skin + mode a combination the app can show? */

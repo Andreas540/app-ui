@@ -401,6 +401,15 @@ export default function Settings() {
                 Fika&amp;Wine
               </button>
             )}
+            {selectableSkins.includes('framayson') && (
+              <button
+                onClick={() => setSkin('framayson')}
+                className={skin === 'framayson' ? 'primary' : ''}
+                style={{ flex: 1 }}
+              >
+                Framayson
+              </button>
+            )}
           </div>
         )}
       </div>

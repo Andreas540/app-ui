@@ -93,9 +93,9 @@ export interface TenantConfig {
     }
   }
   theme: {
-    defaultSkin: 'default' | 'vintage' | 'pool' | 'miami' | 'jersey' | 'fika'
+    defaultSkin: 'default' | 'vintage' | 'pool' | 'miami' | 'jersey' | 'fika' | 'framayson'
     defaultMode: 'dark' | 'light'
-    selectableSkins: ('default' | 'vintage' | 'pool' | 'miami' | 'jersey' | 'fika')[]
+    selectableSkins: ('default' | 'vintage' | 'pool' | 'miami' | 'jersey' | 'fika' | 'framayson')[]
     selectableModes: ('dark' | 'light')[]
   }
   special: {
