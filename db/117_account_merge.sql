@@ -31,7 +31,10 @@
 -- memberships are outside the fingerprint proof). A user only in the old account
 -- becomes a regular user of the receiving one, a member of the merged branches only,
 -- with their old features. A user in both keeps the receiving membership untouched
--- and gets the merged branches with the old account's features. Old employee links keep working through
+-- and gets the merged branches with the old account's features. A regular user only in
+-- the receiving account with no branch chosen (= every branch) becomes a member of the
+-- receiving branches, so the merged ones stay hidden from them (Andreas, 2026-12-23;
+-- new rows only, the second exception besides the admin promotion). Old employee links keep working through
 -- account_merges (utils/employee-auth.mjs, employee-session.mjs).
 --
 -- Afterwards the old account is empty except for what stays, marked merged_into, and
@@ -390,6 +393,17 @@ BEGIN
       END IF;
     END IF;
   END LOOP;
+  -- Only in the receiving account, a regular user with no branch chosen: today that
+  -- means "every branch", which after the merge would include the merged ones. They
+  -- become members of the receiving account's own branches, so they see exactly what
+  -- they saw before (Andreas, 2026-12-23). Users with branches chosen already exclude
+  -- the merged ones and are left alone. (receiving_only_pinned)
+  INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
+  SELECT p_into, rm.user_id, x, 'member'
+    FROM tenant_memberships rm, unnest(into_branch_ids) x
+   WHERE rm.tenant_id::text = p_into::text AND rm.role NOT IN ('tenant_admin', 'super_admin')
+     AND NOT EXISTS (SELECT 1 FROM tenant_memberships om WHERE om.tenant_id::text = p_from::text AND om.user_id = rm.user_id)
+     AND NOT EXISTS (SELECT 1 FROM user_branches rb WHERE rb.tenant_id::text = p_into::text AND rb.user_id = rm.user_id);
   DELETE FROM tenant_memberships WHERE tenant_id::text = p_from::text AND role <> 'super_admin';
   UPDATE users SET default_tenant_id = p_into WHERE default_tenant_id = p_from;
   UPDATE users SET tenant_id = p_into WHERE tenant_id::text = p_from::text;
@@ -451,5 +465,6 @@ $$;
 --                                                          'account_merge_keep_filter', 'tenant_after_merges')) AS functions,
 --          (SELECT count(*) FROM pg_constraint WHERE conname IN ('product_cost_history_tenant_product_fk',
 --             'time_entry_breaks_entry_fk', 'user_branches_branch_fk') AND condeferrable) AS deferrable_now,
---          (SELECT prosrc LIKE '%code_suffix%' FROM pg_proc WHERE proname = 'account_merge') AS suffix_in_place;
---   -- expect: true, 2, 5, 3, true
+--          (SELECT prosrc LIKE '%code_suffix%' FROM pg_proc WHERE proname = 'account_merge') AS suffix_in_place,
+--          (SELECT prosrc LIKE '%receiving_only_pinned%' FROM pg_proc WHERE proname = 'account_merge') AS receiving_users_pinned;
+--   -- expect: true, 2, 5, 3, true, true
