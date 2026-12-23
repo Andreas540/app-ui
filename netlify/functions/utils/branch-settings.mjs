@@ -36,17 +36,17 @@ export function overriddenSettings(branchRow) {
 export const THEME_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey', 'fika', 'framayson']
 const DARK_ONLY_SKINS = new Set(['miami', 'jersey', 'framayson'])
 const LIGHT_ONLY_SKINS = new Set(['fika'])
-// The colours a branch may be given for its records' stripes (db/121): every theme
+// The colours a branch may be given for its records' stripes (db/121): every
 // colour of THEME_PALETTES in src/lib/branchColors.ts, which keeps each branch to
 // its own theme's. Keep in step.
 export const BRANCH_COLORS = [
-  '#3b82f6', '#10b981', '#6366f1', '#f59e0b', '#ef4444',
-  '#3d6e74', '#7d895a', '#5a838c', '#c79a4e', '#9e4434',
-  '#0e9dc4', '#1f9e8a', '#4f7fd4', '#e0a63c', '#dd5a4e',
-  '#c1a367', '#6a9e70', '#6f9a8a', '#d4a040', '#c25548',
-  '#b0848c', '#f2e3cc', '#7fa06b', '#d9634f',
-  '#a3285f', '#4e3a2c', '#5f7f45', '#b07a1c', '#b3412f',
-  '#c4a55a', '#7d9cc9', '#5fa37a', '#d9a441',
+  '#3b82f6', '#5a6a9a', '#aab2d5', '#e6e9ef', '#5a6a90', '#8898b8',
+  '#1a2440', '#3d6e74', '#a8956f', '#ede2cb', '#8c7a55', '#322a20',
+  '#0e9dc4', '#4a7686', '#9fc0cd', '#e6f4fa', '#7fa8b8', '#4d7382',
+  '#0c2b39', '#c1a367', '#9a8450', '#b0a68d', '#9aa690', '#f2f4ec',
+  '#7d4a48', '#f2e3cc', '#a87c45', '#bda49a', '#f5efe8', '#8e2a57',
+  '#2e2622', '#6f625a', '#b8a690', '#c9a7b2', '#c4a55a', '#8c7a4c',
+  '#5d6f8c', '#a9b4c6', '#f4f6fa',
 ]
 
 /** Is skin + mode a combination the app can show? */
