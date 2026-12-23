@@ -254,6 +254,7 @@ export default function SuperAdminMergeTab() {
                 {p.into.name} already uses some of {fromName}'s {kinds} (listed above), and an account can't have the same code twice.
                 {' '}{fromName}'s copies get the ending typed in this box: with <b>{suffix}</b>, {fromName}'s <b>{ex}</b> becomes <b>{ex}-{suffix}</b>.
                 {' '}{p.into.name}'s codes don't change, and employees still sign in with their links.
+                {p.clashes.employee_codes.length > 0 && <>{' '}{fromName}'s branch keeps this ending for its new employees too (Admin → Branches → Employee code ending).</>}
                 {!codeSuffix.trim() && <>{' '}The box is empty, so <b>{suffixDefault}</b> is used ({fromPrefix ? `${fromName}'s order-number prefix in section 4` : 'the standard ending'}).</>}
               </p>
             )

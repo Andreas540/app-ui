@@ -70,6 +70,7 @@ async function getEmployees(event) {
     const nextCode = params.get('next_code')
 
     // return next available employee code
+    // Without the branch's ending; the form adds the chosen branch's (employeeSuffix).
     if (nextCode === 'true') {
       const code = await computeNextEmployeeCode({ sql, tenantId: TENANT_ID })
       return cors(200, { next_code: code })
@@ -151,7 +152,10 @@ async function getEmployees(event) {
   }
 }
 
-async function computeNextEmployeeCode({ sql, tenantId }) {
+// The next code: one numbering for the whole account, counting codes with an
+// ending too (EMP005-J), so a number is never handed out twice; plus the branch's
+// own ending when it has one (db/122): EMP012-J. Without a branch, the plain number.
+async function computeNextEmployeeCode({ sql, tenantId, branchId = null }) {
   const rows = await sql`
     SELECT employee_code
     FROM employees
@@ -162,13 +166,21 @@ async function computeNextEmployeeCode({ sql, tenantId }) {
   let maxN = 0
   for (const r of rows) {
     const code = String(r.employee_code || '')
-    const m = code.match(/^EMP(\d+)$/i)
+    const m = code.match(/^EMP(\d+)(?:-[A-Z0-9]{1,5})?$/i)
     if (!m) continue
     const n = Number(m[1])
     if (Number.isFinite(n) && n > maxN) maxN = n
   }
   const next = maxN + 1
-  return `EMP${String(next).padStart(3, '0')}`
+  const base = `EMP${String(next).padStart(3, '0')}`
+  if (!branchId) return base
+  // to_jsonb: reads NULL before db/122 has run instead of failing.
+  const b = await sql`
+    SELECT to_jsonb(b) ->> 'employee_code_suffix' AS sfx FROM branches b
+     WHERE b.id = ${branchId}::uuid AND b.tenant_id = ${tenantId}::uuid
+  `.catch(() => [])
+  const sfx = b[0]?.sfx
+  return sfx ? `${base}-${sfx}` : base
 }
 
 async function saveEmployee(event) {
@@ -389,7 +401,7 @@ return cors(200, {
       const branch = await branchForCreate(sql, authz, event, body.branch_id)
       if (branch.error) return cors(branch.status, { error: branch.error })
 
-      const generatedCode = await computeNextEmployeeCode({ sql, tenantId: TENANT_ID })
+      const generatedCode = await computeNextEmployeeCode({ sql, tenantId: TENANT_ID, branchId: branch.branchId })
 
       const newJobTitle = String(job_title || '').trim() || null
       if (newJobTitle) await ensureJobTitle({ sql, tenantId: TENANT_ID, name: newJobTitle })
