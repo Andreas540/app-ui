@@ -388,16 +388,16 @@ html[data-theme="fika-light"] {
   --shadow-md:         0 4px 12px rgba(46,38,34,0.15);
 }
 
-/* Fika&Wine watermark: the coffee and wine rings, faint and fixed behind every page.
-   Panels stay solid, so it shows in the margins around them. Fetched only in this theme. */
+/* Fika&Wine watermark: the coffee and wine rings, faint and fixed in the bottom-right
+   corner behind every page. Panels stay solid, so it shows in the margin around them. Fetched only in this theme. */
 html[data-theme="fika-light"] body::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: url('/themes/fika-rings.png') no-repeat center / min(80vw, 760px) auto;
-  opacity: 0.08;
+  background: url('/themes/fika-rings.png') no-repeat right 24px bottom 24px / min(45vw, 420px) auto;
+  opacity: 0.15;
 }
 
 /* ===================== Base Reset ===================== */
