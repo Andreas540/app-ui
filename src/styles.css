@@ -1644,7 +1644,7 @@ input.time-field--invalid { border-color: var(--color-error); }
 /* The row above every page (App.tsx PageTopRow): back arrow, branch selector,
    refresh, forward arrow. The selector is centred on the arrows and starts at the
    page's left edge (left/max-width set from the page's measured position). */
-.page-top-row { position: relative; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; min-height: 36px; }
+.page-top-row { position: relative; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; min-height: 36px; }
 .page-top-row__branch { position: absolute; top: 50%; transform: translateY(-50%); min-width: 0; z-index: 20; }
 .page-top-row__branch .branch-bar { margin-bottom: 0; flex-wrap: nowrap; }
 .page-top-row__branch .branch-bar__note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

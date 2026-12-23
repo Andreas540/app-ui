@@ -383,7 +383,7 @@ const SPIN_MS = 500 // one full, fast turn
  * The selector sits on the arrows' centre line and starts at the left edge of the
  * page below it (.page-narrow/.page-normal/.page-wide), measured live so it follows
  * each page's width, window resizes and loading states; it never overlaps the
- * arrows (narrow screens: just right of the back arrow).
+ * arrows (on mobile both arrows are on the right, so it starts at the content edge).
  */
 function useBranchSlot(rowRef: React.RefObject<HTMLDivElement | null>, leftRef: React.RefObject<HTMLElement | null>,
                        rightRef: React.RefObject<HTMLElement | null>, active: boolean) {
@@ -464,7 +464,9 @@ function PageTopRow({ showArrows, showRefresh, onRemount, branchBar }: {
   }
   return (
     <div ref={rowRef} className="page-top-row">
-      {arrows ? <button ref={leftRef} onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}><ChevronIcon dir="left" /></button> : <span />}
+      {/* Mobile: both arrows sit together on the right (back, a gap, forward), so the
+          branch selector can start at the content's left edge (useBranchSlot). */}
+      {arrows && !isMobile ? <button ref={leftRef} onClick={() => navigate(-1)} aria-label="Back" style={btnStyle}><ChevronIcon dir="left" /></button> : <span />}
       {branchBar && (
         <div className="page-top-row__branch"
           style={slot ? { left: slot.left, maxWidth: slot.maxWidth } : { visibility: 'hidden' }}>
@@ -480,6 +482,7 @@ function PageTopRow({ showArrows, showRefresh, onRemount, branchBar }: {
             <span className={`refresh-spin${spinning ? ' refresh-spin--on' : ''}`}><RefreshIcon size={22} /></span>
           </button>
         )}
+        {arrows && isMobile && <button onClick={() => navigate(-1)} aria-label="Back" style={{ ...btnStyle, justifyContent: 'center', marginRight: 12 }}><ChevronIcon dir="left" /></button>}
         {arrows && <button onClick={() => navigate(1)} aria-label="Forward" style={{ ...btnStyle, justifyContent: 'flex-end' }}><ChevronIcon dir="right" /></button>}
       </div>
     </div>
