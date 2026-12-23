@@ -343,16 +343,16 @@ html[data-theme="jersey-dark"] {
   --shadow-md:         0 4px 12px rgba(0,0,0,0.40);
 }
 
-/* ── Fika&Wine light (Cream, Espresso & Wine) ─────────── */
+/* ── Fika&Wine light (Cream, Wine & Espresso) ─────────── */
 html[data-theme="fika-light"] {
-  --brand-blue:        #4e3a2c;
-  --brand-blue-hover:  #3f2f24;
-  --brand-blue-active: #31241b;
-  /* Espresso buttons carry the cream page colour as their label, as on the site. */
+  --brand-blue:        #8e2a57;
+  --brand-blue-hover:  #77224a;
+  --brand-blue-active: #611b3c;
+  /* Wine buttons carry the cream page colour as their label. */
   --brand-contrast:    #f7f4ee;
-  --primary:           #4e3a2c;
-  /* Links and highlights take the wine of the logo. */
-  --accent:            #9b2c5e;
+  --primary:           #8e2a57;
+  /* Links and highlights: the brighter wine of the tagline. */
+  --accent:            #a3285f;
   --danger:            #b3412f;
   --color-success:     #5f7f45;
   --color-warning:     #b07a1c;
@@ -365,14 +365,14 @@ html[data-theme="fika-light"] {
   --card:          #fdfbf7;
   --line:          #e6ded2;
   --border:        #d8ccbc;
-  --input-border:  #c8b8a4;
+  --input-border:  #c9a7b2;
   --separator:     #b8a690;
   --text:          #2e2622;
   --text-secondary:#6f625a;
   --muted:         #6f625a;
   --input-bg:      #ffffff;
   --btn-bg:        #ece4d8;
-  --nav-active:    #e8dccb;
+  --nav-active:    #f1dde4;
   --shadow:        0 1px 3px rgba(46,38,34,0.08);
   --invoiced-row-bg: rgba(155,44,94,0.08);
   /* Semantic state backgrounds */
@@ -383,7 +383,7 @@ html[data-theme="fika-light"] {
   --color-neutral-bg:  rgba(138,125,114,0.14);
   /* Overlays & surfaces */
   --backdrop:          rgba(46,38,34,0.42);
-  --surface-subtle:    rgba(78,58,44,0.04);
+  --surface-subtle:    rgba(142,42,87,0.04);
   --shadow-sm:         0 1px 3px rgba(46,38,34,0.10);
   --shadow-md:         0 4px 12px rgba(46,38,34,0.15);
 }
