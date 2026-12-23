@@ -820,6 +820,8 @@ input[type="number"]::-webkit-inner-spin-button {
 .branch-stripe {
   box-shadow: inset -2px 0 0 var(--branch-color);
 }
+/* Cards keep their own shadow under the stripe. */
+.card.branch-stripe { box-shadow: inset -2px 0 0 var(--branch-color), 0 1px 0 #0003; }
 /* Rows whose content runs to the right edge make room for the stripe. */
 .row-link.branch-stripe { padding-right: 10px; }
 /* Table rows: the stripe goes on the last cell (a row's own shadow is not drawn

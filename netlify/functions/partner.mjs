@@ -132,7 +132,7 @@ async function getPartner(event) {
     const orders = await sql`
       SELECT
         o.id,
-        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
+        o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, o.branch_id,
         o.order_date,
         c.name AS customer_name,
         COALESCE(SUM(oi.qty * oi.unit_price), 0)::numeric(12,2) AS total,
@@ -176,7 +176,7 @@ async function getPartner(event) {
     // Payments to this partner
     const payments = await sql`
       SELECT pp.id, pp.payment_date, pp.payment_type, pp.amount, pp.notes,
-             pp.order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref
+             pp.order_id, o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref, pp.branch_id
       FROM partner_payments pp
       LEFT JOIN orders o ON o.id = pp.order_id
       WHERE pp.tenant_id = ${TENANT_ID} AND ${branchIn(sql, ids, 'pp.branch_id')}

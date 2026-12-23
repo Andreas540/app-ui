@@ -180,7 +180,7 @@ async function getTransactions(event) {
     const transactions = targetUserId
       ? await sql`
           SELECT ct.id, ct.user_id::text AS user_id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment,
-                 NULL::text AS user_name,
+                 NULL::text AS user_name, ct.branch_id,
                  cr.by AS created_by, cr.as_name AS created_as, cr.at AS created_logged_at,
                  up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
           FROM cash_transactions ct
@@ -192,7 +192,7 @@ async function getTransactions(event) {
           ORDER BY ct.transaction_date DESC, ct.created_at DESC
         `
       : await sql`
-          SELECT ct.id, ct.user_id::text AS user_id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment, u.name AS user_name,
+          SELECT ct.id, ct.user_id::text AS user_id, ct.transaction_date::text, ct.transaction_type, ct.amount::float8, ct.comment, u.name AS user_name, ct.branch_id,
                  cr.by AS created_by, cr.as_name AS created_as, cr.at AS created_logged_at,
                  up.by AS updated_by, up.as_name AS updated_as, up.at AS updated_at
           FROM cash_transactions ct

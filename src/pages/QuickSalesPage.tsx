@@ -3,6 +3,7 @@ import { getQuickSalesCustomerId, getAuthHeaders, type ProductWithCost } from '.
 import { useCurrency } from '../lib/useCurrency'
 import { formatDate } from '../lib/time'
 import OrderDetailModal from '../components/OrderDetailModal'
+import { useBranchStripe } from '../components/BranchTag'
 import QsProductPicker from '../components/QsProductPicker'
 import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
@@ -22,6 +23,7 @@ type QsOrderRow = {
 type SortCol = 'date' | 'no' | 'products' | 'total' | 'payment'
 
 export default function QuickSalesPage() {
+  const stripe = useBranchStripe()
   const { fmtMoney } = useCurrency()
 
   const [customerId, setCustomerId] = useState<string | null>(null)
@@ -262,7 +264,7 @@ export default function QuickSalesPage() {
                   <tr
                     key={o.id}
                     onClick={() => openOrderModal(o)}
-                    style={{ cursor: modalLoadingId === o.id ? 'wait' : 'pointer' }}
+                    {...stripe((o as any).branch_id, undefined, { cursor: modalLoadingId === o.id ? 'wait' : 'pointer' })}
                   >
                     <td style={tdStyle}>{o.order_date ? formatDate(o.order_date) : '—'}</td>
                     <td style={tdStyle}>{orderRef(o)}</td>

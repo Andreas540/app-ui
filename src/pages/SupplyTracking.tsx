@@ -5,6 +5,7 @@
 // badge as on Supplier detail. View only: rows do not open the order.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { useAppRefresh } from '../lib/appRefresh'
 import { formatDate } from '../lib/time'
@@ -54,6 +55,7 @@ function lineLabel(l: Line) {
 }
 
 export default function SupplyTracking() {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { fmtNumber } = useCurrency()
 
@@ -268,7 +270,7 @@ export default function SupplyTracking() {
               const delivered = o.items.reduce((s, l) => s + Number(l.qty_received), 0)
               return (
                 <tbody key={o.id} className="supply-track__order">
-                  <tr className="supply-track__head">
+                  <tr {...stripe((o as any).branch_id, 'supply-track__head')}>
                     <td style={{ color: look.color, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
                     <td className="supply-track__wide">{o.order_date ? formatDate(o.order_date) : '—'}</td>
                     <td className="supply-track__wide">{orderRef(o)}</td>

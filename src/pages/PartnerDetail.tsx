@@ -1,6 +1,7 @@
 // src/pages/PartnerDetail.tsx
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { useParams, Link } from 'react-router-dom'
 import { formatDate, todayYMD } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
@@ -79,6 +80,7 @@ type Partner = {
 }
 
 export default function PartnerDetailPage() {
+  const stripe = useBranchStripe()
   const { id } = useParams<{ id: string }>()
   const { t, i18n } = useTranslation()
   const { timezone } = useLocale()
@@ -1002,7 +1004,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
               ].join(' / ')
 
               return (
-                <div key={o.id} data-print-row style={{ borderBottom: '1px solid var(--line)', paddingTop: 12, paddingBottom: 12 }}>
+                <div key={o.id} data-print-row {...stripe((o as any).branch_id, undefined, { borderBottom: '1px solid var(--line)', paddingTop: 12, paddingBottom: 12 })}>
                   <div style={{ display: 'grid', gridTemplateColumns: `${DATE_COL}px 20px 1fr auto`, columnGap: 8, rowGap: LINE_GAP }}>
                   {/* DATE */}
                   <div className="helper" data-date={o.order_date}>
@@ -1092,7 +1094,7 @@ const res = await fetch(`${base}/api/partner?id=${encodeURIComponent(id)}`, {
                 : `-${fmtMoney(Math.abs(p.amount))}`
 
               return (
-                <div key={p.id} data-print-row style={{ borderBottom: '1px solid var(--line)', paddingTop: 12, paddingBottom: 12 }}>
+                <div key={p.id} data-print-row {...stripe((p as any).branch_id, undefined, { borderBottom: '1px solid var(--line)', paddingTop: 12, paddingBottom: 12 })}>
                   <div style={{ display: 'grid', gridTemplateColumns: `${DATE_COL}px 20px 1fr auto`, columnGap: 8, rowGap: LINE_GAP }}>
                   {/* DATE */}
                   <div className="helper" data-date={p.payment_date}>

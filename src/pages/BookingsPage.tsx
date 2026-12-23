@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
@@ -75,6 +76,7 @@ function fmtCurrency(amount: number | null, currency: string | null, locale: str
 const BOOKING_STATUSES = ['confirmed', 'pending', 'completed', 'canceled', 'no_show']
 
 export default function BookingsPage() {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { locale, timezone, currency: tenantCurrency } = useLocale()
 
@@ -184,7 +186,7 @@ export default function BookingsPage() {
           <div style={{ display: 'grid', gap: 6 }}>
             {bookings.map(bk => (
               <Link key={bk.id} to={`/bookings/${bk.id}`} style={{ textDecoration: 'none' }}>
-                <div className="card" style={{ padding: '12px 16px' }}>
+                <div {...stripe((bk as any).branch_id, 'card', { padding: '12px 16px' })}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }}>
                       {fmtDateTime(bk.start_at, locale, timezone)}
