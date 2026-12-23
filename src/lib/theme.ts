@@ -13,7 +13,7 @@
 // independently — see SuperAdmin's per-business-type Theme section, which
 // sets config_defaults.theme.{defaultSkin,defaultMode,selectableSkins,selectableModes}.
 //
-// A skin may support fewer modes than the policy allows (miami and jersey ship dark-only)
+// A skin may support fewer modes than the policy allows (miami and jersey ship dark-only, fika light-only)
 // — see skinSupportedModes(). That narrowing is per-skin on purpose: restricting
 // selectableModes globally would hide light mode for every other skin too.
 //
@@ -40,7 +40,7 @@ import { getSingleViewedBranch } from './branchView'
 
 export type Mode = 'dark' | 'light'
 
-export const ALL_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey'] as const
+export const ALL_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey', 'fika'] as const
 export type Skin = typeof ALL_SKINS[number]
 
 export const SKIN_LABELS: Record<Skin, string> = {
@@ -49,6 +49,7 @@ export const SKIN_LABELS: Record<Skin, string> = {
   pool: 'Aqua',
   miami: 'Miami',
   jersey: 'Jersey',
+  fika: 'Fika&Wine',
 }
 
 const MODE_KEY_PREFIX = 'app-theme:'
@@ -136,6 +137,7 @@ export function getSkin(): Skin {
 
 export function skinSupportedModes(s: Skin): Mode[] {
   if (s === 'miami' || s === 'jersey') return ['dark']
+  if (s === 'fika') return ['light']
   return ['dark', 'light']
 }
 
