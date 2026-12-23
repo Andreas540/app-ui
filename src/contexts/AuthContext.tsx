@@ -113,6 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionStorage.setItem('pinLockLocked', '1')
         setIsLocked(true)
       } else if (ev.data?.type === 'unlock') {
+        // Not into a session that has ended in the meantime (see unlock below).
+        if (!localStorage.getItem('authToken')) return
         sessionStorage.removeItem('pinLockLocked')
         setIsLocked(false)
         if (ev.data.token) {
@@ -127,6 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Verify token in the background on mount
   useEffect(() => {
     const storedToken = localStorage.getItem('authToken')
+    // A token with no signed-in person beside it is left over from a session that
+    // ended (see unlock below); it never signs anyone back in.
+    if (storedToken && !localStorage.getItem('userData')) {
+      localStorage.removeItem('authToken')
+      setToken(null)
+      return
+    }
     if (storedToken) {
       verifyToken(storedToken).catch(() => {})
     }
@@ -249,6 +258,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const unlock = (newToken: string) => {
+    // The PIN answer can arrive after the session already ended: the idle logout
+    // fired while the request was on its way (seen in the log: logout, then an
+    // unlock a second later). Storing the fresh token then would let the next page
+    // load sign the person back in, into their default account, with no password.
+    if (!localStorage.getItem('authToken') || !localStorage.getItem('userData')) return
     setToken(newToken)
     localStorage.setItem('authToken', newToken)
     sessionStorage.removeItem('pinLockLocked')

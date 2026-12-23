@@ -319,7 +319,12 @@ export default function SuperAdminMergeTab() {
                     : `becomes a user of ${p.into.name} with access to the merged branch only, with their current features.`}
               </li>
             ))}
-            {p.users.length === 0 && <li>No users.</li>}
+            {(p.receiving_pinned || []).map((name: string) => (
+              <li key={`pin-${name}`}>
+                <b>{name}</b> (user, {p.into.name} only): stays limited to {p.into.name}'s {p.into_branches.length === 1 ? 'branch' : 'branches'}; does not see {fromName}.
+              </li>
+            ))}
+            {p.users.length === 0 && !(p.receiving_pinned || []).length && <li>No users.</li>}
           </ul>
           <p className="helper">Employee links made before the merge keep working.</p>
 

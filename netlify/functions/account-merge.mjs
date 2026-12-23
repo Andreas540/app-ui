@@ -50,7 +50,8 @@ export const handler = withErrorLogging('account_merge', async (event) => {
         return cors(200, { preview: { ...r.p,
           integrations: await integrations(sql, q.from, q.into),
           settings_diff: await settingsDiff(sql, q.from, q.into),
-          carried: await carriedToBranch(sql, q.from, q.into) } })
+          carried: await carriedToBranch(sql, q.from, q.into),
+          receiving_pinned: await receivingPinned(sql, q.from, q.into) } })
       } catch (e) {
         return cors(400, { error: String(e?.message || e) })
       }
@@ -228,6 +229,19 @@ async function integrations(sql, from, into) {
   ])
   const names = id => [...new Set([...pay, ...book].filter(r => r.t === id).map(r => PROVIDER_NAMES[r.provider] || r.provider))]
   return { from: names(from), into: names(into) }
+}
+
+// Regular users only in the receiving account with no branch chosen (= every
+// branch). The merge makes them members of the receiving branches, so the merged
+// ones stay hidden from them (db/117 step e, receiving_only_pinned). Keep in step.
+async function receivingPinned(sql, from, into) {
+  const rows = await sql`
+    SELECT u.name FROM tenant_memberships rm JOIN users u ON u.id = rm.user_id
+     WHERE rm.tenant_id = ${into}::uuid AND rm.role NOT IN ('tenant_admin', 'super_admin')
+       AND NOT EXISTS (SELECT 1 FROM tenant_memberships om WHERE om.tenant_id = ${from}::uuid AND om.user_id = rm.user_id)
+       AND NOT EXISTS (SELECT 1 FROM user_branches rb WHERE rb.tenant_id = ${into}::uuid AND rb.user_id = rm.user_id)
+     ORDER BY u.name`
+  return rows.map(r => r.name)
 }
 
 function cors(status, body) {
