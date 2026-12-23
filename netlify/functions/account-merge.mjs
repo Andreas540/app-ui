@@ -47,7 +47,9 @@ export const handler = withErrorLogging('account_merge', async (event) => {
       if (q.from === q.into) return cors(400, { error: 'Choose two different accounts' })
       try {
         const [r] = await sql`SELECT account_merge_preview(${q.from}::uuid, ${q.into}::uuid) AS p`
-        return cors(200, { preview: { ...r.p, integrations: await integrations(sql, q.from, q.into) } })
+        return cors(200, { preview: { ...r.p,
+          integrations: await integrations(sql, q.from, q.into),
+          settings_diff: await settingsDiff(sql, q.from, q.into) } })
       } catch (e) {
         return cors(400, { error: String(e?.message || e) })
       }
@@ -140,6 +142,32 @@ async function isSuperAdmin(sql, userId) {
   if (!list.length) return false
   const [u] = await sql`SELECT email FROM users WHERE id = ${userId}::uuid`
   return !!u && list.includes(String(u.email).toLowerCase())
+}
+
+// Every account setting (ui_config, invoice_config) whose stored value differs,
+// one row per setting with both values, so the screen can show them side by side.
+// Theme is left out: it is carried to the merged branch (db/117).
+async function settingsDiff(sql, from, into) {
+  const [row] = await sql`
+    SELECT f.ui_config AS fu, i.ui_config AS iu, f.invoice_config AS fi, i.invoice_config AS ii
+      FROM tenants f, tenants i WHERE f.id = ${from}::uuid AND i.id = ${into}::uuid`
+  if (!row) return []
+  const obj = v => { if (typeof v === 'string') { try { return JSON.parse(v) } catch { return v } } return v }
+  const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+  const out = []
+  const walk = (a, b, path) => {
+    if (plain(a) && plain(b) || (plain(a) && b == null) || (a == null && plain(b))) {
+      for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+        if (!path && k === 'theme') continue
+        walk(a?.[k], b?.[k], path ? `${path}.${k}` : k)
+      }
+    } else if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) {
+      out.push({ path, from: a ?? null, into: b ?? null })
+    }
+  }
+  walk(obj(row.fu) || {}, obj(row.iu) || {}, '')
+  walk(obj(row.fi) || {}, obj(row.ii) || {}, 'invoice')
+  return out
 }
 
 // Payment providers (Stripe, AMP) and booking connections (SimplyBook) set up in

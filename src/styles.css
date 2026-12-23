@@ -1825,6 +1825,11 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .merge-tab__ok { color: var(--color-success); margin: 0; }
 .merge-tab__warn { color: var(--text); background: var(--color-warning-bg); border-left: 3px solid var(--color-warning); padding: 8px 10px; border-radius: 6px; }
 .merge-tab__bad { color: var(--color-error); margin: 0; }
+.merge-tab__diff { display: grid; font-size: 13px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.merge-tab__diff-head, .merge-tab__diff-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 10px; }
+.merge-tab__diff-head { font-weight: 600; color: var(--text-secondary); }
+.merge-tab__diff-row { border-top: 1px solid var(--border); }
+.merge-tab__diff-row span { min-width: 0; overflow-wrap: anywhere; }
 
 /* SuperAdmin: an account merged into another (db/117) */
 .tenant-merged { font-size: 12px; margin-top: 2px; color: var(--muted); font-style: italic; }
