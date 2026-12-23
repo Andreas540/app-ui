@@ -5,6 +5,7 @@
 // order search (SearchCustomerOrdersCard); a row opens the supply order modal.
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from './BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useCurrency } from '../lib/useCurrency'
@@ -51,6 +52,7 @@ interface Props {
 }
 
 export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadingOrderId }: Props) {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { fmtMoney } = useCurrency()
 
@@ -263,7 +265,7 @@ export default function SearchSupplierOrdersTab({ suppliers, onOpenOrder, loadin
                   <tr
                     key={r.id}
                     onClick={() => onOpenOrder(r.id, r.supplier_name ?? '')}
-                    style={{ cursor: loadingOrderId === r.id ? 'wait' : 'pointer' }}
+                    {...stripe((r as any).branch_id, undefined, { cursor: loadingOrderId === r.id ? 'wait' : 'pointer' })}
                   >
                     <td style={{ ...td, color: look.color, fontSize: 14, textAlign: 'center' }} title={t(look.key)}>{look.icon}</td>
                     <td style={td}>{r.order_date ? formatDate(r.order_date) : '—'}</td>

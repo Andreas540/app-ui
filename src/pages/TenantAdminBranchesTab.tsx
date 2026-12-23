@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
+import { branchColor, branchPalette } from '../lib/branchColors'
 import { TimezoneOptions } from '../lib/timezones'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -19,6 +20,8 @@ export interface Branch {
   timezone?: string | null
   /** Order-number prefix (db/105), null = plain numbers */
   orderPrefix?: string | null
+  /** Own colour for its records' stripes (db/121), null = its theme's */
+  color?: string | null
 }
 
 // Every skin + mode the app can show, as "skin:mode" select values.
@@ -76,6 +79,7 @@ export default function TenantAdminBranchesTab() {
   const [savedTheme, setSavedTheme] = useState<string | null>(null)
   const [savedTz, setSavedTz] = useState<string | null>(null)
   const [savedPrefix, setSavedPrefix] = useState<string | null>(null)
+  const [savedColor, setSavedColor] = useState<string | null>(null)
   const [prefixDraft, setPrefixDraft] = useState<Record<string, string>>({})
   const { verifyAuth, isSuperAdmin, user } = useAuth()
   // Adding and deleting: a SuperAdmin as themselves, as the server checks.
@@ -187,6 +191,17 @@ export default function TenantAdminBranchesTab() {
     }
   }
 
+  async function saveColor(b: Branch, color: string | null) {
+    try {
+      await post({ action: 'setBranchColor', branch_id: b.id, color })
+      setBranches(prev => prev.map(x => x.id === b.id ? { ...x, color } : x))
+      setSavedColor(b.id)
+      verifyAuth()
+    } catch {
+      alert(t('tenantAdmin.employees.saveFailed'))
+    }
+  }
+
   async function setTheme(b: Branch, value: string) {
     const [skin, mode] = value.split(':')
     const theme = value ? { skin, mode: mode as 'dark' | 'light' } : null
@@ -194,6 +209,8 @@ export default function TenantAdminBranchesTab() {
       await post({ action: 'setBranchTheme', branch_id: b.id, theme })
       setBranches(prev => prev.map(x => x.id === b.id ? { ...x, theme } : x))
       setSavedTheme(b.id)
+      // The branch colours follow the theme: refresh them for the stripes and picker.
+      verifyAuth()
     } catch {
       alert(t('tenantAdmin.employees.saveFailed'))
     }
@@ -352,6 +369,29 @@ export default function TenantAdminBranchesTab() {
                 {savedTheme === b.id && <span className="branch-saved">{t('saved')}</span>}
               </label>
             ))}
+          </div>
+
+          <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.colorTitle')}</h4>
+          <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {t('tenantAdmin.branches.colorDesc')}
+          </p>
+          <div className="branch-theme">
+            {branches.map(b => {
+              // Only this branch's theme colours; the first is the default.
+              const palette = branchPalette(b)
+              const own = palette.some(c => c.hex === b.color) ? b.color! : ''
+              return (
+                <label key={b.id} className="branch-color__row">
+                  <span>{b.name}</span>
+                  <span className="branch-dot branch-color__swatch" style={{ ['--branch-color' as string]: branchColor(b) } as CSSProperties} />
+                  <select value={own} onChange={e => { setSavedColor(null); saveColor(b, e.target.value || null) }}>
+                    <option value="">{t('tenantAdmin.branches.colorFromTheme', { name: t(`tenantAdmin.branches.colors.${palette[0].key}`) })}</option>
+                    {palette.slice(1).map(c => <option key={c.key} value={c.hex}>{t(`tenantAdmin.branches.colors.${c.key}`)}</option>)}
+                  </select>
+                  {savedColor === b.id && <span className="branch-saved">{t('saved')}</span>}
+                </label>
+              )
+            })}
           </div>
 
           <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.timezoneTitle')}</h4>

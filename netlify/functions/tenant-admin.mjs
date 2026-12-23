@@ -2,7 +2,7 @@
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
 import {
-  BRANCH_ADMIN_ACTIONS, BRANCH_SETTING_KEYS, BRANCH_VALUE_SAVES, hasSeveralBranches, loadAdminBranchIds,
+  BRANCH_ADMIN_ACTIONS, BRANCH_COLORS, BRANCH_SETTING_KEYS, BRANCH_VALUE_SAVES, hasSeveralBranches, loadAdminBranchIds,
   overriddenSettings, resolvePageBranch, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
@@ -489,6 +489,7 @@ async function handleGet(event) {
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
           timezone: r.default_timezone || null,
           orderPrefix: r.order_prefix || null,
+          color: r.stripe_color || null,
         })),
         overridable: BRANCH_SETTING_KEYS,
       })
@@ -1102,6 +1103,22 @@ if (action === 'toggleUserStatus') {
       const rows = await sql`
         UPDATE branches
            SET theme_skin = ${theme?.skin ?? null}, theme_mode = ${theme?.mode ?? null}
+         WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+        RETURNING id
+      `
+      if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+      return cors(200, { ok: true })
+    }
+
+    // A branch's own colour for its records' stripes, one of the theme colours
+    // (BRANCH_COLORS), or null = its theme's (db/121). Account admins and SuperAdmins.
+    if (action === 'setBranchColor') {
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const color = body.color == null || body.color === '' ? null : String(body.color).toLowerCase()
+      if (color !== null && !BRANCH_COLORS.includes(color)) return cors(400, { error: 'invalid colour' })
+      const rows = await sql`
+        UPDATE branches SET stripe_color = ${color}
          WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
         RETURNING id
       `

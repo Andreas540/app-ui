@@ -168,7 +168,8 @@ async function getTimeEntries(event) {
         te.approved_at,
         te.notes,
         te.created_at,
-        te.updated_at
+        te.updated_at,
+        te.branch_id
       FROM time_entries te
       JOIN employees e ON e.id = te.employee_id
       LEFT JOIN users au ON au.id = te.approved_by_user_id

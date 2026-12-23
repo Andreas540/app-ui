@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { formatDate } from '../lib/time'
 import { useAuth } from '../contexts/AuthContext'
@@ -97,6 +98,7 @@ async function fetchSupplierDetail(id: string): Promise<SupplierDetail> {
 }
 
 export default function SupplierDetailPage() {
+  const stripe = useBranchStripe()
   // --- Hooks (fixed, stable order) ---
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -424,12 +426,12 @@ export default function SupplierDetailPage() {
                 <div
                   key={o.id}
                   onClick={() => setSelectedOrder({ ...o, paid_amount: paidByOrderId[o.id] || 0 })}
-                  style={{
+                  {...stripe((o as any).branch_id, undefined, {
                     borderBottom:'1px solid var(--line)',
                     paddingTop: '12px',
                     paddingBottom: '12px',
                     cursor: 'pointer'
-                  }}
+                  })}
                 >
                   {/* First row: Date + Stage icon + Order number + Status + Total */}
                   <div
@@ -570,11 +572,11 @@ export default function SupplierDetailPage() {
               return (
                 <div
                   key={p.id}
-                  style={{
+                  {...stripe((p as any).branch_id, undefined, {
                     borderBottom:'1px solid var(--line)',
                     paddingTop: '12px',
                     paddingBottom: '12px'
-                  }}
+                  })}
                 >
                   <div
                     style={{

@@ -39,7 +39,7 @@ async function getBookings(event) {
         b.booking_status, b.payment_status,
         b.total_amount, b.currency,
         b.assigned_staff_name, b.participant_count,
-        b.external_booking_id,
+        b.external_booking_id, b.branch_id,
         c.name  AS customer_name,
         s.name  AS service_name
       FROM bookings b

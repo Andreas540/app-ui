@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import BranchTag from '../components/BranchTag'
+import BranchTag, { useBranchStripe } from '../components/BranchTag'
 import { listCustomersWithOwed, type CustomerWithOwed, getAuthHeaders, saveUserListOrder, resetUserListOrder } from '../lib/api'
 import DragSortList from '../components/DragSortList'
 import { useAuth } from '../contexts/AuthContext'
@@ -17,6 +17,7 @@ function isDirectType(customerType: string | null | undefined) {
 
 export default function Customers() {
   const { t } = useTranslation()
+  const stripe = useBranchStripe()
   const { t: ti } = useTranslation('info')
   const { fmtIntMoney } = useCurrency()
   const { user } = useAuth()
@@ -376,7 +377,7 @@ export default function Customers() {
             enabled={canDrag}
             onReorder={onReorder}
             renderItem={(c) => (
-              <Link to={`/customers/${c.id}`} className="row-link" draggable={false}>
+              <Link to={`/customers/${c.id}`} {...stripe((c as any).branch_id, 'row-link')} draggable={false}>
                 <div>
                   <div style={{ fontWeight: 600 }}>{c.name}</div>
                   <div className="helper">{(ct => (ct === 'Direct' || ct === 'BLV') ? directLabel : (ct ?? '—'))((c as any).customer_type)}{' '}<BranchTag branchId={(c as any).branch_id} /></div>

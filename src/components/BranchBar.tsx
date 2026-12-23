@@ -4,11 +4,12 @@
 // not filter by branch yet says it shows all branches (BRANCH_AWARE_PATHS), so
 // the selector never claims more than the page delivers.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { applyTheme, getMode, getSkin } from '../lib/theme'
+import { branchColor } from '../lib/branchColors'
 import {
   BRANCH_AWARE_PATHS, BRANCH_VIEW_EVENT, branchesHiddenOnPage,
   getSelectedBranchIds, getViewableBranches, setSelectedBranchIds,
@@ -109,6 +110,8 @@ export default function BranchBar({ onChange }: { onChange: () => void }) {
               <div key={b.id} className="branch-bar__option-row">
                 <label className="branch-bar__option">
                   <input type="checkbox" checked={checked} disabled={onlyOne} onChange={() => toggle(b.id)} />
+                  {/* The branch's colour, as on its records' stripes (lib/branchColors.ts). */}
+                  <span className="branch-dot" style={{ ['--branch-color' as string]: branchColor(b) } as CSSProperties} />
                   <span>{b.name}</span>
                 </label>
                 <button type="button" className="branch-bar__only" onClick={() => { choose([b.id]); setOpen(false) }}>

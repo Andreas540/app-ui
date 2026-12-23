@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
@@ -83,6 +84,7 @@ function datesInRange(start: string, end: string): string[] {
 function apiBase() { return API_BASE }
 
 export default function CashManagementPage() {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { user } = useAuth()
   // A SuperAdmin impersonating a tenant user sees the page as that user: their
@@ -391,10 +393,10 @@ export default function CashManagementPage() {
         {dayTxs.map(tx => (
           <div key={tx.id}>
           <div
-            style={{
+            {...stripe((tx as any).branch_id, undefined, {
               display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-              padding: '4px 0 4px 12px', fontSize: 14,
-            }}
+              padding: '4px 10px 4px 12px', fontSize: 14,
+            })}
           >
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ color: 'var(--muted)' }}>

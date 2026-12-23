@@ -36,6 +36,18 @@ export function overriddenSettings(branchRow) {
 export const THEME_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey', 'fika', 'framayson']
 const DARK_ONLY_SKINS = new Set(['miami', 'jersey', 'framayson'])
 const LIGHT_ONLY_SKINS = new Set(['fika'])
+// The colours a branch may be given for its records' stripes (db/121): every
+// colour of THEME_PALETTES in src/lib/branchColors.ts, which keeps each branch to
+// its own theme's. Keep in step.
+export const BRANCH_COLORS = [
+  '#3b82f6', '#5a6a9a', '#aab2d5', '#e6e9ef', '#5a6a90', '#8898b8',
+  '#1a2440', '#3d6e74', '#a8956f', '#ede2cb', '#8c7a55', '#322a20',
+  '#0e9dc4', '#4a7686', '#9fc0cd', '#e6f4fa', '#7fa8b8', '#4d7382',
+  '#0c2b39', '#c1a367', '#9a8450', '#b0a68d', '#9aa690', '#f2f4ec',
+  '#7d4a48', '#f2e3cc', '#a87c45', '#bda49a', '#f5efe8', '#8e2a57',
+  '#2e2622', '#6f625a', '#b8a690', '#c9a7b2', '#c4a55a', '#8c7a4c',
+  '#5d6f8c', '#a9b4c6', '#f4f6fa',
+]
 
 /** Is skin + mode a combination the app can show? */
 export function validTheme(skin, mode) {
@@ -75,6 +87,7 @@ export async function loadViewableBranches(sql, { tenantId, userId, all = false 
     name: r.name,
     theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
     timezone: r.default_timezone || null,
+    color: r.stripe_color || null,
     // This user is that branch's admin (user_branches role 'admin'). Account
     // admins are not marked: they administer everything anyway.
     admin: r.is_admin === true,
@@ -91,6 +104,7 @@ function viewableRows(sql, { tenantId, userId, all, withFeatures }) {
     : sql`NULL::jsonb`
   return sql`
     SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode, b.default_timezone,
+           to_jsonb(b) ->> 'stripe_color' AS stripe_color, -- db/121; NULL before it runs
            ${own} AS own_features,
            EXISTS (SELECT 1 FROM user_branches ub
                     WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid

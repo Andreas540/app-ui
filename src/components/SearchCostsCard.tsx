@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from './BranchTag'
 import { getExistingCosts } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 
@@ -27,6 +28,12 @@ interface Props {
 const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 export default function SearchCostsCard({ hideHeader = false, defaultOpen = false, onEdit, refreshKey = 0 }: Props) {
+  const stripe = useBranchStripe()
+  // A month's group of one type is one branch's when all its costs are; mixed = no stripe.
+  const groupBranch = (details: Array<{ branch_id?: string | null }> | undefined) => {
+    const ids = new Set((details ?? []).map(d => d.branch_id ?? null))
+    return ids.size === 1 ? [...ids][0] : null
+  }
   const { t } = useTranslation()
   const { fmtMoney } = useCurrency()
 
@@ -184,7 +191,7 @@ export default function SearchCostsCard({ hideHeader = false, defaultOpen = fals
                       const isExp = expandedKeys.has(key)
                       const hasDet = item.details?.length > 0
                       return (
-                        <div key={idx} style={{ borderBottom: '1px solid var(--border)', paddingTop: 10, paddingBottom: 10 }}>
+                        <div key={idx} {...stripe(groupBranch(item.details as any), undefined, { borderBottom: '1px solid var(--border)', paddingTop: 10, paddingBottom: 10 })}>
                           <div onClick={() => hasDet && toggleExpanded(key)}
                             style={{ display: 'grid', gridTemplateColumns: '80px 1fr auto', gap: 8, cursor: hasDet ? 'pointer' : 'default' }}>
                             <div className="helper">{item.start_month || '—'}</div>
@@ -192,7 +199,7 @@ export default function SearchCostsCard({ hideHeader = false, defaultOpen = fals
                             <div className="helper" style={{ textAlign: 'right' }}>{fmtMoney(item.total_amount)}</div>
                           </div>
                           {isExp && item.details.map((detail, di) => (
-                            <div key={di} style={{ display: 'grid', gridTemplateColumns: detailCols, gap: 8, marginTop: 8, paddingLeft: 12, alignItems: 'center' }}>
+                            <div key={di} {...stripe(groupBranch(item.details as any) ? null : (detail as any).branch_id, undefined, { display: 'grid', gridTemplateColumns: detailCols, gap: 8, marginTop: 8, paddingLeft: 12, alignItems: 'center' })}>
                               <div />
                               <div className="helper">{detail.cost || t('costs.noDescription')}</div>
                               <div className="helper" style={{ textAlign: 'right' }}>{fmtMoney(detail.amount)}</div>
@@ -210,7 +217,7 @@ export default function SearchCostsCard({ hideHeader = false, defaultOpen = fals
                       const isExp = expandedKeys.has(key)
                       const hasDet = item.details?.length > 0
                       return (
-                        <div key={idx} style={{ borderBottom: '1px solid var(--border)', paddingTop: 10, paddingBottom: 10 }}>
+                        <div key={idx} {...stripe(groupBranch(item.details as any), undefined, { borderBottom: '1px solid var(--border)', paddingTop: 10, paddingBottom: 10 })}>
                           <div onClick={() => hasDet && toggleExpanded(key)}
                             style={{ display: 'grid', gridTemplateColumns: '80px 1fr auto', gap: 8, cursor: hasDet ? 'pointer' : 'default' }}>
                             <div className="helper">{item.month || '—'}</div>
@@ -218,7 +225,7 @@ export default function SearchCostsCard({ hideHeader = false, defaultOpen = fals
                             <div className="helper" style={{ textAlign: 'right' }}>{fmtMoney(item.total_amount)}</div>
                           </div>
                           {isExp && item.details.map((detail, di) => (
-                            <div key={di} style={{ display: 'grid', gridTemplateColumns: detailCols, gap: 8, marginTop: 8, paddingLeft: 12, alignItems: 'center' }}>
+                            <div key={di} {...stripe(groupBranch(item.details as any) ? null : (detail as any).branch_id, undefined, { display: 'grid', gridTemplateColumns: detailCols, gap: 8, marginTop: 8, paddingLeft: 12, alignItems: 'center' })}>
                               <div />
                               <div className="helper">{detail.cost || t('costs.noDescription')}</div>
                               <div className="helper" style={{ textAlign: 'right' }}>{fmtMoney(detail.amount)}</div>

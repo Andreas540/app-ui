@@ -1,6 +1,7 @@
 // src/pages/TimeApproval.tsx
 import { useEffect, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import {
@@ -67,6 +68,7 @@ function formatHoursMinutes(decimalHours: number): string {
  */
 export default function TimeApproval({ section = false, reloadSignal = 0 }: { section?: boolean; reloadSignal?: number } = {}) {
   const { t } = useTranslation()
+  const stripe = useBranchStripe()
   const [open, setOpen] = useState(false)
   const { fmtMoney } = useCurrency()
   const { timezone } = useLocale()
@@ -860,7 +862,7 @@ const stats = useMemo(() => {
                     {entries.map(entry => (
                       <div
                         key={entry.id}
-                        style={{
+                        {...stripe((entry as any).branch_id, undefined, {
                           padding: 12,
                           background: entry.approved 
                             ? 'rgba(34, 197, 94, 0.05)' 
@@ -874,7 +876,7 @@ const stats = useMemo(() => {
                           alignItems: 'center',
                           flexWrap: 'wrap',
                           gap: 12
-                        }}
+                        })}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 200 }}>
                           {!entry.approved && (
