@@ -490,6 +490,7 @@ async function handleGet(event) {
           timezone: r.default_timezone || null,
           orderPrefix: r.order_prefix || null,
           color: r.stripe_color || null,
+          employeeSuffix: r.employee_code_suffix || null,
         })),
         overridable: BRANCH_SETTING_KEYS,
       })
@@ -1241,6 +1242,22 @@ if (action === 'toggleUserStatus') {
         if (e?.code === '23505') return cors(409, { error: 'PREFIX_TAKEN' })
         throw e
       }
+    }
+
+    // A branch's ending for new employee codes (db/122): 1-5 letters or digits, or
+    // empty = none. Existing codes never change. Account admins and SuperAdmins.
+    if (action === 'setBranchEmployeeSuffix') {
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const suffix = String(body.suffix ?? '').trim().toUpperCase() || null
+      if (suffix !== null && !/^[A-Z0-9]{1,5}$/.test(suffix)) return cors(400, { error: 'SUFFIX_INVALID' })
+      const rows = await sql`
+        UPDATE branches SET employee_code_suffix = ${suffix}
+         WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+        RETURNING id, employee_code_suffix
+      `
+      if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+      return cors(200, { ok: true, employeeSuffix: rows[0].employee_code_suffix })
     }
 
     // Replace one user's branch access. [] = every branch again.

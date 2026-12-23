@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranchStripe } from '../components/BranchTag'
+import { getSingleViewedBranch, getViewableBranches } from '../lib/branchView'
 import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
@@ -649,7 +650,13 @@ export default function EmployeeManagement() {
               <input
                 type="text"
                 placeholder="Auto-generated"
-                value={employeeCode}
+                value={editingId || !employeeCode ? employeeCode : (() => {
+                  // A new employee: the account's next number plus the chosen branch's
+                  // ending (db/122), as the server will save it.
+                  const bid = branch.branchId ?? getSingleViewedBranch()?.id ?? null
+                  const sfx = bid ? getViewableBranches().find(x => x.id === bid)?.employeeSuffix : null
+                  return sfx ? `${employeeCode}-${sfx}` : employeeCode
+                })()}
                 readOnly
                 style={{ height: CONTROL_H, opacity: 0.8, cursor: 'not-allowed' }}
               />

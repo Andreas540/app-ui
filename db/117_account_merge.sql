@@ -40,7 +40,7 @@
 -- Afterwards the old account is empty except for what stays, marked merged_into, and
 -- nobody can log into it (it has no members).
 --
--- Requires db/107, db/113, db/116. Safe to re-run (creates and replaces only).
+-- Requires db/107, db/113, db/116, db/122. Safe to re-run (creates and replaces only).
 
 -- ── 1. Bookkeeping ───────────────────────────────────────────────────────────
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS merged_into uuid REFERENCES tenants(id);
@@ -223,6 +223,7 @@ DECLARE
   from_branch_ids uuid[]; into_branch_ids uuid[];
   lost bigint; extra bigint;
   v_suffix text;
+  v_suffixed_branches uuid[];
   v_report jsonb;
 BEGIN
   IF p_from = p_into THEN RAISE EXCEPTION 'choose two different accounts'; END IF;
@@ -254,9 +255,14 @@ BEGIN
                              NULLIF(trim(p_options -> 'from_prefixes' ->> (from_branch_ids[1])::text), ''),
                              NULLIF(trim((SELECT order_prefix FROM branches WHERE id = from_branch_ids[1])), ''), 'B2'));
   IF v_suffix !~ '^[A-Z0-9]{1,5}$' THEN RAISE EXCEPTION 'the code suffix must be 1-5 letters or digits'; END IF;
-  UPDATE employees e SET employee_code = e.employee_code || '-' || v_suffix
-   WHERE e.tenant_id::text = p_from::text AND e.employee_code IS NOT NULL
-     AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id::text = p_into::text AND x.employee_code = e.employee_code);
+  -- The branches whose employees got the ending keep it as their own for new
+  -- employees (db/122; Andreas, 2026-12-23). (employee_suffix_kept)
+  WITH suffixed AS (
+    UPDATE employees e SET employee_code = e.employee_code || '-' || v_suffix
+     WHERE e.tenant_id::text = p_from::text AND e.employee_code IS NOT NULL
+       AND EXISTS (SELECT 1 FROM employees x WHERE x.tenant_id::text = p_into::text AND x.employee_code = e.employee_code)
+    RETURNING e.branch_id)
+  SELECT COALESCE(array_agg(DISTINCT branch_id), '{}') INTO v_suffixed_branches FROM suffixed;
   UPDATE partners p SET name = p.name || ' (' || f.name || ')'
    WHERE p.tenant_id::text = p_from::text AND EXISTS (SELECT 1 FROM partners x WHERE x.tenant_id::text = p_into::text AND x.name = p.name);
   UPDATE suppliers s SET name = s.name || ' (' || f.name || ')'
@@ -286,6 +292,8 @@ BEGIN
       tenant_id    = p_into,
       name         = COALESCE(p_options -> 'from_names' ->> b.id::text, b.name),
       order_prefix = COALESCE(NULLIF(p_options -> 'from_prefixes' ->> b.id::text, ''), b.order_prefix),
+      employee_code_suffix = CASE WHEN b.id = ANY (v_suffixed_branches) THEN COALESCE(b.employee_code_suffix, v_suffix)
+                                  ELSE b.employee_code_suffix END,
       -- Theme is a pair too (branches_theme_chk, db/97): both or neither.
       theme_skin   = CASE WHEN b.theme_skin IS NOT NULL THEN b.theme_skin
                           WHEN (f.ui_config -> 'theme') IS DISTINCT FROM (i.ui_config -> 'theme')
@@ -466,5 +474,6 @@ $$;
 --          (SELECT count(*) FROM pg_constraint WHERE conname IN ('product_cost_history_tenant_product_fk',
 --             'time_entry_breaks_entry_fk', 'user_branches_branch_fk') AND condeferrable) AS deferrable_now,
 --          (SELECT prosrc LIKE '%code_suffix%' FROM pg_proc WHERE proname = 'account_merge') AS suffix_in_place,
---          (SELECT prosrc LIKE '%receiving_only_pinned%' FROM pg_proc WHERE proname = 'account_merge') AS receiving_users_pinned;
---   -- expect: true, 2, 5, 3, true, true
+--          (SELECT prosrc LIKE '%receiving_only_pinned%' FROM pg_proc WHERE proname = 'account_merge') AS receiving_users_pinned,
+--          (SELECT prosrc LIKE '%employee_suffix_kept%' FROM pg_proc WHERE proname = 'account_merge') AS employee_suffix_kept;
+--   -- expect: true, 2, 5, 3, true, true, true

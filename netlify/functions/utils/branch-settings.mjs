@@ -88,6 +88,7 @@ export async function loadViewableBranches(sql, { tenantId, userId, all = false 
     theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
     timezone: r.default_timezone || null,
     color: r.stripe_color || null,
+    employeeSuffix: r.employee_code_suffix || null,
     // This user is that branch's admin (user_branches role 'admin'). Account
     // admins are not marked: they administer everything anyway.
     admin: r.is_admin === true,
@@ -105,6 +106,7 @@ function viewableRows(sql, { tenantId, userId, all, withFeatures }) {
   return sql`
     SELECT b.id::text AS id, b.name, b.theme_skin, b.theme_mode, b.default_timezone,
            to_jsonb(b) ->> 'stripe_color' AS stripe_color, -- db/121; NULL before it runs
+           to_jsonb(b) ->> 'employee_code_suffix' AS employee_code_suffix, -- db/122
            ${own} AS own_features,
            EXISTS (SELECT 1 FROM user_branches ub
                     WHERE ub.tenant_id = b.tenant_id AND ub.user_id = ${userId}::uuid

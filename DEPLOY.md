@@ -174,7 +174,8 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/122_branch_employee_code_suffix.sql` — `branches.employee_code_suffix` (nullable, 1–5 capitals/digits): a branch's ending for new employee codes (EMP012-J). Fills it in for branches merged in earlier whose suffixed codes share one ending. Existing employee codes are never changed. Run step 1 (read only) first, then the file, before the code and before the db/117 re-run. Check: data_type `text`; constraint count 1; the branches listed by step 1 now carry their ending. Applied to staging 2026-12-23 (column 1).
+- `db/117_account_merge.sql` (amended 2026-12-23, second time) — a merged-in branch whose employee codes got the clash ending keeps that ending as its own (`employee_code_suffix`). Needs db/122 first. Only `account_merge()` changes. Re-run the whole file. Check: `SELECT prosrc LIKE '%employee_suffix_kept%' FROM pg_proc WHERE proname = 'account_merge'` → true. Re-run on staging 2026-12-23 (check: true).
 
 **Applied to production:**
 - Believed current through `db/121_branch_color.sql`.

@@ -22,6 +22,8 @@ export interface Branch {
   orderPrefix?: string | null
   /** Own colour for its records' stripes (db/121), null = its theme's */
   color?: string | null
+  /** Ending for new employee codes (db/122), null = none */
+  employeeSuffix?: string | null
 }
 
 // Every skin + mode the app can show, as "skin:mode" select values.
@@ -80,6 +82,8 @@ export default function TenantAdminBranchesTab() {
   const [savedTz, setSavedTz] = useState<string | null>(null)
   const [savedPrefix, setSavedPrefix] = useState<string | null>(null)
   const [savedColor, setSavedColor] = useState<string | null>(null)
+  const [savedSuffix, setSavedSuffix] = useState<string | null>(null)
+  const [suffixDraft, setSuffixDraft] = useState<Record<string, string>>({})
   const [prefixDraft, setPrefixDraft] = useState<Record<string, string>>({})
   const { verifyAuth, isSuperAdmin, user } = useAuth()
   // Adding and deleting: a SuperAdmin as themselves, as the server checks.
@@ -222,6 +226,21 @@ export default function TenantAdminBranchesTab() {
       await post({ action: 'setBranchTimezone', branch_id: b.id, timezone })
       setBranches(prev => prev.map(x => x.id === b.id ? { ...x, timezone } : x))
       setSavedTz(b.id)
+    } catch {
+      alert(t('tenantAdmin.employees.saveFailed'))
+    }
+  }
+
+  async function saveEmployeeSuffix(b: Branch) {
+    const draft = (suffixDraft[b.id] ?? b.employeeSuffix ?? '').trim().toUpperCase()
+    if (draft === (b.employeeSuffix ?? '')) return
+    try {
+      const res = await post({ action: 'setBranchEmployeeSuffix', branch_id: b.id, suffix: draft })
+      setBranches(prev => prev.map(x => x.id === b.id ? { ...x, employeeSuffix: res.employeeSuffix ?? null } : x))
+      setSuffixDraft(prev => { const n = { ...prev }; delete n[b.id]; return n })
+      setSavedSuffix(b.id)
+      // The Employees form reads the ending from the session's branch list.
+      verifyAuth()
     } catch {
       alert(t('tenantAdmin.employees.saveFailed'))
     }
@@ -436,6 +455,33 @@ export default function TenantAdminBranchesTab() {
                   />
                   <span className="helper">{t('tenantAdmin.branches.prefixExample', { order: `${p}12`, supply: p ? `S${p}3` : '3' })}</span>
                   {savedPrefix === b.id && <span className="branch-saved">{t('saved')}</span>}
+                </label>
+              )
+            })}
+          </div>
+
+          <h4 style={{ margin: '24px 0 6px' }}>{t('tenantAdmin.branches.empSuffixTitle')}</h4>
+          <p style={{ marginTop: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {t('tenantAdmin.branches.empSuffixDesc')}
+          </p>
+          <div className="branch-theme">
+            {branches.map(b => {
+              const value = suffixDraft[b.id] ?? b.employeeSuffix ?? ''
+              const sfx = value.trim().toUpperCase()
+              return (
+                <label key={b.id} className="branch-prefix__row">
+                  <span>{b.name}</span>
+                  <input
+                    className="branch-prefix__input"
+                    value={value}
+                    maxLength={5}
+                    placeholder={t('tenantAdmin.branches.prefixNone')}
+                    onChange={e => { setSavedSuffix(null); setSuffixDraft(prev => ({ ...prev, [b.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })) }}
+                    onBlur={() => saveEmployeeSuffix(b)}
+                    onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                  />
+                  <span className="helper">{t('tenantAdmin.branches.empSuffixExample', { code: sfx ? `EMP012-${sfx}` : 'EMP012' })}</span>
+                  {savedSuffix === b.id && <span className="branch-saved">{t('saved')}</span>}
                 </label>
               )
             })}
