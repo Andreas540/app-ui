@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from './BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { deliveryVisual } from '../lib/delivery'
 import { formatDate } from '../lib/time'
@@ -41,6 +42,7 @@ interface Props {
 export type DeliveryFilter = 'all' | 'delivered' | 'not_delivered'
 
 export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHeader = false, initialProductId, initialCustomerId, initialDelivery, scrollIntoView = false }: Props) {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { fmtMoney } = useCurrency()
 
@@ -296,7 +298,7 @@ export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHead
                       <tr
                         key={o.id}
                         onClick={() => openOrderModal(o)}
-                        style={{ cursor: modalLoadingId === o.id ? 'wait' : 'pointer' }}
+                        {...stripe((o as any).branch_id, undefined, { cursor: modalLoadingId === o.id ? 'wait' : 'pointer' })}
                       >
                         <td style={{ ...td, color: dv.color, fontSize: 14, textAlign: 'center' }} title={dv.label}>{dv.symbol}</td>
                         <td style={td}>{o.order_date ? formatDate(o.order_date) : '—'}</td>

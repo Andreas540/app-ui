@@ -1,6 +1,7 @@
 // src/pages/EmployeeManagement.tsx
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from '../components/BranchTag'
 import { useLocale } from '../contexts/LocaleContext'
 import { getAuthHeaders } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
@@ -52,6 +53,7 @@ function safeString(value: any): string {
 }
 
 export default function EmployeeManagement() {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { timezone } = useLocale()
   const { fmtMoney } = useCurrency()
@@ -826,12 +828,12 @@ export default function EmployeeManagement() {
             {section.employees.map(emp => (
               <div
                 key={emp.id}
-                style={{
+                {...stripe(emp.branch_id, undefined, {
                   padding: 16,
                   background: 'rgba(255,255,255,0.03)',
                   borderRadius: 8,
                   border: '1px solid var(--border)',
-                }}
+                })}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                   <div style={{ flex: 1 }}>
@@ -918,13 +920,13 @@ export default function EmployeeManagement() {
             {section.employees.map(emp => (
               <div
                 key={emp.id}
-                style={{
+                {...stripe(emp.branch_id, undefined, {
                   padding: 16,
                   background: 'rgba(255,255,255,0.02)',
                   borderRadius: 8,
                   border: '1px solid var(--border)',
                   opacity: 0.6,
-                }}
+                })}
               >
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>
                   {safeString(emp.name)}

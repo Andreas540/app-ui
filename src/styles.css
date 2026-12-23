@@ -790,9 +790,12 @@ input[type="number"]::-webkit-inner-spin-button {
 .branch-field select:disabled { opacity: 0.7; cursor: default; }
 
 /* A record's branch beside it in a list (components/BranchTag.tsx), shown only
-   while several branches are in view. Quiet: a muted outline pill. */
+   while several branches are in view. Quiet: a muted outline pill with a dot in
+   the branch's colour (--branch-color, lib/branchColors.ts). */
 .branch-tag {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   line-height: 1.4;
   padding: 0 6px;
@@ -802,6 +805,27 @@ input[type="number"]::-webkit-inner-spin-button {
   white-space: nowrap;
   vertical-align: middle;
 }
+.branch-tag::before,
+.branch-dot {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--branch-color, var(--muted));
+  flex: none;
+}
+/* The record's branch as a stripe on its right edge (useBranchStripe). Drawn
+   inside the row, so the layout does not move. */
+.branch-stripe {
+  box-shadow: inset -4px 0 0 var(--branch-color);
+}
+/* Rows whose content runs to the right edge make room for the stripe. */
+.row-link.branch-stripe { padding-right: 12px; }
+/* Table rows: the stripe goes on the last cell (a row's own shadow is not drawn
+   everywhere); !important because those cells set their padding inline. */
+tr.branch-stripe { box-shadow: none; }
+tr.branch-stripe > td:last-child { box-shadow: inset -4px 0 0 var(--branch-color); padding-right: 12px !important; }
 
 /* 3-column row that collapses to product-full-width + qty/price 2-col on mobile */
 .row-3col {
@@ -1642,6 +1666,11 @@ input.time-field--invalid { border-color: var(--color-error); }
 .branch-bar__option input { width: 18px; height: 18px; flex-shrink: 0; }
 .branch-bar__option--all { border-bottom: 1px solid var(--border); margin-bottom: 4px; padding-bottom: 8px; }
 .branch-bar__only { height: 28px; padding: 0 10px; font-size: 12px; }
+
+/* Branches → Colour: name, colour picker, save / use-theme, saved note */
+.branch-color__row { display: grid; grid-template-columns: minmax(0, 1fr) 56px auto 56px; gap: 8px; align-items: center; }
+.branch-color__row input[type="color"] { width: 56px; height: 36px; padding: 2px; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); cursor: pointer; }
+.branch-color__row button { height: 36px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
 
 /* Branches → Theme: one row per branch, name + skin/mode select */
 .branch-theme { display: grid; gap: 8px; max-width: 420px; font-size: 14px; }

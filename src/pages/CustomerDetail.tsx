@@ -21,7 +21,7 @@ import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
-import BranchTag from '../components/BranchTag'
+import BranchTag, { useBranchStripe } from '../components/BranchTag'
 import { getSelectedBranchIds } from '../lib/branchView'
 import { orderRef } from '../lib/orderRef'
 
@@ -61,6 +61,7 @@ function PlatformShareIcon({ platform }: { platform: Platform }) {
 }
 
 export default function CustomerDetailPage() {
+  const stripe = useBranchStripe()
   const { t, i18n } = useTranslation()
   const { t: ti } = useTranslation('info')
   const { hasFeature, user } = useAuth()
@@ -1345,7 +1346,7 @@ export default function CustomerDetailPage() {
               }
 
               return (
-                <div key={o.id} onClick={() => handleOrderClick(o)} style={{ borderBottom: '1px solid var(--line)', paddingTop: 12, paddingBottom: 12, cursor: 'pointer' }}>
+                <div key={o.id} onClick={() => handleOrderClick(o)} {...stripe((o as any).branch_id, undefined, { borderBottom: '1px solid var(--line)', paddingTop: 12, paddingBottom: 12, cursor: 'pointer' })}>
                   {/* Header row: date | icon | order# (or first item when order# hidden) | total */}
                   <div style={{ display: 'grid', gridTemplateColumns: `${DATE_COL}px 20px 1fr auto`, columnGap: 8, alignItems: 'center' }}>
                     <div className="helper">{formatDate((o as any).order_date)}</div>
@@ -1540,11 +1541,11 @@ export default function CustomerDetailPage() {
               return (
                 <div
                   key={p.id}
-                  style={{
+                  {...stripe((p as any).branch_id, undefined, {
                     borderBottom:'1px solid var(--line)',
                     paddingTop: '12px',
                     paddingBottom: '12px'
-                  }}
+                  })}
                 >
                   <div
                     style={{

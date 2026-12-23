@@ -166,7 +166,8 @@ async function getExistingCosts(params) {
         end_date,
         amount,
         recur_kind,
-        recur_interval
+        recur_interval,
+        branch_id
       FROM costs_recurring
       WHERE tenant_id = ${TENANT_ID}
         AND ${branchIn(sql, branchIds, 'branch_id')}
@@ -183,7 +184,8 @@ async function getExistingCosts(params) {
         cost_type,
         cost,
         cost_date,
-        amount
+        amount,
+        branch_id
       FROM costs
       WHERE tenant_id = ${TENANT_ID}
         AND ${branchIn(sql, branchIds, 'branch_id')}
@@ -233,7 +235,8 @@ async function getExistingCosts(params) {
           start_date: formatDate(row.start_date),
           end_date: formatDate(row.end_date),
           recur_kind: row.recur_kind,
-          recur_interval: row.recur_interval
+          recur_interval: row.recur_interval,
+          branch_id: row.branch_id ?? null
         })
       }
     }
@@ -260,7 +263,8 @@ async function getExistingCosts(params) {
         id: row.id,
         cost: row.cost || '',
         amount: Number(row.amount),
-        cost_date: formatDate(row.cost_date)
+        cost_date: formatDate(row.cost_date),
+        branch_id: row.branch_id ?? null
       })
     }
 

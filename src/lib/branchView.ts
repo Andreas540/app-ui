@@ -26,6 +26,8 @@ export interface ViewableBranch {
    */
   features?: string[] | null
   theme: { skin: string; mode: 'dark' | 'light' } | null
+  /** The branch's own colour ('#rrggbb', db/121), or null = its theme's (lib/branchColors.ts). */
+  color?: string | null
   /** IANA zone, or null = same as the whole business. */
   timezone?: string | null
   /** This user is the branch's admin (not set for account admins). */

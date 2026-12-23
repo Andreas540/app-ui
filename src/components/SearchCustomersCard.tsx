@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useBranchStripe } from './BranchTag'
 import { listCustomersWithOwed, type CustomerWithOwed } from '../lib/api'
 import { useCurrency } from '../lib/useCurrency'
 import { useAuth } from '../contexts/AuthContext'
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function SearchCustomersCard({ defaultOpen = false, hideHeader = false }: Props) {
+  const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { fmtIntMoney } = useCurrency()
   const { user } = useAuth()
@@ -163,7 +165,7 @@ export default function SearchCustomersCard({ defaultOpen = false, hideHeader = 
                     const ct = (c as any).customer_type
                     const typeLabel = (ct === 'Direct' || ct === 'BLV') ? directLabel : (ct ?? '—')
                     return (
-                      <tr key={c.id} style={{ cursor: 'pointer' }}>
+                      <tr key={c.id} {...stripe((c as any).branch_id, undefined, { cursor: 'pointer' })}>
                         <td style={{ padding: '6px 8px 6px 0', borderBottom: '1px solid var(--border)' }}>
                           <Link to={`/customers/${c.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600, display: 'block' }}>
                             {c.name}

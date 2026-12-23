@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/121_branch_color.sql` — `branches.stripe_color` (nullable text, `#rrggbb`), a branch's own colour for its records' stripes. Additive. The app reads it through `to_jsonb(b)`, so it works before the column exists (every branch then uses its theme's colour); saving a colour needs it. Run before or with the code, staging first. Check: `SELECT data_type FROM information_schema.columns WHERE table_name = 'branches' AND column_name = 'stripe_color'` → text; `SELECT count(*) FROM pg_constraint WHERE conname = 'branches_stripe_color_chk'` → 1. Applied to staging 2026-12-23 (data_type text).
 
 **Applied to production:**
 - Believed current through `db/120_branch_admins_to_members.sql`.

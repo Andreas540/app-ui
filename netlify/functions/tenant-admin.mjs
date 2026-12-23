@@ -489,6 +489,7 @@ async function handleGet(event) {
           theme: r.theme_skin ? { skin: r.theme_skin, mode: r.theme_mode } : null,
           timezone: r.default_timezone || null,
           orderPrefix: r.order_prefix || null,
+          color: r.stripe_color || null,
         })),
         overridable: BRANCH_SETTING_KEYS,
       })
@@ -1102,6 +1103,22 @@ if (action === 'toggleUserStatus') {
       const rows = await sql`
         UPDATE branches
            SET theme_skin = ${theme?.skin ?? null}, theme_mode = ${theme?.mode ?? null}
+         WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
+        RETURNING id
+      `
+      if (rows.length === 0) return cors(404, { error: 'Branch not found' })
+      return cors(200, { ok: true })
+    }
+
+    // A branch's own colour for its records' stripes ('#rrggbb'), or null = its
+    // theme's (db/121). Account admins and SuperAdmins.
+    if (action === 'setBranchColor') {
+      if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
+      if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
+      const color = body.color == null || body.color === '' ? null : String(body.color).toLowerCase()
+      if (color !== null && !/^#[0-9a-f]{6}$/.test(color)) return cors(400, { error: 'invalid colour' })
+      const rows = await sql`
+        UPDATE branches SET stripe_color = ${color}
          WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid
         RETURNING id
       `
