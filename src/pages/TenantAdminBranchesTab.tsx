@@ -408,6 +408,10 @@ export default function TenantAdminBranchesTab() {
         {t('tenantAdmin.branches.accessDesc')}
       </p>
 
+      {/* One branch: every user has it, so there is nothing to choose. */}
+      {branches.length < 2 ? (
+        <p className="helper" style={{ margin: 0 }}>{t('tenantAdmin.branches.accessSingle')}</p>
+      ) : (<>
       <div className="branch-access">
         <div className="branch-access__head" style={cols}>
           <span />
@@ -420,19 +424,23 @@ export default function TenantAdminBranchesTab() {
               <span key={b.id} className="helper" title={t('tenantAdmin.branches.adminAllBranches')}>
                 {t('tenantAdmin.branches.roleAccountAdmin')}
               </span>
-            ) : (
+            ) : (() => {
+              // No branch chosen at all = sees every branch; once any is chosen, blank = no access.
+              const anyChosen = branches.some(x => access[u.id]?.[x.id])
+              return (
               <select
                 key={b.id}
                 aria-label={`${u.name}: ${b.name}`}
                 value={access[u.id]?.[b.id] || ''}
                 onChange={e => setRole(u.id, b.id, e.target.value as Role)}
               >
-                <option value="">{t('tenantAdmin.branches.roleNone')}</option>
+                <option value="">{t(anyChosen ? 'tenantAdmin.branches.roleNoAccess' : 'tenantAdmin.branches.roleAll')}</option>
                 <option value="member">{t('tenantAdmin.branches.roleMember')}</option>
                 {/* Not offered (2026-12-22); shown greyed out as a reminder it can return. */}
                 <option value="admin" disabled>{t('tenantAdmin.branches.roleAdmin')}</option>
               </select>
-            ))}
+              )
+            })())}
           </div>
         ))}
       </div>
@@ -450,6 +458,7 @@ export default function TenantAdminBranchesTab() {
         </button>
         {saved && changedUsers.length === 0 && <span className="branch-saved">{t('saved')}</span>}
       </div>
+      </>)}
     </div>
   )
 }
