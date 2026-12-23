@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 import { ALL_SKINS, SKIN_LABELS, skinSupportedModes } from '../lib/theme'
-import { branchColor } from '../lib/branchColors'
+import { BRANCH_PALETTE, branchColor, paletteKey } from '../lib/branchColors'
 import { TimezoneOptions } from '../lib/timezones'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -80,8 +80,6 @@ export default function TenantAdminBranchesTab() {
   const [savedTz, setSavedTz] = useState<string | null>(null)
   const [savedPrefix, setSavedPrefix] = useState<string | null>(null)
   const [savedColor, setSavedColor] = useState<string | null>(null)
-  // Colours being picked, not yet saved (the picker reports every step of a drag).
-  const [colorDraft, setColorDraft] = useState<Record<string, string>>({})
   const [prefixDraft, setPrefixDraft] = useState<Record<string, string>>({})
   const { verifyAuth, isSuperAdmin, user } = useAuth()
   // Adding and deleting: a SuperAdmin as themselves, as the server checks.
@@ -197,7 +195,6 @@ export default function TenantAdminBranchesTab() {
     try {
       await post({ action: 'setBranchColor', branch_id: b.id, color })
       setBranches(prev => prev.map(x => x.id === b.id ? { ...x, color } : x))
-      setColorDraft(prev => { const n = { ...prev }; delete n[b.id]; return n })
       setSavedColor(b.id)
       verifyAuth()
     } catch {
@@ -380,20 +377,18 @@ export default function TenantAdminBranchesTab() {
           </p>
           <div className="branch-theme">
             {branches.map(b => {
-              const current = colorDraft[b.id] ?? branchColor(b)
-              const dirty = colorDraft[b.id] !== undefined && colorDraft[b.id] !== branchColor(b)
+              const themeHex = branchColor({ theme: b.theme, color: null })
+              const themeName = t(`tenantAdmin.branches.colors.${paletteKey(themeHex) ?? 'theme'}`)
               return (
-                <div key={b.id} className="branch-color__row">
+                <label key={b.id} className="branch-color__row">
                   <span>{b.name}</span>
-                  <input type="color" aria-label={`${b.name}: ${t('tenantAdmin.branches.colorTitle')}`} value={current}
-                    onChange={e => { setSavedColor(null); setColorDraft(prev => ({ ...prev, [b.id]: e.target.value })) }} />
-                  {dirty
-                    ? <button type="button" className="primary" onClick={() => saveColor(b, colorDraft[b.id])}>{t('save')}</button>
-                    : b.color
-                      ? <button type="button" onClick={() => saveColor(b, null)}>{t('tenantAdmin.branches.colorUseTheme')}</button>
-                      : <span className="helper">{t('tenantAdmin.branches.colorFromTheme')}</span>}
+                  <span className="branch-dot branch-color__swatch" style={{ ['--branch-color' as string]: branchColor(b) } as CSSProperties} />
+                  <select value={b.color ?? ''} onChange={e => { setSavedColor(null); saveColor(b, e.target.value || null) }}>
+                    <option value="">{t('tenantAdmin.branches.colorFromTheme', { name: themeName })}</option>
+                    {BRANCH_PALETTE.map(c => <option key={c.key} value={c.hex}>{t(`tenantAdmin.branches.colors.${c.key}`)}</option>)}
+                  </select>
                   {savedColor === b.id && <span className="branch-saved">{t('saved')}</span>}
-                </div>
+                </label>
               )
             })}
           </div>

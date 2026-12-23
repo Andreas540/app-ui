@@ -36,6 +36,9 @@ export function overriddenSettings(branchRow) {
 export const THEME_SKINS = ['default', 'vintage', 'pool', 'miami', 'jersey', 'fika', 'framayson']
 const DARK_ONLY_SKINS = new Set(['miami', 'jersey', 'framayson'])
 const LIGHT_ONLY_SKINS = new Set(['fika'])
+// The colours a branch may be given for its records' stripes (db/121), each from a
+// theme. Keep in step with BRANCH_PALETTE in src/lib/branchColors.ts.
+export const BRANCH_COLORS = ['#3b82f6', '#0e9dc4', '#6a9e70', '#c1a367', '#f2e3cc', '#b0848c', '#a3285f']
 
 /** Is skin + mode a combination the app can show? */
 export function validTheme(skin, mode) {

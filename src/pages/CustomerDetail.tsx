@@ -21,7 +21,7 @@ import type { PrintOptions, PrintSettings } from '../lib/printManager'
 import { monthStartYMD, monthEndYMD, addMonthsYMD } from '../lib/time'
 import { useAppRefresh } from '../lib/appRefresh'
 import { API_BASE } from '../lib/apiBase'
-import BranchTag, { useBranchStripe } from '../components/BranchTag'
+import { useBranchStripe } from '../components/BranchTag'
 import { getSelectedBranchIds } from '../lib/branchView'
 import { orderRef } from '../lib/orderRef'
 
@@ -1354,7 +1354,6 @@ export default function CustomerDetailPage() {
                     {showOrderNumber
                       ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                           <span className="helper" style={{ whiteSpace: 'nowrap' }}>#{orderRef((o as any))}</span>
-                          <BranchTag branchId={(o as any).branch_id} />
                           {(o as any).return_count > 0 && (() => {
                             const totalQtyReturned = Number((o as any).total_qty_returned) || 0
                             const totalQty = Number((o as any).total_qty) || 1
@@ -1366,7 +1365,6 @@ export default function CustomerDetailPage() {
                           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--panel)'}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                           style={{ cursor: 'pointer', lineHeight: '1.4' }}>
-                          <BranchTag branchId={(o as any).branch_id} />{' '}
                           {items.length > 0 ? itemLine(items[0]) : t('customerDetail.orderLines', { count: 0 })}
                           {(o as any).return_count > 0 && (() => {
                             const totalQtyReturned = Number((o as any).total_qty_returned) || 0
@@ -1579,7 +1577,6 @@ export default function CustomerDetailPage() {
                       style={{ cursor: 'pointer', lineHeight: '1.4' }}
                     >
                       {tPaymentType((p as any).payment_type, t)}{!showOrderNumber && (p as any).order_no ? ` · #${orderRef((p as any))}` : ''}
-                      {' '}<BranchTag branchId={(p as any).branch_id} />
                     </div>
 
                     {/* AMOUNT with conditional sign, 2 decimals */}

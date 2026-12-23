@@ -2,7 +2,7 @@
 import jwt from 'jsonwebtoken'
 import { normalizeBreakConfig } from './utils/break-config.mjs'
 import {
-  BRANCH_ADMIN_ACTIONS, BRANCH_SETTING_KEYS, BRANCH_VALUE_SAVES, hasSeveralBranches, loadAdminBranchIds,
+  BRANCH_ADMIN_ACTIONS, BRANCH_COLORS, BRANCH_SETTING_KEYS, BRANCH_VALUE_SAVES, hasSeveralBranches, loadAdminBranchIds,
   overriddenSettings, resolvePageBranch, validTheme, validTimezone,
 } from './utils/branch-settings.mjs'
 import { syncOrderStock } from './utils/order-stock.mjs'
@@ -1110,13 +1110,13 @@ if (action === 'toggleUserStatus') {
       return cors(200, { ok: true })
     }
 
-    // A branch's own colour for its records' stripes ('#rrggbb'), or null = its
-    // theme's (db/121). Account admins and SuperAdmins.
+    // A branch's own colour for its records' stripes, one of the theme colours
+    // (BRANCH_COLORS), or null = its theme's (db/121). Account admins and SuperAdmins.
     if (action === 'setBranchColor') {
       if (!isSuperAdmin && !isTenantAdmin) return cors(403, { error: 'Account admin access required' })
       if (!body.branch_id) return cors(400, { error: 'branch_id is required' })
       const color = body.color == null || body.color === '' ? null : String(body.color).toLowerCase()
-      if (color !== null && !/^#[0-9a-f]{6}$/.test(color)) return cors(400, { error: 'invalid colour' })
+      if (color !== null && !BRANCH_COLORS.includes(color)) return cors(400, { error: 'invalid colour' })
       const rows = await sql`
         UPDATE branches SET stripe_color = ${color}
          WHERE id = ${body.branch_id}::uuid AND tenant_id = ${tenantId}::uuid

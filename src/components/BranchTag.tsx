@@ -30,7 +30,7 @@ type StripeProps = { className?: string; style?: CSSProperties }
 /**
  * Props for a list row: `<div {...stripe(row.branch_id)}>`, or merge with the row's
  * own with stripe(id, 'row-class', { ...ownStyle }). A row passing its own style
- * also gets 12px of right padding, so content at its right edge clears the stripe
+ * also gets 10px of right padding, so content at its right edge clears the stripe
  * (its own paddingRight wins). Nothing is added while one branch is in view, or for
  * a record without a known branch.
  */
@@ -41,7 +41,7 @@ export function useBranchStripe(): (branchId?: string | null, className?: string
     if (!b) return { className, style }
     return {
       className: className ? `${className} branch-stripe` : 'branch-stripe',
-      style: { ...(style ? { paddingRight: 12 } : {}), ...style, ['--branch-color' as string]: branchColor(b) } as CSSProperties,
+      style: { ...(style ? { paddingRight: 10 } : {}), ...style, ['--branch-color' as string]: branchColor(b) } as CSSProperties,
     }
   }
 }
