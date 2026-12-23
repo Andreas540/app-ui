@@ -392,6 +392,15 @@ export default function Settings() {
                 Jersey
               </button>
             )}
+            {selectableSkins.includes('fika') && (
+              <button
+                onClick={() => setSkin('fika')}
+                className={skin === 'fika' ? 'primary' : ''}
+                style={{ flex: 1 }}
+              >
+                Fika&amp;Wine
+              </button>
+            )}
           </div>
         )}
       </div>

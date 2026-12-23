@@ -343,6 +343,51 @@ html[data-theme="jersey-dark"] {
   --shadow-md:         0 4px 12px rgba(0,0,0,0.40);
 }
 
+/* ── Fika&Wine light (Cream, Espresso & Wine) ─────────── */
+html[data-theme="fika-light"] {
+  --brand-blue:        #4e3a2c;
+  --brand-blue-hover:  #3f2f24;
+  --brand-blue-active: #31241b;
+  /* Espresso buttons carry the cream page colour as their label, as on the site. */
+  --brand-contrast:    #f7f4ee;
+  --primary:           #4e3a2c;
+  /* Links and highlights take the wine of the logo. */
+  --accent:            #9b2c5e;
+  --danger:            #b3412f;
+  --color-success:     #5f7f45;
+  --color-warning:     #b07a1c;
+  --color-error:       #b3412f;
+  --color-info:        #9b2c5e;
+  --color-neutral:     #8a7d72;
+  /* Layout */
+  --bg:            #f7f4ee;
+  --panel:         #fdfbf7;
+  --card:          #fdfbf7;
+  --line:          #e6ded2;
+  --border:        #d8ccbc;
+  --input-border:  #c8b8a4;
+  --separator:     #b8a690;
+  --text:          #2e2622;
+  --text-secondary:#6f625a;
+  --muted:         #6f625a;
+  --input-bg:      #ffffff;
+  --btn-bg:        #ece4d8;
+  --nav-active:    #e8dccb;
+  --shadow:        0 1px 3px rgba(46,38,34,0.08);
+  --invoiced-row-bg: rgba(155,44,94,0.08);
+  /* Semantic state backgrounds */
+  --color-success-bg:  rgba(95,127,69,0.14);
+  --color-warning-bg:  rgba(176,122,28,0.14);
+  --color-error-bg:    rgba(179,65,47,0.12);
+  --color-info-bg:     rgba(155,44,94,0.10);
+  --color-neutral-bg:  rgba(138,125,114,0.14);
+  /* Overlays & surfaces */
+  --backdrop:          rgba(46,38,34,0.42);
+  --surface-subtle:    rgba(78,58,44,0.04);
+  --shadow-sm:         0 1px 3px rgba(46,38,34,0.10);
+  --shadow-md:         0 4px 12px rgba(46,38,34,0.15);
+}
+
 /* ===================== Base Reset ===================== */
 * { box-sizing: border-box; }
 
@@ -995,11 +1040,13 @@ button.primary:focus-visible,
 .bizwiz-logo-dark  { display: block; }
 .bizwiz-logo-light { display: none;  }
 html[data-theme="light"] .bizwiz-logo-dark,
-html[data-theme="vintage-light"] .bizwiz-logo-dark {
+html[data-theme="vintage-light"] .bizwiz-logo-dark,
+html[data-theme="fika-light"] .bizwiz-logo-dark {
   display: none;
 }
 html[data-theme="light"] .bizwiz-logo-light,
-html[data-theme="vintage-light"] .bizwiz-logo-light {
+html[data-theme="vintage-light"] .bizwiz-logo-light,
+html[data-theme="fika-light"] .bizwiz-logo-light {
   display: block;
 }
 

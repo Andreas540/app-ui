@@ -3147,7 +3147,7 @@ const available = max - used
                     disabled={!specialThemeOverrideSkin || skinSupportedModes(specialThemeOverrideSkin).length <= 1}
                     style={{ width: '100%', height: CONTROL_H }}
                   >
-                    <option value="dark">Dark</option>
+                    <option value="dark" disabled={!!specialThemeOverrideSkin && !skinSupportedModes(specialThemeOverrideSkin).includes('dark')}>Dark</option>
                     <option value="light" disabled={!!specialThemeOverrideSkin && !skinSupportedModes(specialThemeOverrideSkin).includes('light')}>Light</option>
                   </select>
                 </div>
