@@ -260,6 +260,18 @@ export default function SuperAdminMergeTab() {
               {!(fromPrefixes[b.id] ?? '').trim() && <span className="merge-tab__bad">no prefix: its orders show plain numbers</span>}
             </div>
           ))}
+          {/* What each merged-in branch keeps as its own (where it differs from the receiving account). */}
+          {p.from_branches.map((b: Branch) => {
+            const kept: string[] = p.carried?.[b.id] ?? []
+            const name = (fromNames[b.id] ?? '').trim() || b.name
+            return (
+              <p key={`kept-${b.id}`} className="helper" style={{ margin: 0 }}>
+                {kept.length
+                  ? `${name} keeps its own ${kept.join('; ')}. Everything else follows ${p.into.name}.`
+                  : `${name} follows ${p.into.name}'s theme, time zone, breaks and sorts (they are the same).`}
+              </p>
+            )
+          })}
           {p.into_branches.map((b: Branch) => (
             <div key={b.id} className="merge-tab__branch">
               <span>Receiving branch</span>
