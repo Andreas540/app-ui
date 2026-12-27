@@ -1132,6 +1132,7 @@
     "saveOrder": "Guardar pedido",
     "orderStatus": "Estado del Pedido",
     "deliveryDate": "Fecha de entrega",
+    "shippingDate": "Fecha de envío",
     "inCustomsDate": "Fecha en aduana",
     "receivedDate": "Fecha de recepción",
     "orderDate": "Fecha del pedido",

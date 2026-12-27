@@ -1247,6 +1247,11 @@ html[data-theme="fika-light"] .bizwiz-logo-light {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* Status checkbox + its date (Edit supply order): the checkbox sits level with the
+   date field, not with the field's label above it. */
+.status-date-row { align-items: end; }
+.status-date-row__check { display: flex; align-items: center; gap: 6px; height: var(--control-h); margin: 0; }
+
 /* ===================== Recharts Customization ===================== */
 /* Remove recharts focus outline */
 .recharts-surface:focus {
