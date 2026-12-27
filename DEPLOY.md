@@ -174,11 +174,10 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/123_search_with_every_account.sql` — adds 'search' to every account's page list (Search is its own module now, with every account). Users' own page lists unchanged. Run step 1 (read only), then the file, before or with the code. Check: count of accounts without it → 0. Merged-away accounts are skipped. Applied to staging 2026-12-27 (0).
 
 **Applied to production:**
-- Believed current through `db/123_search_with_every_account.sql`.
-- `db/123_search_with_every_account.sql` — adds 'search' to every account's page list (Search is its own module now, with every account). Users' own page lists unchanged. Run step 1 (read only), then the file, before or with the code. Check: count of accounts without it → 0. Merged-away accounts are skipped. Applied to staging 2026-12-27 (0). Applied to production 2026-12-27 (0).
+- Believed current through `db/122_branch_employee_code_suffix.sql`.
 - `db/122_branch_employee_code_suffix.sql` — `branches.employee_code_suffix` (nullable, 1–5 capitals/digits): a branch's ending for new employee codes (EMP012-J). Fills it in for branches merged in earlier whose suffixed codes share one ending. Existing employee codes are never changed. Run step 1 (read only) first, then the file, before the code and before the db/117 re-run. Check: data_type `text`; constraint count 1; the branches listed by step 1 now carry their ending. Applied to staging 2026-12-23 (column 1). Applied to production 2026-12-23 (1, true).
 - `db/117_account_merge.sql` (amended 2026-12-23, second time) — a merged-in branch whose employee codes got the clash ending keeps that ending as its own (`employee_code_suffix`). Needs db/122 first. Only `account_merge()` changes. Re-run the whole file. Check: `SELECT prosrc LIKE '%employee_suffix_kept%' FROM pg_proc WHERE proname = 'account_merge'` → true. Re-run on staging 2026-12-23 (check: true). Re-run on production 2026-12-23 (check: true).
 - `db/121_branch_color.sql` — `branches.stripe_color` (nullable text, `#rrggbb`), a branch's own colour for its records' stripes. Additive. The app reads it through `to_jsonb(b)`, so it works before the column exists (every branch then uses its theme's colour); saving a colour needs it. Run before or with the code, staging first. Check: `SELECT data_type FROM information_schema.columns WHERE table_name = 'branches' AND column_name = 'stripe_color'` → text; `SELECT count(*) FROM pg_constraint WHERE conname = 'branches_stripe_color_chk'` → 1. Applied to staging 2026-12-23 (data_type text). Applied to production 2026-12-23 (text, 1).
