@@ -1,6 +1,7 @@
 // src/pages/TenantAdminUISettingsTab.tsx
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ORDER_FORM_FIELDS, ORDER_FORM_PAGE_ID, orderFormFieldDefaults } from '../lib/orderFormFields'
 import {
   getAuthHeaders,
   PAYMENT_TYPES, PAYMENT_TYPES_COP, PAYMENT_TYPES_SEK,
@@ -220,6 +221,8 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
       ? { product_category: true, product_subcategory: true, input_goods: true }
       : pageId === 'supply-chain'
       ? { demand: true, recentDeliveries: true, production: true, notDelivered: true, warehouse: true, inCustoms: true, inTransit: true, orderedFromSuppliers: true }
+      : pageId === ORDER_FORM_PAGE_ID
+      ? orderFormFieldDefaults()
       : { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true, input_goods: true }
     const btFields: Record<string, boolean> = (user as any)?.businessTypeConfig?.pages?.[pageId]?.fields ?? {}
     return { ...appDefaults, ...btFields }
@@ -241,7 +244,7 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
       const tenantSvcFields = cfg.pages?.['edit-service']?.fields ?? {}
       setPageFieldConfigService({ ...btSvc, ...tenantSvcFields })
       setPagePreviewTab('product')
-    } else if (pageId !== 'supply-chain') {
+    } else if (pageId !== 'supply-chain' && pageId !== ORDER_FORM_PAGE_ID) {
       const effective = { ...btEffective, ...tenantFields }
       setPagePreviewTab(effective.show_product_tab !== false ? 'product' : 'service')
     }
@@ -639,6 +642,7 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
           { id: 'new-product', label: t('products', { ns: 'navigation' }) },
           { id: 'edit-product', label: `${t('products.editProductTitle')} / Service` },
           { id: 'supply-chain', label: 'Supply Chain Overview' },
+          { id: ORDER_FORM_PAGE_ID, label: 'New / Edit order' },
         ] as const).map(page => (
           <div key={page.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', border: '1px solid var(--line)', borderRadius: 8, marginBottom: 8 }}>
             <div>
@@ -663,7 +667,7 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
               <div>
                 <div style={{ fontWeight: 700, fontSize: 16 }}>Page config</div>
                 <div className="helper" style={{ marginTop: 2 }}>
-                  {pageOverlay.pageId === 'new-product' ? t('products', { ns: 'navigation' }) : pageOverlay.pageId === 'supply-chain' ? 'Supply Chain Overview' : `${t('products.editProductTitle')} / Service`}
+                  {pageOverlay.pageId === 'new-product' ? t('products', { ns: 'navigation' }) : pageOverlay.pageId === 'supply-chain' ? 'Supply Chain Overview' : pageOverlay.pageId === ORDER_FORM_PAGE_ID ? 'New / Edit order' : `${t('products.editProductTitle')} / Service`}
                 </div>
               </div>
               <button onClick={() => setPageOverlay(null)} style={{ height: 30, padding: '0 12px', fontSize: 12 }}>Close</button>
@@ -671,7 +675,27 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
 
             {/* Preview */}
             <div style={{ background: 'var(--bg, #f9fafb)', borderRadius: 8, padding: 16, border: '1px solid var(--line)' }}>
-              {pageOverlay.pageId === 'supply-chain' ? (
+              {pageOverlay.pageId === ORDER_FORM_PAGE_ID ? (
+                <div>
+                  <div className="helper" style={{ marginBottom: 8 }}>Applies to both New order and Edit order. {t('orders.priceLastTime')} is on New order only.</div>
+                  {ORDER_FORM_FIELDS.map(({ key, labelKey }) => {
+                    const shown = pageFieldConfig[key] !== false
+                    return (
+                      <div key={key} style={{ position: 'relative', opacity: shown ? 1 : 0.35, marginBottom: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', padding: '8px 50px 8px 10px', border: `1px solid ${shown ? 'var(--color-success, #22c55e)' : 'var(--line)'}`, borderRadius: 6, fontSize: 13 }}>
+                          {t(labelKey)}
+                        </div>
+                        <button
+                          onClick={() => setPageFieldConfig(prev => ({ ...prev, [key]: !shown }))}
+                          style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', right: 8, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}
+                        >
+                          {shown ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : pageOverlay.pageId === 'supply-chain' ? (
                 <div>
                   {([
                     { key: 'demand', label: 'Demand' },

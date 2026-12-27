@@ -660,7 +660,7 @@
     "coverageExpired": "Gick ut för {{days}} dagar sedan (baserat på orderdatum)",
     "stockRemoved": "Ta bort från lager",
     "stockRemovedStatus": "Borttagen från lager",
-    "dueDate": "Leverans senast"
+    "dueDate": "Leverans senast (valfritt)"
   },
   "warehouse": {
     "title": "Justera inventarie",
