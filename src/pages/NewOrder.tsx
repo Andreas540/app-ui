@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { orderFormShown } from '../lib/orderFormFields'
 import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Person, type Product, getAuthHeaders } from '../lib/api'
 import { BranchField, useBranchChoice } from '../components/BranchField'
@@ -56,6 +57,8 @@ export default function NewOrder() {
   const location = useLocation()
   const { parseAmount, fmtMoney, fmtInput, fmtPct } = useCurrency()
   const { user } = useAuth()
+  // Fields the account hides (Page configurations: New / Edit order).
+  const shownField = orderFormShown(user?.tenantId)
   // Tenant Admin → Inventory: lines may be ticked "removed from inventory" before delivery.
   const earlyRemoval = isEarlyRemovalEnabled(user)
   const config = getTenantConfig(user?.tenantId)
@@ -687,7 +690,7 @@ export default function NewOrder() {
                   style={{ height: CONTROL_H, color: isMinusOnly ? 'var(--text-secondary)' : undefined, opacity: isMinusOnly ? 0.6 : undefined }}
                 />
               </div>
-              <div>
+              {shownField.price_last_time && <div>
                 <label>{t('orders.priceLastTime')}</label>
                 <input
                   type="text"
@@ -695,7 +698,7 @@ export default function NewOrder() {
                   readOnly
                   style={{ height: CONTROL_H, opacity: 0.6 }}
                 />
-              </div>
+              </div>}
             </div>
 
             {isCoverage && (coveredLines.length > 0 || prevCoverableItems.length > 0) && (
@@ -737,7 +740,7 @@ export default function NewOrder() {
               </div>
             )}
 
-            {!isCoverage && !l.unit_id && (
+            {!isCoverage && !l.unit_id && shownField.unit_identifier && (
               <div style={{ marginTop: 8 }}>
                 <label>{t('orders.unitIdentifier')}</label>
                 <input
@@ -779,10 +782,10 @@ export default function NewOrder() {
             style={{ height: CONTROL_H, opacity: 0.9, color: Number.isFinite(totalOrderValue) && totalOrderValue < 0 ? 'var(--color-error)' : undefined }}
           />
         </div>
-        <div>
+        {shownField.due_date && <div>
           <label>{t('orders.dueDate')}</label>
           <DateInput value={dueDate} onChange={setDueDate} style={{ height: CONTROL_H }} />
-        </div>
+        </div>}
       </div>
 
       {/* Fully delivered | Delivery date (when delivered) */}

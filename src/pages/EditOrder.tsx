@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { orderFormShown } from '../lib/orderFormFields'
 import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Person, type Product, type CardToken, getAuthHeaders } from '../lib/api'
 import { buildGroupOptions, optLabel } from '../lib/productOptions'
@@ -25,6 +26,8 @@ export default function EditOrder() {
   const { timezone } = useLocale()
   const { parseAmount, fmtInput, fmtMoney, fmtPct } = useCurrency()
   const { user } = useAuth()
+  // Fields the account hides (Page configurations: New / Edit order).
+  const shownField = orderFormShown(user?.tenantId)
   // Tenant Admin → Inventory: lines may be ticked "removed from inventory" before delivery.
   const earlyRemoval = isEarlyRemovalEnabled(user)
   const config = getTenantConfig(user?.tenantId)
@@ -646,7 +649,7 @@ export default function EditOrder() {
                 />
               </div>
             )}
-            {!isCoverage && !hasUnit && (
+            {!isCoverage && !hasUnit && shownField.unit_identifier && (
               <div style={{ marginTop: 8 }}>
                 <label>{t('orders.unitIdentifier')}</label>
                 <input
@@ -684,10 +687,10 @@ export default function EditOrder() {
             style={{ height: CONTROL_H, opacity: 0.9 }}
           />
         </div>
-        <div>
+        {shownField.due_date && <div>
           <label>{t('orders.dueDate')}</label>
           <DateInput value={dueDate} onChange={setDueDate} style={{ height: CONTROL_H }} />
-        </div>
+        </div>}
       </div>
 
       {/* Fully delivered | Delivery date (when delivered) */}

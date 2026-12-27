@@ -3,6 +3,7 @@ import SuperAdminMergeTab from './SuperAdminMergeTab'
 import { useEffect, useState } from 'react'
 import { TimezoneOptions } from '../lib/timezones'
 import { useTranslation } from 'react-i18next'
+import { ORDER_FORM_FIELDS, ORDER_FORM_PAGE_ID, orderFormFieldDefaults } from '../lib/orderFormFields'
 import { useNavigate } from 'react-router-dom'
 import { getAuthHeaders } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
@@ -1705,6 +1706,7 @@ async function handleSaveStripeCustomerId() {
                           { id: 'new-product', label: t('products', { ns: 'navigation' }), file: 'NewProduct.tsx', route: '/products/new' },
                           { id: 'edit-product', label: `${t('products.editProductTitle')} / Service`, file: 'EditProduct.tsx', route: '/products/edit' },
                           { id: 'supply-chain', label: 'Supply Chain Overview', file: 'SupplyChainOverview.tsx', route: '/supply-chain' },
+                          { id: ORDER_FORM_PAGE_ID, label: 'New / Edit order', file: 'NewOrder.tsx, EditOrder.tsx', route: '/orders/new' },
                         ].map(page => (
                           <div key={page.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, marginBottom: 6 }}>
                             <div>
@@ -1717,6 +1719,8 @@ async function handleSaveStripeCustomerId() {
                                   ? { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true, input_goods: true, show_product_tab: true, show_service_tab: true }
                                   : page.id === 'supply-chain'
                                   ? { demand: true, recentDeliveries: true, production: true, notDelivered: true, warehouse: true, inCustoms: true, inTransit: true, orderedFromSuppliers: true }
+                                  : page.id === ORDER_FORM_PAGE_ID
+                                  ? orderFormFieldDefaults()
                                   : { product_category: true, product_subcategory: true, sku: true, variant: true, variant_2: true, unit_tracking: true, input_goods: true }
                                 const merged = { ...baseDefaults, ...existing }
                                 setBtFieldConfig(merged)
@@ -1724,7 +1728,7 @@ async function handleSaveStripeCustomerId() {
                                   const svcExisting = (bt.config_defaults as any)?.pages?.['edit-service']?.fields ?? {}
                                   setBtFieldConfigService({ product_category: true, product_subcategory: true, ...svcExisting })
                                   setBtPreviewTab('product')
-                                } else if (page.id !== 'supply-chain') {
+                                } else if (page.id !== 'supply-chain' && page.id !== ORDER_FORM_PAGE_ID) {
                                   setBtPreviewTab(merged.show_product_tab !== false ? 'product' : 'service')
                                 }
                                 setBtLabelProductCost((bt.config_defaults as any)?.labels?.productCostPerUnit ?? '')
@@ -1955,14 +1959,34 @@ async function handleSaveStripeCustomerId() {
                   {businessTypes.find(bt => bt.id === btPageConfig.btId)?.label} · Page config
                 </div>
                 <div className="helper" style={{ marginTop: 2 }}>
-                  {btPageConfig.pageId === 'new-product' ? t('products', { ns: 'navigation' }) : btPageConfig.pageId === 'edit-product' ? `${t('products.editProductTitle')} / Service` : 'Supply Chain Overview'}
+                  {btPageConfig.pageId === 'new-product' ? t('products', { ns: 'navigation' }) : btPageConfig.pageId === 'edit-product' ? `${t('products.editProductTitle')} / Service` : btPageConfig.pageId === ORDER_FORM_PAGE_ID ? 'New / Edit order' : 'Supply Chain Overview'}
                 </div>
               </div>
               <button onClick={() => setBtPageConfig(null)} style={{ height: 30, padding: '0 12px', fontSize: 12 }}>Close</button>
             </div>
             {/* Preview */}
             <div style={{ background: 'var(--bg, #f9fafb)', borderRadius: 8, padding: 16, border: '1px solid var(--border)' }}>
-              {btPageConfig.pageId === 'supply-chain' ? (
+              {btPageConfig.pageId === ORDER_FORM_PAGE_ID ? (
+                <div>
+                  <div className="helper" style={{ marginBottom: 8 }}>Applies to both New order and Edit order. {t('orders.priceLastTime')} is on New order only.</div>
+                  {ORDER_FORM_FIELDS.map(({ key, labelKey }) => {
+                    const shown = btFieldConfig[key] !== false
+                    return (
+                      <div key={key} style={{ position: 'relative', opacity: shown ? 1 : 0.35, marginBottom: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', padding: '8px 50px 8px 10px', border: `1px solid ${shown ? 'var(--color-success, #22c55e)' : 'var(--border)'}`, borderRadius: 6, fontSize: 13 }}>
+                          {t(labelKey)}
+                        </div>
+                        <button
+                          onClick={() => setBtFieldConfig(prev => ({ ...prev, [key]: !shown }))}
+                          style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', right: 8, height: 20, padding: '0 6px', fontSize: 10, borderRadius: 4 }}
+                        >
+                          {shown ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : btPageConfig.pageId === 'supply-chain' ? (
                 <div>
                   {([
                     { key: 'demand', label: 'Demand' },
