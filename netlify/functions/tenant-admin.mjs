@@ -677,13 +677,28 @@ async function handlePost(event) {
       const { modules } = body
 
       // Update user's features and modules in tenant_memberships
-      await sql`
-        UPDATE tenant_memberships
-        SET features = ${JSON.stringify(features)}::jsonb,
-            modules = ${modules ? JSON.stringify(modules) : null}::jsonb
-        WHERE user_id = ${targetUserId}
-          AND tenant_id = ${tenantId}
-      `
+      // A page taken away for the whole account goes from every branch of theirs
+      // too (Andreas, 2026-12-27): a branch's own pages never exceed the person's
+      // account pages. Branches without their own list follow the account anyway.
+      // Adding a page here does not add it to branches with their own list.
+      const keep = features.map(String)
+      await sql.transaction([
+        sql`
+          UPDATE tenant_memberships
+          SET features = ${JSON.stringify(features)}::jsonb,
+              modules = ${modules ? JSON.stringify(modules) : null}::jsonb
+          WHERE user_id = ${targetUserId}
+            AND tenant_id = ${tenantId}
+        `,
+        sql`
+          UPDATE user_branches ub
+             SET features = (SELECT COALESCE(jsonb_agg(f), '[]'::jsonb)
+                               FROM jsonb_array_elements_text(ub.features) f
+                              WHERE f = ANY(${keep}::text[]))
+           WHERE ub.tenant_id = ${tenantId}::uuid AND ub.user_id = ${targetUserId}::uuid
+             AND jsonb_typeof(ub.features) = 'array'
+        `,
+      ])
 
       return cors(200, { success: true })
     }
@@ -1331,9 +1346,13 @@ if (action === 'toggleUserStatus') {
       if (features !== null && !Array.isArray(features)) return cors(400, { error: 'features must be an array or null' })
       const [t] = await sql`SELECT features FROM tenants WHERE id = ${tenantId}::uuid`
       const accountList = Array.isArray(t?.features) ? t.features : []
-      // Never Account Admin (it follows the role), never a page the account lacks.
+      // Never Account Admin (it follows the role), never a page the account lacks,
+      // and never more than the person's own account pages (a branch narrows them).
+      const [m] = await sql`SELECT features FROM tenant_memberships WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid`
+      const personList = Array.isArray(m?.features) ? m.features : null
       const clean = features === null ? null
-        : [...new Set(features.map(String))].filter(f => accountList.includes(f) && f !== 'tenant-admin')
+        : [...new Set(features.map(String))].filter(f => accountList.includes(f) && f !== 'tenant-admin'
+            && (personList === null || personList.includes(f)))
       const rows = await sql`
         UPDATE user_branches SET features = ${clean === null ? null : JSON.stringify(clean)}::jsonb
          WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user_id}::uuid AND branch_id = ${branch_id}::uuid
