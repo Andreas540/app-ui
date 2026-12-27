@@ -111,28 +111,41 @@ function barGeometry(
 }
 
 function axisMarks(viewFrom: number, viewTo: number): { day: number; label: string }[] {
+  // Days are whole UTC days (toDay), so marks are built and printed in UTC: read in
+  // local time a mark landed on the day before west of Greenwich.
   const span = viewTo - viewFrom
-  let stepDays: number
-  let fmt: Intl.DateTimeFormatOptions
-  if (span <= 21)       { stepDays = 1;   fmt = { month: 'short', day: 'numeric' } }
-  else if (span <= 90)  { stepDays = 7;   fmt = { month: 'short', day: 'numeric' } }
-  else if (span <= 365) { stepDays = 30;  fmt = { month: 'short', year: '2-digit' } }
-  else                  { stepDays = 91;  fmt = { month: 'short', year: 'numeric' } }
-
+  const DAY = 86400000
+  const label = (d: number, fmt: Intl.DateTimeFormatOptions) =>
+    new Date(d * DAY).toLocaleDateString(undefined, { ...fmt, timeZone: 'UTC' })
   const marks: { day: number; label: string }[] = []
-  // Start at first aligned step after viewFrom
-  let d = viewFrom
-  if (stepDays >= 7) {
-    // align to Monday or 1st of month
-    const date = new Date(d * 86400000)
-    if (stepDays >= 30) { date.setDate(1) }
-    else { const dow = date.getDay(); date.setDate(date.getDate() - dow + 1) }
-    d = Math.floor(date.getTime() / 86400000)
-    if (d < viewFrom) d += stepDays
+
+  if (span <= 90) {
+    // Days, or weeks starting Monday
+    const step = span <= 21 ? 1 : 7
+    const fmt: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
+    let d = viewFrom
+    if (step === 7) {
+      const dow = new Date(d * DAY).getUTCDay()           // 0 = Sunday
+      d -= (dow + 6) % 7                                    // back to Monday
+      if (d < viewFrom) d += 7
+    }
+    for (; d <= viewTo; d += step) marks.push({ day: d, label: label(d, fmt) })
+    return marks
   }
-  while (d <= viewTo) {
-    marks.push({ day: d, label: new Date(d * 86400000).toLocaleDateString(undefined, fmt) })
-    d += stepDays
+
+  // The 1st of each month (or of every third month): real calendar months. Stepping
+  // 30 days from the 1st printed October twice and drifted later every month.
+  const months = span <= 365 ? 1 : 3
+  const fmt: Intl.DateTimeFormatOptions = span <= 365 ? { month: 'short', year: '2-digit' } : { month: 'short', year: 'numeric' }
+  const start = new Date(viewFrom * DAY)
+  let y = start.getUTCFullYear(), m = start.getUTCMonth()
+  if (months === 3) m -= m % 3
+  for (;;) {
+    const d = Math.floor(Date.UTC(y, m, 1) / DAY)
+    if (d > viewTo) break
+    if (d >= viewFrom) marks.push({ day: d, label: label(d, fmt) })
+    m += months
+    if (m > 11) { y += Math.floor(m / 12); m %= 12 }
   }
   return marks
 }
@@ -247,18 +260,20 @@ function GanttRow({
   return (
     <div style={{ display: 'flex', alignItems: 'center', minHeight: 22, gap: 0, paddingRight: 12 }}>
       {/* Label — order # and products on same line */}
-      <div style={{ width: 200, flexShrink: 0, paddingRight: 8, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+      {/* The order number and the arrow always show; only the product names are
+          cut short (…) when the column is too narrow. */}
+      <div className="tl-label" style={{ display: 'flex', alignItems: 'center', minWidth: 0, paddingRight: 8, whiteSpace: 'nowrap' }}>
         <button
           onClick={onLabelClick}
-          style={{ fontSize: 12, color: 'var(--color-primary)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 500 }}
+          style={{ flexShrink: 0, fontSize: 12, color: 'var(--color-primary)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 500 }}
         >{label}</button>
         {sublabel && (
           onSublabelClick
-            ? <button onClick={onSublabelClick} style={{ fontSize: 11, color: 'var(--text-secondary)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', marginLeft: 6 }}>
-                <span style={{ fontSize: 8, marginRight: 2, display: 'inline-block', transition: 'transform 0.15s', transform: isExpanded ? 'rotate(90deg)' : 'none' }}>▶</span>
-                {sublabel}
+            ? <button onClick={onSublabelClick} title={sublabel} style={{ display: 'flex', alignItems: 'center', minWidth: 0, fontSize: 11, color: 'var(--text-secondary)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', marginLeft: 6 }}>
+                <span style={{ flexShrink: 0, fontSize: 8, marginRight: 2, display: 'inline-block', transition: 'transform 0.15s', transform: isExpanded ? 'rotate(90deg)' : 'none' }}>▶</span>
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sublabel}</span>
               </button>
-            : <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginLeft: 6 }}>{sublabel}</span>
+            : <span title={sublabel} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11, color: 'var(--text-secondary)', marginLeft: 6 }}>{sublabel}</span>
         )}
       </div>
       {/* Bar area */}
@@ -337,7 +352,7 @@ function EventDotRow({ event, viewFrom, viewTo }: { event: StageEvent; viewFrom:
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', minHeight: 18, paddingRight: 12 }}>
-      <div style={{ width: 200, flexShrink: 0, paddingRight: 8, paddingLeft: 20, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+      <div className="tl-label" style={{ paddingRight: 8, paddingLeft: 20, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
         <span style={{ fontSize: 11, color, fontWeight: 600 }}>{stageLabel}</span>
         <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginLeft: 5 }}>{event.product_name}</span>
         {qty !== 0 && <span style={{ fontSize: 10, color: signColor, marginLeft: 4, fontWeight: 600 }}>{sign}{absStr}</span>}
@@ -386,7 +401,7 @@ function DeliveryEventRow({ event, viewFrom, viewTo }: { event: DeliveryEvent; v
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', minHeight: 18, paddingRight: 12 }}>
-      <div style={{ width: 200, flexShrink: 0, paddingRight: 8, paddingLeft: 20, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+      <div className="tl-label" style={{ paddingRight: 8, paddingLeft: 20, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
         <span style={{ color, fontWeight: 600, fontSize: 11, marginRight: 4 }}>{symbol}</span>
         <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{fmt(dQty)}/{fmt(tQty)}</span>
         {deltaStr && <span style={{ fontSize: 10, color: deltaColor, marginLeft: 4, fontWeight: 600 }}>{deltaStr}</span>}
@@ -519,7 +534,7 @@ function GroupHeader({ label }: { label: string }) {
       paddingTop: 12, paddingBottom: 2,
       display: 'flex', alignItems: 'center', gap: 0, paddingRight: 12,
     }}>
-      <div style={{ width: 200, flexShrink: 0, paddingRight: 8, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{label}</div>
+      <div className="tl-label" style={{ paddingRight: 8, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{label}</div>
       <div style={{ flex: 1, height: 1, background: 'var(--border-color)' }} />
     </div>
   )
@@ -967,7 +982,7 @@ export default function TimelineOverviewPage() {
 
             {/* ── Time axis ── */}
             <div style={{ display: 'flex', marginBottom: 4, paddingRight: 12 }}>
-              <div style={{ width: 200, flexShrink: 0 }} />
+              <div className="tl-label" />
               <div style={{ flex: 1, position: 'relative', height: 20, borderBottom: '1px solid var(--border-color)' }}>
                 {marks.map(m => (
                   <div key={m.day} style={{
@@ -1017,20 +1032,20 @@ export default function TimelineOverviewPage() {
                           />
                           {o.addon_names && custGroupBy !== 'product' && (
                             <div style={{ display: 'flex', alignItems: 'center', minHeight: 14, paddingRight: 12 }}>
-                              <div style={{ width: 200, flexShrink: 0, paddingLeft: 14, paddingRight: 8, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                              <div className="tl-label" style={{ paddingLeft: 14, paddingRight: 8, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
                                 <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>+ {o.addon_names}</span>
                               </div>
                               <div style={{ flex: 1 }} />
                             </div>
                           )}
                           {isExpanded && loadingCustEvt && (
-                            <div style={{ paddingLeft: 220, fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>…</div>
+                            <div style={{ paddingLeft: 'calc(var(--tl-label) + 20px)', fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>…</div>
                           )}
                           {isExpanded && !loadingCustEvt && custEvts.map((ev, idx) => (
                             <DeliveryEventRow key={idx} event={ev} viewFrom={viewFromDay} viewTo={viewToDay} />
                           ))}
                           {isExpanded && !loadingCustEvt && custEvts.length === 0 && (
-                            <div style={{ paddingLeft: 220, fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>{t('orderModal.deliveryHistory')}: —</div>
+                            <div style={{ paddingLeft: 'calc(var(--tl-label) + 20px)', fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>{t('orderModal.deliveryHistory')}: —</div>
                           )}
                         </div>
                       )
@@ -1041,7 +1056,7 @@ export default function TimelineOverviewPage() {
             )}
 
             {showCust && custOrders.length === 0 && !loading && (
-              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 200 }}>{t('timeline.noCustomerOrders')}</p>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 'var(--tl-label)' }}>{t('timeline.noCustomerOrders')}</p>
             )}
 
             {/* ── Supplier orders ── */}
@@ -1075,13 +1090,13 @@ export default function TimelineOverviewPage() {
                             isExpanded={isExpanded}
                           />
                           {isExpanded && loadingEvt && (
-                            <div style={{ paddingLeft: 220, fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>…</div>
+                            <div style={{ paddingLeft: 'calc(var(--tl-label) + 20px)', fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>…</div>
                           )}
                           {isExpanded && !loadingEvt && evts.filter(ev => Number(ev.qty_delta) > 0).map((ev, idx) => (
                             <EventDotRow key={ev.id ?? idx} event={ev} viewFrom={viewFromDay} viewTo={viewToDay} />
                           ))}
                           {isExpanded && !loadingEvt && evts.length === 0 && (
-                            <div style={{ paddingLeft: 220, fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>{t('suppliers.stageHistory')}: —</div>
+                            <div style={{ paddingLeft: 'calc(var(--tl-label) + 20px)', fontSize: 11, color: 'var(--text-secondary)', paddingBottom: 2 }}>{t('suppliers.stageHistory')}: —</div>
                           )}
                         </div>
                       )
@@ -1092,7 +1107,7 @@ export default function TimelineOverviewPage() {
             )}
 
             {showSupp && suppOrders.length === 0 && !loading && (
-              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 200 }}>{t('timeline.noSupplierOrders')}</p>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 'var(--tl-label)' }}>{t('timeline.noSupplierOrders')}</p>
             )}
 
             {custOrders.length === 0 && suppOrders.length === 0 && !loading && (
