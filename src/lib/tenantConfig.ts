@@ -100,6 +100,8 @@ export interface TenantConfig {
   }
   special: {
     paymentProvidersDisabled: boolean
+    /** Tenant Admin's New User button is active (set by a SuperAdmin, Special). */
+    createUserEnabled: boolean
   }
   frontPageKey: string | null
 }
@@ -182,6 +184,7 @@ export const defaultConfig: TenantConfig = {
   },
   special: {
     paymentProvidersDisabled: false,
+    createUserEnabled: false,
   },
   frontPageKey: null,
 }

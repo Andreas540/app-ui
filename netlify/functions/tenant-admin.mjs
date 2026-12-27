@@ -692,6 +692,15 @@ async function handlePost(event) {
     if (action === 'createUser') {
       const { email, password, name, role, features } = body
 
+      // Only for accounts a SuperAdmin has switched it on for (SuperAdmin → Special →
+      // "Activate New User"; tenants.ui_config.special.createUserEnabled).
+      if (!isSuperAdmin) {
+        const cfg = await sql`SELECT ui_config FROM tenants WHERE id = ${tenantId}::uuid`
+        if (cfg[0]?.ui_config?.special?.createUserEnabled !== true) {
+          return cors(403, { error: 'Creating users is not activated for this account' })
+        }
+      }
+
       if (!email || typeof email !== 'string' || !email.trim()) {
         return cors(400, { error: 'Email is required' })
       }

@@ -50,6 +50,9 @@ interface TenantGeo {
 export default function TenantAdmin() {
   const { user, verifyAuth, pinLock } = useAuth()
   const { t } = useTranslation()
+  // New User is switched on per account by a SuperAdmin (SuperAdmin → Special).
+  // Read with the auth user so a refreshed config shows without a reload.
+  const createUserEnabled = !!user && getTenantConfig(user.tenantId).special?.createUserEnabled === true
   const { fmtMoney } = useCurrency()
   const { currency } = useLocale()
   const navigate = useNavigate()
@@ -1088,8 +1091,9 @@ export default function TenantAdmin() {
             <button
               className="primary"
               onClick={openCreateUser}
-              disabled={true}
-              style={{ height: 36, padding: '0 16px', fontSize: 13, opacity: 0.4, cursor: 'not-allowed' }}
+              // Active only where a SuperAdmin switched it on (SuperAdmin → Special).
+              disabled={!createUserEnabled}
+              style={{ height: 36, padding: '0 16px', fontSize: 13, ...(createUserEnabled ? {} : { opacity: 0.4, cursor: 'not-allowed' }) }}
             >
               {t('tenantAdmin.createUserButton')}
             </button>
