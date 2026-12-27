@@ -406,6 +406,18 @@ export default function NewOrderSupplier() {
             </div>
           </div>
 
+          {/* Dates (stack on mobile; 50/50 on desktop via your base .row) */}
+          <div className="row" style={{ marginTop: 12 }}>
+            <div>
+              <label>{t('supplierOrders.orderDate')}</label>
+              <DateInput value={orderDate} onChange={v => setOrderDate(v)} />
+            </div>
+            <div>
+              <label>{t('supplierOrders.estDeliveryDate')}</label>
+              <DateInput value={estDeliveryDate} onChange={v => setEstDeliveryDate(v)} />
+            </div>
+          </div>
+
           {/* Checkboxes (smaller) */}
           <div style={{ marginTop: 12, display:'flex', gap:18, alignItems:'center', flexWrap:'wrap' }}>
             <label style={{ display:'flex', alignItems:'center', gap:6 }}>
@@ -420,18 +432,6 @@ export default function NewOrderSupplier() {
               <input type="checkbox" checked={received} onChange={e=>setReceived(e.target.checked)} style={{ width:14, height:14 }} />
               {t('received')}
             </label>
-          </div>
-
-          {/* Dates (stack on mobile; 50/50 on desktop via your base .row) */}
-          <div className="row" style={{ marginTop: 12 }}>
-            <div>
-              <label>{t('supplierOrders.orderDate')}</label>
-              <DateInput value={orderDate} onChange={v => setOrderDate(v)} />
-            </div>
-            <div>
-              <label>{t('supplierOrders.estDeliveryDate')}</label>
-              <DateInput value={estDeliveryDate} onChange={v => setEstDeliveryDate(v)} />
-            </div>
           </div>
 
           {/* Notes */}

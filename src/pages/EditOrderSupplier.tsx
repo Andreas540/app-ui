@@ -487,14 +487,26 @@ const pRes = await fetch(`${base}/api/product`, {
         </div>
       </div>
 
+      {/* Dates */}
+      <div className="row" style={{ marginTop: 12 }}>
+        <div>
+          <label>{t('supplierOrders.orderDate')}</label>
+          <DateInput value={orderDate} onChange={v => setOrderDate(v)} />
+        </div>
+        <div>
+          <label>{t('supplierOrders.estDeliveryDate')}</label>
+          <DateInput value={estDeliveryDate} onChange={v => setEstDeliveryDate(v)} />
+        </div>
+      </div>
+
       {/* Status checkboxes with date fields */}
-      <div style={{ marginTop: 16, border: '1px solid #eee', borderRadius: 8, padding: 12 }}>
+      <div style={{ marginTop: 16, border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}>
         <div className="helper" style={{ marginBottom: 8, fontWeight: 600 }}>{t('supplierOrders.orderStatus')}</div>
         
         {/* Delivered */}
-        <div className="row row-2col-mobile" style={{ marginTop: 8 }}>
+        <div className="row row-2col-mobile status-date-row" style={{ marginTop: 8 }}>
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <label className="status-date-row__check">
               <input
                 type="checkbox"
                 checked={delivered}
@@ -508,7 +520,7 @@ const pRes = await fetch(`${base}/api/product`, {
             </label>
           </div>
           <div>
-            <label>{t('supplierOrders.deliveryDate')}</label>
+            <label>{t('supplierOrders.shippingDate')}</label>
             <DateInput
               value={deliveryDate}
               onChange={v => setDeliveryDate(v)}
@@ -519,9 +531,9 @@ const pRes = await fetch(`${base}/api/product`, {
         </div>
 
         {/* In Customs */}
-        <div className="row row-2col-mobile" style={{ marginTop: 8 }}>
+        <div className="row row-2col-mobile status-date-row" style={{ marginTop: 8 }}>
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <label className="status-date-row__check">
               <input
                 type="checkbox"
                 checked={inCustoms}
@@ -546,9 +558,9 @@ const pRes = await fetch(`${base}/api/product`, {
         </div>
 
         {/* Received */}
-        <div className="row row-2col-mobile" style={{ marginTop: 8 }}>
+        <div className="row row-2col-mobile status-date-row" style={{ marginTop: 8 }}>
           <div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <label className="status-date-row__check">
               <input
                 type="checkbox"
                 checked={received}
@@ -570,18 +582,6 @@ const pRes = await fetch(`${base}/api/product`, {
               style={{ opacity: received ? 1 : 0.5 }}
             />
           </div>
-        </div>
-      </div>
-
-      {/* Dates */}
-      <div className="row" style={{ marginTop: 12 }}>
-        <div>
-          <label>{t('supplierOrders.orderDate')}</label>
-          <DateInput value={orderDate} onChange={v => setOrderDate(v)} />
-        </div>
-        <div>
-          <label>{t('supplierOrders.estDeliveryDate')}</label>
-          <DateInput value={estDeliveryDate} onChange={v => setEstDeliveryDate(v)} />
         </div>
       </div>
 

@@ -1132,6 +1132,7 @@
     "saveOrder": "Spara beställning",
     "orderStatus": "Beställningsstatus",
     "deliveryDate": "Leveransdatum",
+    "shippingDate": "Skickat datum",
     "inCustomsDate": "Tulldatum",
     "receivedDate": "Mottagningsdatum",
     "orderDate": "Beställningsdatum",

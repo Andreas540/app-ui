@@ -1132,6 +1132,7 @@
     "saveOrder": "Save order",
     "orderStatus": "Order Status",
     "deliveryDate": "Delivery date",
+    "shippingDate": "Shipping date",
     "inCustomsDate": "In customs date",
     "receivedDate": "Received date",
     "orderDate": "Order date",
