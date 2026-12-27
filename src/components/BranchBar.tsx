@@ -100,7 +100,8 @@ export default function BranchBar({ onChange }: { onChange: () => void }) {
       {open && (
         <div className="branch-bar__menu" role="menu">
           <label className="branch-bar__option branch-bar__option--all">
-            <input type="checkbox" checked={!selected} onChange={() => choose(null)} />
+            {/* All closes the menu like Only does; single branches keep it open so several can be ticked. */}
+            <input type="checkbox" checked={!selected} onChange={() => { choose(null); setOpen(false) }} />
             <span>{t('branchView.all')}</span>
           </label>
           {branches.map(b => {
