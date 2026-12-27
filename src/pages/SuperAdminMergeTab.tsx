@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
+import { notifyAccountsChanged } from '../lib/accountEvents'
 
 interface Account { id: string; name: string; business_type: string; merged_into: string | null; merged_into_name: string | null; branches: number }
 interface Branch { id: string; name: string; prefix: string | null; name_taken?: boolean }
@@ -148,6 +149,7 @@ export default function SuperAdminMergeTab() {
       setResult({ ok: true, text: `Merged. ${d.report.rows_checked} records checked unchanged; checks before ${d.report.checks_before}, after ${d.report.checks_after}. Merged-in branches: ${branchesText}.` })
       setFromId(''); setIntoId('')
       await load()
+      notifyAccountsChanged()
     } catch (e: any) {
       setResult({ ok: false, text: e.message === 'CONFIRM_NAME_MISMATCH' ? 'The typed name does not match.' : `Nothing was merged: ${e.message}` })
     } finally {

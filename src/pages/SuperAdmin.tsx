@@ -14,6 +14,7 @@ import { MODULES } from '../lib/modules'
 import { FRONT_PAGES } from '../lib/frontPages'
 import { applyTheme, getMode, getSkin, skinSupportedModes, ALL_SKINS, SKIN_LABELS, type Skin } from '../lib/theme'
 import { API_BASE } from '../lib/apiBase'
+import { notifyAccountsChanged } from '../lib/accountEvents'
 
 interface Tenant {
   id: string
@@ -192,6 +193,7 @@ export default function SuperAdmin() {
   const [managingSpecialTenantId,   setManagingSpecialTenantId]   = useState<string | null>(null)
   const [managingSpecialTenantName, setManagingSpecialTenantName] = useState('')
   const [specialPaymentProvidersDisabled, setSpecialPaymentProvidersDisabled] = useState(false)
+  const [specialCreateUserEnabled, setSpecialCreateUserEnabled] = useState(false)
   const [specialBusinessModel, setSpecialBusinessModel] = useState<'B2B' | 'B2C'>('B2B')
   const [specialThemeOverrideSkin, setSpecialThemeOverrideSkin] = useState<Skin | ''>('')
   const [specialThemeOverrideMode, setSpecialThemeOverrideMode] = useState<'dark' | 'light'>('dark')
@@ -298,6 +300,7 @@ export default function SuperAdmin() {
       setNewTenantName('')
       setNewTenantBusinessType('general')
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to create tenant')
     } finally {
@@ -513,6 +516,7 @@ export default function SuperAdmin() {
       setNewUserName('')
       setNewUserMemberships([{ tenant_id: '', role: 'tenant_user' }])
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to create user')
     } finally {
@@ -535,6 +539,7 @@ export default function SuperAdmin() {
         throw new Error(data.error || 'Failed to delete user')
       }
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to delete user')
     } finally {
@@ -563,6 +568,7 @@ export default function SuperAdmin() {
       }
 
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to update user status')
     } finally {
@@ -709,6 +715,7 @@ export default function SuperAdmin() {
     setManagingSpecialTenantId(tenant.id)
     setManagingSpecialTenantName(tenant.name)
     setSpecialPaymentProvidersDisabled(false)
+    setSpecialCreateUserEnabled(false)
     setSpecialBusinessModel('B2B')
     setSpecialThemeOverrideSkin('')
     setSpecialThemeOverrideMode('dark')
@@ -717,6 +724,7 @@ export default function SuperAdmin() {
       const res  = await fetch(`${base}/api/super-admin?action=getUiConfig&tenantId=${tenant.id}`, { headers: getAuthHeaders() })
       const data = await res.json()
       setSpecialPaymentProvidersDisabled(data.uiConfig?.special?.paymentProvidersDisabled ?? false)
+      setSpecialCreateUserEnabled(data.uiConfig?.special?.createUserEnabled === true)
       setSpecialBusinessModel(data.uiConfig?.special?.businessModel ?? 'B2B')
       setSpecialThemeOverrideSkin(data.uiConfig?.theme?.overrideSkin ?? '')
       setSpecialThemeOverrideMode(data.uiConfig?.theme?.overrideMode ?? 'dark')
@@ -741,7 +749,7 @@ export default function SuperAdmin() {
       }
       const merged  = {
         ...(current.uiConfig || {}),
-        special: { ...((current.uiConfig || {}).special || {}), paymentProvidersDisabled: specialPaymentProvidersDisabled, businessModel: specialBusinessModel },
+        special: { ...((current.uiConfig || {}).special || {}), paymentProvidersDisabled: specialPaymentProvidersDisabled, createUserEnabled: specialCreateUserEnabled, businessModel: specialBusinessModel },
         theme: existingTheme,
       }
       await fetch(`${base}/api/super-admin`, {
@@ -757,6 +765,7 @@ export default function SuperAdmin() {
         const ud = JSON.parse(localStorage.getItem('userData') || '{}')
         if (ud.tenantId === editedTenantId) {
           if (!ud.uiConfig) ud.uiConfig = {}
+          ud.uiConfig.special = { ...(ud.uiConfig.special || {}), paymentProvidersDisabled: specialPaymentProvidersDisabled, createUserEnabled: specialCreateUserEnabled, businessModel: specialBusinessModel }
           if (!ud.uiConfig.theme) ud.uiConfig.theme = {}
           if (specialThemeOverrideSkin) {
             ud.uiConfig.theme.overrideSkin = specialThemeOverrideSkin
@@ -3114,6 +3123,21 @@ const available = max - used
                 <div style={{ fontWeight: 500, fontSize: 14 }}>Deactivate Payment Providers</div>
                 <div className="helper" style={{ fontSize: 12, marginTop: 2 }}>
                   Disables the Payment Providers tab in Tenant Admin so the tenant cannot configure Stripe or AMP.
+                </div>
+              </div>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', marginTop: 12 }}>
+              <input
+                type="checkbox"
+                checked={specialCreateUserEnabled}
+                onChange={(e) => setSpecialCreateUserEnabled(e.target.checked)}
+                style={{ marginTop: 2, flexShrink: 0 }}
+              />
+              <div>
+                <div style={{ fontWeight: 500, fontSize: 14 }}>Activate New User</div>
+                <div className="helper" style={{ fontSize: 12, marginTop: 2 }}>
+                  Lets the account's admins add users themselves (Tenant Admin → Users → New User). Off: the button stays greyed out and the server refuses.
                 </div>
               </div>
             </label>

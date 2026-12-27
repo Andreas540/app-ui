@@ -229,6 +229,7 @@ async function handlePost(event) {
       const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
       const defaultFeatures = [
+        'search', // its own module, with every account (2026-12-27)
         'dashboard', 'customers', 'orders', 'payments', 'partners',
         'products', 'price-checker', 'invoices', 'costs',
         'tenant-admin', 'settings', 'contact',

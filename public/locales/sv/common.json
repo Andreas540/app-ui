@@ -1331,6 +1331,8 @@
     "globalView": "🌐 Global vy"
   },
   "createUser": {
+    "branchesLabel": "Filialåtkomst",
+    "branchesHelp": "Ingen ikryssad = alla filialer. Vilka sidor användaren har i varje filial kan ställas in efteråt under Behörigheter.",
     "title": "Skapa ny användare",
     "emailRequired": "E-post *",
     "emailPlaceholder": "anvandare@exempel.se",

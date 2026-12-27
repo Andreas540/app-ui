@@ -1,6 +1,8 @@
 export const AVAILABLE_FEATURES = {
   // Cross-module
-  search:          { id: 'search',          name: 'Search',         route: '/search',              category: 'Sales',  module: 'sales' },
+  // Its own module (Andreas, 2026-12-27): it searches across modules, heads the menu
+  // outside any section, and comes with every account; each user can be given it.
+  search:          { id: 'search',          name: 'Search',         route: '/search',              category: 'Sales',  module: 'general' },
 
   // Sales & Cash Flow
   dashboard:       { id: 'dashboard',       name: 'Dashboard',      route: '/',                   category: 'Sales',  module: 'sales' },
@@ -54,7 +56,7 @@ export const AVAILABLE_FEATURES = {
 } as const
 
 export type FeatureId = keyof typeof AVAILABLE_FEATURES
-export type ModuleId = 'sales' | 'cash-management' | 'supply-chain' | 'labor' | 'reports' | 'admin' | 'booking' | 'pos'
+export type ModuleId = 'general' | 'sales' | 'cash-management' | 'supply-chain' | 'labor' | 'reports' | 'admin' | 'booking' | 'pos'
 
 export const FEATURE_CATEGORIES = {
   Sales:   'Sales & Cash Flow',

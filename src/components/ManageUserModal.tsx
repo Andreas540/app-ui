@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '../lib/apiBase'
+import { notifyAccountsChanged } from '../lib/accountEvents'
 
 interface User {
   id: string;
@@ -107,6 +108,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
       }
 
       await loadUserDetails();
+      notifyAccountsChanged()
       onUpdate();
     } catch (e: any) {
       alert(e?.message || 'Failed to update status');
@@ -138,6 +140,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
 
       if (res.ok) {
         await loadUserDetails();
+        notifyAccountsChanged()
         setSelectedTenant('');
         setSelectedRole('tenant_user');
         onUpdate();
@@ -174,6 +177,7 @@ export default function ManageUserModal({ userId, onClose, onUpdate }: ManageUse
 
       if (res.ok) {
         await loadUserDetails();
+        notifyAccountsChanged()
         onUpdate();
       } else {
         const err = await res.json();

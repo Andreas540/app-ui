@@ -13,43 +13,10 @@ export const EXCLUDED_FROM_SHORTCUTS: FeatureId[] = []
 export const DEFAULT_SHORTCUTS: FeatureId[] = []
 
 // Maps each feature ID to its key in the 'navigation' i18n namespace
-export const FEATURE_NAV_KEY: Record<string, string> = {
-  'search':               'search',
-  'dashboard':            'mainDashboard',
-  'customers':            'customers',
-  'orders':               'newOrder',
-  'payments':             'newPayment',
-  'partners':             'partners',
-  'products':             'products',
-  'price-checker':        'priceChecker',
-  'invoices':             'createInvoice',
-  'costs':                'newCost',
-  'supply-chain':         'supplyDemand',
-  'not-delivered':        'notDeliveredNav',
-  'production':           'production',
-  'warehouse':            'warehouse',
-  'supplier-orders':      'newOrderSupplier',
-  'supply-tracking':      'supplyTracking',
-  'suppliers':            'suppliers',
-  'employees':            'employees',
-  'time-approval':        'timeApproval',
-  'time-entry':           'timeEntry',
-  'booking-dashboard':    'bookingDashboard',
-  'bookings':             'bookingList',
-  'booking-customers':    'bookingClients',
-  'booking-payments':     'bookingPayments',
-
-  'new-booking':          'newBooking',
-  'quick-sales':          'quickSales',
-  'reports':              'reportsSalesProfit',
-  'customer-reports':     'reportsCustomers',
-  'timeline-overview':    'reportsTimeline',
-  'bizwiz':               'reportsBizWiz',
-  'simulations':          'reportsSimulations',
-  'tenant-admin':         'accountAdmin',
-  'settings':             'settings',
-  'contact':              'contact',
-}
+// A page's menu name key, read from NAV_ITEMS (the menu's own list) so a new page
+// is named here as soon as it is in the menu. It was a hand-kept copy that had
+// fallen behind: the two Cash pages showed as raw ids in App Settings.
+export const FEATURE_NAV_KEY: Record<string, string> = Object.fromEntries(NAV_ITEMS.map(n => [n.id, n.labelKey]))
 
 // ── Letter assignment ──────────────────────────────────────────────────────────
 // Rules:

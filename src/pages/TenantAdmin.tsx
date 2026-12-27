@@ -1,5 +1,5 @@
 // src/pages/TenantAdmin.tsx
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
@@ -25,8 +25,10 @@ import TenantAdminOrderPageTab from './TenantAdminOrderPageTab'
 import { getTenantConfig } from '../lib/tenantConfig'
 import { logPageView, getAuthHeaders } from '../lib/api'
 import { getViewableBranches } from '../lib/branchView'
+import { branchColor } from '../lib/branchColors'
 import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
+import { notifyAccountsChanged } from '../lib/accountEvents'
 
 interface TenantUser {
   id: string
@@ -50,6 +52,9 @@ interface TenantGeo {
 export default function TenantAdmin() {
   const { user, verifyAuth, pinLock } = useAuth()
   const { t } = useTranslation()
+  // New User is switched on per account by a SuperAdmin (SuperAdmin → Special).
+  // Read with the auth user so a refreshed config shows without a reload.
+  const createUserEnabled = !!user && getTenantConfig(user.tenantId).special?.createUserEnabled === true
   const { fmtMoney } = useCurrency()
   const { currency } = useLocale()
   const navigate = useNavigate()
@@ -80,6 +85,8 @@ export default function TenantAdmin() {
   const [newUserName, setNewUserName] = useState('')
   const [newUserRole, setNewUserRole] = useState<'tenant_user' | 'tenant_admin'>('tenant_user')
   const [newUserFeatures, setNewUserFeatures] = useState<FeatureId[]>([])
+  // Branches a new regular user is limited to; none ticked = every branch.
+  const [newUserBranches, setNewUserBranches] = useState<string[]>([])
   const [creatingUser, setCreatingUser] = useState(false)
 
   // Toggle user status
@@ -294,7 +301,7 @@ export default function TenantAdmin() {
       // No list of their own = every feature, except Account Admin for a regular
       // user: that follows the role
       const list = targetUser.role === 'tenant_user' ? allFeatures.filter(f => f !== 'tenant-admin') : allFeatures
-      setManagingUserFeatures(list)
+      setManagingUserFeatures(withRoleAdmin(list, targetUser.role))
       setAccountFeaturesForUser(list)
     } else {
       const stored = targetUser.features
@@ -445,7 +452,7 @@ export default function TenantAdmin() {
           action: 'updateUserFeatures',
           userId: managingUserId,
           // Account Admin follows the role; never stored for a regular user
-          features: managingUserRole === 'tenant_user' ? managingUserFeatures.filter(f => f !== 'tenant-admin') : managingUserFeatures,
+          features: withRoleAdmin(managingUserFeatures, managingUserRole),
           modules: MODULES
             .filter(mod => !mod.alwaysIncluded && mod.features.some(f => managingUserFeatures.includes(f)))
             .map(mod => mod.id)
@@ -495,6 +502,7 @@ export default function TenantAdmin() {
       }
 
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to update user status')
     } finally {
@@ -774,13 +782,24 @@ export default function TenantAdmin() {
     }
   }
 
+  // The pages a user of this account can be given: the account's own.
+  function accountOffers(f: FeatureId): boolean {
+    return tenantFeatures.includes(f)
+  }
+  // Account Admin follows the role, never the ticks (user-features.mjs): an admin
+  // always has it, a regular user never.
+  function withRoleAdmin(list: FeatureId[], role: string): FeatureId[] {
+    const rest = list.filter(f => f !== 'tenant-admin')
+    return role === 'tenant_admin' && accountOffers('tenant-admin') ? [...rest, 'tenant-admin'] : rest
+  }
+
   function openCreateUser() {
     setNewUserEmail('')
     setNewUserPassword('')
     setNewUserName('')
     setNewUserRole('tenant_user')
-    setNewUserFeatures(MODULES.flatMap(m => m.features)
-      .filter(f => newUserRole === 'tenant_user' ? f !== 'tenant-admin' : true))
+    setNewUserBranches([])
+    setNewUserFeatures(withRoleAdmin(MODULES.flatMap(m => m.features).filter(accountOffers), 'tenant_user'))
     setShowCreateUser(true)
   }
 
@@ -813,7 +832,9 @@ export default function TenantAdmin() {
           password: newUserPassword,
           name: newUserName.trim() || null,
           role: newUserRole,
-          features: newUserFeatures
+          features: withRoleAdmin(newUserFeatures, newUserRole),
+          // Account admins see every branch; [] = every branch for a regular user too.
+          branches: newUserRole === 'tenant_user' ? newUserBranches : [],
         })
       })
 
@@ -825,6 +846,7 @@ export default function TenantAdmin() {
       alert(t('tenantAdmin.userCreated'))
       setShowCreateUser(false)
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to create user')
     } finally {
@@ -833,6 +855,7 @@ export default function TenantAdmin() {
   }
 
   function toggleFeature(featureId: FeatureId, isNewUser: boolean = false) {
+    if (featureId === 'tenant-admin') return // follows the role
     if (isNewUser) {
       if (newUserFeatures.includes(featureId)) {
         setNewUserFeatures(newUserFeatures.filter(f => f !== featureId))
@@ -849,26 +872,26 @@ export default function TenantAdmin() {
   }
 
   function selectAllFeatures(isNewUser: boolean = false) {
+    const all = MODULES.flatMap(m => m.features).filter(accountOffers)
     if (isNewUser) {
-      setNewUserFeatures(MODULES.flatMap(m => m.features)
-        .filter(f => newUserRole === 'tenant_user' ? f !== 'tenant-admin' : true))
+      setNewUserFeatures(withRoleAdmin(all, newUserRole))
     } else {
-      const targetUser = users.find(u => u.id === managingUserId)
-      setManagingUserFeatures(MODULES.flatMap(m => m.features)
-        .filter(f => targetUser?.role === 'tenant_user' ? f !== 'tenant-admin' : true))
+      setManagingUserFeatures(withRoleAdmin(all, managingUserRole))
     }
   }
 
   function clearAllFeatures(isNewUser: boolean = false) {
     if (isNewUser) {
-      setNewUserFeatures([])
+      setNewUserFeatures(withRoleAdmin([], newUserRole))
     } else {
-      setManagingUserFeatures([])
+      setManagingUserFeatures(withRoleAdmin([], managingUserRole))
     }
   }
 
+  // The pages of a module that can be ticked: the account's own, without Account
+  // Admin (it follows the role).
   function getAvailableModuleFeatures(moduleFeatures: FeatureId[]): FeatureId[] {
-    return moduleFeatures
+    return moduleFeatures.filter(f => accountOffers(f) && f !== 'tenant-admin')
   }
 
   function alwaysIncludedForRole(role: string): FeatureId[] {
@@ -916,12 +939,12 @@ export default function TenantAdmin() {
       updated = currentFeatures.filter(f => !available.includes(f))
     } else {
       updated = [...currentFeatures]
-      available.forEach(f => { if (!updated.includes(f)) updated.push(f) })
+      available.filter(accountOffers).forEach(f => { if (!updated.includes(f)) updated.push(f) })
     }
     if (isNewUser) {
-      setNewUserFeatures(updated)
+      setNewUserFeatures(withRoleAdmin(updated, newUserRole))
     } else {
-      setManagingUserFeatures(updated)
+      setManagingUserFeatures(withRoleAdmin(updated, managingUserRole))
     }
   }
 
@@ -1088,8 +1111,9 @@ export default function TenantAdmin() {
             <button
               className="primary"
               onClick={openCreateUser}
-              disabled={true}
-              style={{ height: 36, padding: '0 16px', fontSize: 13, opacity: 0.4, cursor: 'not-allowed' }}
+              // Active only where a SuperAdmin switched it on (SuperAdmin → Special).
+              disabled={!createUserEnabled}
+              style={{ height: 36, padding: '0 16px', fontSize: 13, ...(createUserEnabled ? {} : { opacity: 0.4, cursor: 'not-allowed' }) }}
             >
               {t('tenantAdmin.createUserButton')}
             </button>
@@ -1942,13 +1966,45 @@ export default function TenantAdmin() {
               <label>{t('tenantAdmin.roleRequired')}</label>
               <select
                 value={newUserRole}
-                onChange={(e) => setNewUserRole(e.target.value as 'tenant_user' | 'tenant_admin')}
+                onChange={(e) => {
+                  const role = e.target.value as 'tenant_user' | 'tenant_admin'
+                  setNewUserRole(role)
+                  // Account Admin follows the role: ticked for an admin, gone for a user.
+                  setNewUserFeatures(prev => withRoleAdmin(prev, role))
+                }}
                 style={{ height: CONTROL_H, width: '100%', marginTop: 4 }}
               >
                 <option value="tenant_user">{t('userRole')}</option>
                 <option value="tenant_admin">{t('adminRole')}</option>
               </select>
             </div>
+
+            {/* Branch access, as in Branches → Branch access. Account admins see every branch. */}
+            {getViewableBranches().length > 1 && (
+              <div style={{ marginTop: 12 }}>
+                <label>{t('createUser.branchesLabel')}</label>
+                {newUserRole === 'tenant_admin' ? (
+                  <p className="helper" style={{ margin: '4px 0 0' }}>{t('tenantAdmin.branches.adminAllBranches')}</p>
+                ) : (
+                  <>
+                    <div className="create-user__branches">
+                      {getViewableBranches().map(b => (
+                        <label key={b.id} className="create-user__branch">
+                          <input
+                            type="checkbox"
+                            checked={newUserBranches.includes(b.id)}
+                            onChange={e => setNewUserBranches(prev => e.target.checked ? [...prev, b.id] : prev.filter(x => x !== b.id))}
+                          />
+                          <span className="branch-dot" style={{ ['--branch-color' as string]: branchColor(b) } as CSSProperties} />
+                          <span>{b.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="helper" style={{ margin: '4px 0 0' }}>{t('createUser.branchesHelp')}</p>
+                  </>
+                )}
+              </div>
+            )}
 
             <div style={{ marginTop: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -1975,14 +2031,17 @@ export default function TenantAdmin() {
                   if (availableFeatures.length === 0) return null
                   const fullyChecked = isModuleFullyChecked(mod.features, newUserFeatures)
                   const partiallyChecked = isModulePartiallyChecked(mod.features, newUserFeatures)
+                  // Same rules as Manage permissions: pages the account lacks are greyed out.
+                  const moduleDisabled = getAvailableModuleFeatures(mod.features).length === 0
                   return (
-                    <div key={mod.id} style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, cursor: 'pointer' }}>
+                    <div key={mod.id} style={{ marginBottom: 16, opacity: moduleDisabled ? 0.4 : 1 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, cursor: moduleDisabled ? 'not-allowed' : 'pointer' }}>
                         <input
                           type="checkbox"
                           checked={fullyChecked}
                           ref={(el: HTMLInputElement | null) => { if (el) el.indeterminate = partiallyChecked }}
                           onChange={() => toggleModule(mod.features, newUserFeatures, true)}
+                          disabled={moduleDisabled}
                           style={{ width: 16, height: 16 }}
                         />
                         <span style={{ fontWeight: 700, fontSize: 12, color: 'var(--primary)' }}>{mod.name}</span>
@@ -1991,6 +2050,8 @@ export default function TenantAdmin() {
                         {availableFeatures.map((featureId) => {
                           const feature = AVAILABLE_FEATURES[featureId]
                           if (!feature) return null
+                          // Account Admin follows the role; pages the account lacks can't be given.
+                          const disabled = featureId === 'tenant-admin' || !accountOffers(featureId)
                           return (
                             <label
                               key={featureId}
@@ -2001,13 +2062,15 @@ export default function TenantAdmin() {
                                 padding: 8,
                                 background: 'rgba(255,255,255,0.03)',
                                 borderRadius: 6,
-                                cursor: 'pointer',
+                                cursor: disabled ? 'not-allowed' : 'pointer',
                                 fontSize: 13,
+                                opacity: disabled ? 0.4 : 1,
                               }}
                             >
                               <input
                                 type="checkbox"
-                                checked={newUserFeatures.includes(featureId)}
+                                checked={featureId === 'tenant-admin' ? newUserRole === 'tenant_admin' : newUserFeatures.includes(featureId)}
+                                disabled={disabled}
                                 onChange={() => toggleFeature(featureId, true)}
                                 style={{ width: 16, height: 16 }}
                               />
@@ -2150,8 +2213,8 @@ export default function TenantAdmin() {
                       {availableFeatures.map((featureId) => {
                         const feature = AVAILABLE_FEATURES[featureId]
                         if (!feature) return null
-                        const disabled = (featureId === 'tenant-admin' && managingUserRole === 'tenant_user')
-                          || !tenantFeatures.includes(featureId)
+                        // Account Admin follows the role: shown, never ticked by hand.
+                        const disabled = featureId === 'tenant-admin' || !tenantFeatures.includes(featureId)
                         return (
                           <label
                             key={featureId}
@@ -2169,7 +2232,7 @@ export default function TenantAdmin() {
                           >
                             <input
                               type="checkbox"
-                              checked={managingUserFeatures.includes(featureId) && !(featureId === 'tenant-admin' && managingUserRole === 'tenant_user')}
+                              checked={featureId === 'tenant-admin' ? managingUserRole === 'tenant_admin' : managingUserFeatures.includes(featureId)}
                               onChange={() => toggleFeature(featureId, false)}
                               disabled={disabled}
                               style={{ width: 20, height: 20 }}
