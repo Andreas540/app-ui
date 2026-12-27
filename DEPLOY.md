@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/123_search_with_every_account.sql` — adds 'search' to every account's page list (Search is its own module now, with every account). Users' own page lists unchanged. Run step 1 (read only), then the file, before or with the code. Check: count of accounts without it → 0.
 
 **Applied to production:**
 - Believed current through `db/122_branch_employee_code_suffix.sql`.

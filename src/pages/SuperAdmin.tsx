@@ -14,6 +14,7 @@ import { MODULES } from '../lib/modules'
 import { FRONT_PAGES } from '../lib/frontPages'
 import { applyTheme, getMode, getSkin, skinSupportedModes, ALL_SKINS, SKIN_LABELS, type Skin } from '../lib/theme'
 import { API_BASE } from '../lib/apiBase'
+import { notifyAccountsChanged } from '../lib/accountEvents'
 
 interface Tenant {
   id: string
@@ -299,6 +300,7 @@ export default function SuperAdmin() {
       setNewTenantName('')
       setNewTenantBusinessType('general')
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to create tenant')
     } finally {
@@ -514,6 +516,7 @@ export default function SuperAdmin() {
       setNewUserName('')
       setNewUserMemberships([{ tenant_id: '', role: 'tenant_user' }])
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to create user')
     } finally {
@@ -536,6 +539,7 @@ export default function SuperAdmin() {
         throw new Error(data.error || 'Failed to delete user')
       }
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to delete user')
     } finally {
@@ -564,6 +568,7 @@ export default function SuperAdmin() {
       }
 
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to update user status')
     } finally {

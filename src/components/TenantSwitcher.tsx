@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
+import { ACCOUNTS_CHANGED_EVENT } from '../lib/accountEvents'
 
 interface Tenant {
   id: string
@@ -41,6 +42,17 @@ export default function TenantSwitcher() {
     if (activeTenantId) loadTenantUsers(activeTenantId)
     else setTenantUsers([])
   }, [activeTenantId])
+
+  // A user or account created, removed or changed anywhere: reload both lists.
+  useEffect(() => {
+    const reload = () => {
+      loadTenants()
+      const tid = localStorage.getItem('activeTenantId')
+      if (tid) loadTenantUsers(tid)
+    }
+    window.addEventListener(ACCOUNTS_CHANGED_EVENT, reload)
+    return () => window.removeEventListener(ACCOUNTS_CHANGED_EVENT, reload)
+  }, [])
 
   async function loadTenants() {
     try {

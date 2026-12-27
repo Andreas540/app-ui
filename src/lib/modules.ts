@@ -23,6 +23,14 @@ function featuresForModule(moduleId: ModuleId): FeatureId[] {
 
 const MODULE_LIST: ModuleDef[] = [
   {
+    id: 'general',
+    name: 'Search',
+    pricePerUser: 0,
+    description: 'Search across customers, orders, products, supply orders and costs',
+    alwaysIncluded: true,
+    features: featuresForModule('general'),
+  },
+  {
     id: 'sales',
     name: 'Sales & Cash Flow',
     pricePerUser: 9.99,
@@ -90,14 +98,15 @@ const MODULE_LIST: ModuleDef[] = [
 
 // Modules in the menu's order (NAV_SECTIONS: POS first, Admin last), so every
 // permission list (Tenant Admin users, SuperAdmin accounts and subscriptions) reads
-// like the menu. A module sits where its pages' menu section is; 'top' (Search) is
-// skipped, it heads the menu outside any section.
+// like the menu. A module sits where its pages' menu section is; a module of only
+// 'top' pages (Search) comes first, as Search heads the menu.
 const SECTION_ORDER = new Map<string, number>(NAV_SECTIONS.map((s, i) => [s.id, i]))
 function moduleRank(m: ModuleDef): number {
   const sections = m.features
     .map(f => NAV_ITEMS.find(n => n.id === f)?.section)
-    .filter((s): s is NonNullable<typeof s> => !!s && s !== 'top')
-  return Math.min(...sections.map(s => SECTION_ORDER.get(s) ?? 999), 999)
+    .filter((s): s is NonNullable<typeof s> => !!s)
+  if (sections.length && sections.every(s => s === 'top')) return -1
+  return Math.min(...sections.filter(s => s !== 'top').map(s => SECTION_ORDER.get(s) ?? 999), 999)
 }
 export const MODULES: ModuleDef[] = [...MODULE_LIST].sort((a, b) => moduleRank(a) - moduleRank(b))
 

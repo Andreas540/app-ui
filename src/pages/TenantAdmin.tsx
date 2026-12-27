@@ -28,6 +28,7 @@ import { getViewableBranches } from '../lib/branchView'
 import { branchColor } from '../lib/branchColors'
 import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
+import { notifyAccountsChanged } from '../lib/accountEvents'
 
 interface TenantUser {
   id: string
@@ -501,6 +502,7 @@ export default function TenantAdmin() {
       }
 
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to update user status')
     } finally {
@@ -844,6 +846,7 @@ export default function TenantAdmin() {
       alert(t('tenantAdmin.userCreated'))
       setShowCreateUser(false)
       await loadData()
+      notifyAccountsChanged()
     } catch (e: any) {
       alert(e?.message || 'Failed to create user')
     } finally {
