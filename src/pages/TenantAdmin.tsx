@@ -307,9 +307,10 @@ export default function TenantAdmin() {
       const stored = targetUser.features
       const expanded = [...stored]
       // Only auto-add features from always-included modules (e.g. Admin)
-      // Paid module features are respected exactly as stored
+      // Paid module features are respected exactly as stored. Search is included
+      // with every account but given per user, so an unticked Search stays unticked.
       MODULES.forEach(mod => {
-        if (mod.alwaysIncluded) {
+        if (mod.alwaysIncluded && mod.id !== 'general') {
           mod.features.forEach(f => {
             if (!expanded.includes(f)) {
               if (f === 'tenant-admin' && targetUser.role === 'tenant_user') return
@@ -896,7 +897,7 @@ export default function TenantAdmin() {
 
   function alwaysIncludedForRole(role: string): FeatureId[] {
     return MODULES
-      .filter(m => m.alwaysIncluded)
+      .filter(m => m.alwaysIncluded && m.id !== 'general') // Search is given per user
       .flatMap(m => m.features)
       .filter(f => !(f === 'tenant-admin' && role === 'tenant_user')) as FeatureId[]
   }
@@ -2214,7 +2215,9 @@ export default function TenantAdmin() {
                         const feature = AVAILABLE_FEATURES[featureId]
                         if (!feature) return null
                         // Account Admin follows the role: shown, never ticked by hand.
+                        // In one branch: only the person's account pages (a branch narrows them).
                         const disabled = featureId === 'tenant-admin' || !tenantFeatures.includes(featureId)
+                          || (featureScope !== 'account' && !accountFeaturesForUser.includes(featureId))
                         return (
                           <label
                             key={featureId}
