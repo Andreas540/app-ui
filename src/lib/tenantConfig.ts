@@ -44,6 +44,11 @@ export interface TenantConfig {
     customerDetailShowShareOrder: boolean
     customerDetailShowConversation: boolean
     customerDetailShowLog: boolean
+    /** Supplier Detail buttons (Tenant Admin > UI Settings > Supplier Detail); all shown by default. */
+    supplierDetailShowNewOrder: boolean
+    supplierDetailShowNewPayment: boolean
+    supplierDetailShowPurchaseOrders: boolean
+    supplierDetailShowTimeline: boolean
     customerDetailOwedBreakdown: boolean
     /** Tenant Admin > Employees > Other: Time Entry as an expandable section under
      *  Time Approval, instead of its own page. See isTimePagesCombined(). */
@@ -147,6 +152,10 @@ export const defaultConfig: TenantConfig = {
     customerDetailShowShareOrder: false,
     customerDetailShowConversation: true,
     customerDetailShowLog: false,
+    supplierDetailShowNewOrder: true,
+    supplierDetailShowNewPayment: true,
+    supplierDetailShowPurchaseOrders: true,
+    supplierDetailShowTimeline: true,
     customerDetailOwedBreakdown: false,
     timeApprovalEntryCombined: false,
   },

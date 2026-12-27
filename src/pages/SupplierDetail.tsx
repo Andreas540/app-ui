@@ -104,6 +104,13 @@ export default function SupplierDetailPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const config = getTenantConfig(user?.tenantId)
+  // Buttons the account shows (Tenant Admin > UI Settings > Supplier Detail).
+  const showBtn = {
+    newOrder: config.ui.supplierDetailShowNewOrder !== false,
+    newPayment: config.ui.supplierDetailShowNewPayment !== false,
+    purchaseOrders: config.ui.supplierDetailShowPurchaseOrders !== false,
+    timeline: config.ui.supplierDetailShowTimeline !== false,
+  }
   const showOrderNumber = config.ui.showOrderNumberInList
   const { id } = useParams<{ id: string }>()
   const [data, setData] = useState<SupplierDetail | null>(null)
@@ -214,8 +221,9 @@ export default function SupplierDetailPage() {
         </Link>
       </div>
 
-      {/* Action row under name: New order + New payment */}
-      <div style={{ display:'flex', gap:8, marginTop: 12 }}>
+      {/* Action row under name; each button can be hidden in UI Settings > Supplier Detail */}
+      <div style={{ display:'flex', gap:8, marginTop: 12, flexWrap: 'wrap' }}>
+        {showBtn.newOrder && (
         <Link
           to={`/supplier-orders/new?supplier_id=${supplier.id}&supplier_name=${encodeURIComponent(supplier.name)}&return_to=supplier&return_id=${supplier.id}&expand=1`}
           style={{ textDecoration: 'none' }}
@@ -234,7 +242,9 @@ export default function SupplierDetailPage() {
             {t('newOrder')}
           </button>
         </Link>
+        )}
 
+        {showBtn.newPayment && (
         <Link
           to={`/payments?supplier_id=${supplier.id}&supplier_name=${encodeURIComponent(supplier.name)}&return_to=supplier&return_id=${supplier.id}`}
           style={{ textDecoration: 'none' }}
@@ -253,7 +263,9 @@ export default function SupplierDetailPage() {
             {t('newPayment')}
           </button>
         </Link>
+        )}
 
+        {showBtn.purchaseOrders && (
         <button
           className="primary"
           onClick={() => setShowPoModal(true)}
@@ -265,9 +277,11 @@ export default function SupplierDetailPage() {
             whiteSpace: 'nowrap'
           }}
         >
-          Purchase Orders
+          {t('tenantCustom.supplierDetailPurchaseOrders')}
         </button>
+        )}
 
+        {showBtn.timeline && (
         <button
           className="primary"
           onClick={() => navigate(`/reports/timeline?supplier=${supplier.id}&showMode=supplier`)}
@@ -281,6 +295,7 @@ export default function SupplierDetailPage() {
         >
           {t('navigation:reportsTimeline')}
         </button>
+        )}
       </div>
 
       {/* Collapsible info */}
