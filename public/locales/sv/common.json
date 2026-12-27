@@ -2043,6 +2043,8 @@
     "showOwedToSuppliers": "Visa totalt skyldigt till leverantörer",
     "dashboardCards": "Kort som visas",
     "showOwedToSuppliersHelp": "Visa en rad 'Totalt skyldigt till leverantörer' på instrumentpanelens finanskort. När den visas minskar den beräkningen av Mitt $.",
+    "sectionSupplierDetail": "Leverantörsdetaljer",
+    "supplierDetailPurchaseOrders": "Inköpsordrar",
     "sectionCustomerDetail": "Kunddetalj",
     "customerDetailButtons": "Knappar / länkar som visas",
     "customerDetailNewOrder": "Ny order",

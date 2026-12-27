@@ -17,7 +17,7 @@ import { API_BASE } from '../lib/apiBase'
 const base = API_BASE
 const H = 40
 
-type Section = 'terminology' | 'payments' | 'booking' | 'orders' | 'new-order' | 'welcome' | 'ui-info' | 'ui-nav' | 'dashboard' | 'customer-detail' | 'calc-sales-profit'
+type Section = 'terminology' | 'payments' | 'booking' | 'orders' | 'new-order' | 'welcome' | 'ui-info' | 'ui-nav' | 'dashboard' | 'customer-detail' | 'supplier-detail' | 'calc-sales-profit'
 
 type UiConfig = {
   payments?: {
@@ -32,7 +32,7 @@ type UiConfig = {
     order?: string; orders?: string
     directLabel?: string
   }
-  ui?: { showCostEffectiveness?: boolean; requiresApproval?: boolean; showOrderNumberInList?: boolean; showWelcomeModal?: boolean; showInfoIconsPages?: boolean; showInfoIconsReports?: boolean; showNavArrowsMobile?: boolean; showNavArrowsDesktop?: boolean; showRefreshMobile?: boolean; showRefreshDesktop?: boolean; showOwedToSuppliers?: boolean; compactCustomerOrderRows?: boolean; excludePartnerShareOrderRows?: boolean; revenueByPaymentDate?: boolean; excludeOrdersFromRevenue?: boolean; multipleOrderRows?: boolean; dashboardCards?: string[]; customerDetailShowNewOrder?: boolean; customerDetailShowNewPayment?: boolean; customerDetailShowNewInvoice?: boolean; customerDetailShowNewBooking?: boolean; customerDetailShowShareBooking?: boolean; customerDetailShowShareOrder?: boolean; customerDetailShowConversation?: boolean; customerDetailShowLog?: boolean; customerDetailOwedBreakdown?: boolean }
+  ui?: { showCostEffectiveness?: boolean; requiresApproval?: boolean; showOrderNumberInList?: boolean; showWelcomeModal?: boolean; showInfoIconsPages?: boolean; showInfoIconsReports?: boolean; showNavArrowsMobile?: boolean; showNavArrowsDesktop?: boolean; showRefreshMobile?: boolean; showRefreshDesktop?: boolean; showOwedToSuppliers?: boolean; compactCustomerOrderRows?: boolean; excludePartnerShareOrderRows?: boolean; revenueByPaymentDate?: boolean; excludeOrdersFromRevenue?: boolean; multipleOrderRows?: boolean; dashboardCards?: string[]; customerDetailShowNewOrder?: boolean; customerDetailShowNewPayment?: boolean; customerDetailShowNewInvoice?: boolean; customerDetailShowNewBooking?: boolean; customerDetailShowShareBooking?: boolean; customerDetailShowShareOrder?: boolean; customerDetailShowConversation?: boolean; customerDetailShowLog?: boolean; customerDetailOwedBreakdown?: boolean; supplierDetailShowNewOrder?: boolean; supplierDetailShowNewPayment?: boolean; supplierDetailShowPurchaseOrders?: boolean; supplierDetailShowTimeline?: boolean }
   booking?: {
     serviceTypeLabel?: string; bookingProviderName?: string
     smsRemindersEnabled?: boolean; showBookingParticipants?: boolean
@@ -313,6 +313,8 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
       setCfg(p => { const ui = { ...p.ui }; delete ui.showOwedToSuppliers; delete ui.dashboardCards; return { ...p, ui } })
     } else if (section === 'customer-detail') {
       setCfg(p => { const ui = { ...p.ui }; delete ui.compactCustomerOrderRows; delete ui.excludePartnerShareOrderRows; delete ui.customerDetailShowNewOrder; delete ui.customerDetailShowNewPayment; delete ui.customerDetailShowNewInvoice; delete ui.customerDetailShowNewBooking; delete ui.customerDetailShowShareBooking; delete ui.customerDetailShowShareOrder; delete ui.customerDetailShowConversation; delete ui.customerDetailShowLog; delete ui.customerDetailOwedBreakdown; return { ...p, ui } })
+    } else if (section === 'supplier-detail') {
+      setCfg(p => { const ui = { ...p.ui }; delete ui.supplierDetailShowNewOrder; delete ui.supplierDetailShowNewPayment; delete ui.supplierDetailShowPurchaseOrders; delete ui.supplierDetailShowTimeline; return { ...p, ui } })
     } else if (section === 'new-order') {
       setCfg(p => { const ui = { ...p.ui }; delete ui.multipleOrderRows; return { ...p, ui } })
     } else if (section === 'calc-sales-profit') {
@@ -356,6 +358,7 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
             <option value="new-order">{t('tenantCustom.sectionNewOrder')}</option>
             <option value="dashboard">{t('tenantCustom.sectionDashboard')}</option>
             <option value="customer-detail">{t('tenantCustom.sectionCustomerDetail')}</option>
+            <option value="supplier-detail">{t('tenantCustom.sectionSupplierDetail')}</option>
           </optgroup>
           <optgroup label={t('tenantCustom.groupModals')}>
             <option value="welcome">{t('tenantCustom.sectionWelcome')}</option>
@@ -431,6 +434,33 @@ export default function TenantAdminUISettingsTab({ initialSection }: { initialSe
             <Toggle value={cb.showBookingParticipants ?? db.showBookingParticipants} onChange={v => setBookingBool('showBookingParticipants', v)} />
           </Row>
         </>
+      )}
+
+      {section === 'supplier-detail' && (
+        <Row label={t('tenantCustom.customerDetailButtons')}
+          customized={
+            cu.supplierDetailShowNewOrder !== undefined ||
+            cu.supplierDetailShowNewPayment !== undefined ||
+            cu.supplierDetailShowPurchaseOrders !== undefined ||
+            cu.supplierDetailShowTimeline !== undefined
+          }>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {([
+              { key: 'supplierDetailShowNewOrder',       label: t('tenantCustom.customerDetailNewOrder') },
+              { key: 'supplierDetailShowNewPayment',     label: t('tenantCustom.customerDetailNewPayment') },
+              { key: 'supplierDetailShowPurchaseOrders', label: t('tenantCustom.supplierDetailPurchaseOrders') },
+              { key: 'supplierDetailShowTimeline',       label: t('navigation:reportsTimeline') },
+            ] as { key: keyof typeof cu; label: string }[]).map(({ key, label }) => (
+              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                <input type="checkbox"
+                  checked={!!(cu[key] ?? du[key as keyof typeof du])}
+                  onChange={e => setUi(key as any, e.target.checked)}
+                  style={{ width: 16, height: 16, flexShrink: 0, cursor: 'pointer' }} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </Row>
       )}
 
       {section === 'customer-detail' && (
