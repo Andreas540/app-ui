@@ -397,6 +397,11 @@ const res = await fetch(`${base}/api/order?id=${initialOrder.id}`, {
                       </span>
                     </div>
                   )}
+                  {item.po_number && (
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2 }}>
+                      {t('purchaseOrders.lineLabelShort')}: <span style={{ fontWeight: 500, color: 'var(--text)' }}>{item.po_number}</span>
+                    </div>
+                  )}
                   {item.stock_removed && (
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2 }}>
                       {t('orders.stockRemovedStatus')}

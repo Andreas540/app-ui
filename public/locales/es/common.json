@@ -1080,6 +1080,8 @@
     "noOrdersForCustomer": "No se encontraron pedidos para este cliente.",
     "chooseSelected": "Usar seleccionados",
     "newSelection": "Nueva selección",
+    "poNumber_one": "N.º de orden de compra",
+    "poNumber_other": "N.º de órdenes de compra",
     "invoiceDate": "Fecha de factura",
     "dueDate": "Fecha de vencimiento",
     "estDeliveryDate": "Fecha est. de entrega",
@@ -2805,5 +2807,22 @@
     "required": "Elige una sucursal.",
     "notAllowed": "No puedes guardar en esa sucursal.",
     "customerNotInView": "Este cliente no tiene historial en las sucursales que estás viendo. Elige otra sucursal, o todas, en el selector de sucursales."
+  },
+  "purchaseOrders": {
+    "searchPlaceholder": "N.º de orden de compra o cliente",
+    "includeDone": "Incluir agotadas y vencidas",
+    "noneFound": "No se encontraron órdenes de compra de clientes.",
+    "issued": "Emitida",
+    "expires": "Vence",
+    "total": "Total",
+    "leftHeader": "Restante",
+    "lineLabelShort": "Orden de compra",
+    "lineLabel": "Orden de compra (opcional)",
+    "none": "— Ninguna —",
+    "left": "Quedan {{amount}}",
+    "overWarning": "Este pedido supera el total de la orden de compra. Aun así se puede guardar.",
+    "confirmOver": "El pedido supera el total de {{pos}}. ¿Guardar de todos modos?",
+    "numberTaken": "Este número de orden de compra ya se usa",
+    "linkedOrders": "Pedidos"
   }
 }

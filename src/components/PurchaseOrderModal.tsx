@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocale } from '../contexts/LocaleContext'
 import Modal from './Modal'
 import SupplierOrderDetailModal from './SupplierOrderDetailModal'
+import OrderDetailModal from './OrderDetailModal'
 import { DateInput } from './DateInput'
 import { fetchBootstrap, getAuthHeaders } from '../lib/api'
 import { buildGroupOptions } from '../lib/productOptions'
@@ -15,12 +16,18 @@ import { BranchField, useBranchChoice } from './BranchField'
 import { branchErrorKey } from '../lib/branchView'
 import { orderRef } from '../lib/orderRef'
 
+// POs to a supplier (supplierId), or from a customer (customerId, db/124): the same
+// modal, list and form for both.
 interface PurchaseOrderModalProps {
   isOpen: boolean
   onClose: () => void
-  supplierId: string
-  supplierName: string
+  supplierId?: string
+  supplierName?: string
+  customerId?: string
+  customerName?: string
   onSaved: () => void
+  /** Open on the list of existing POs (Search) instead of the new-PO form */
+  initialTab?: 'new' | 'existing'
 }
 
 type LineItem = {
@@ -76,14 +83,18 @@ type PurchaseOrder = {
   linked_orders: LinkedOrder[]
 }
 
-export default function PurchaseOrderModal({ isOpen, onClose, supplierId, supplierName, onSaved }: PurchaseOrderModalProps) {
+export default function PurchaseOrderModal({ isOpen, onClose, supplierId, supplierName, customerId, customerName, onSaved, initialTab = 'new' }: PurchaseOrderModalProps) {
+  // A customer's POs: their orders go against them, the PO takes the customer's branch.
+  const isCustomer = !!customerId
+  const partyName = (isCustomer ? customerName : supplierName) ?? ''
   const { t } = useTranslation()
   const { timezone } = useLocale()
   const { fmtMoney, fmtNumber, parseAmount } = useCurrency()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Tab
-  const [tab, setTab] = useState<'new' | 'existing'>('new')
+  const [tab, setTab] = useState<'new' | 'existing'>(initialTab)
+  useEffect(() => { if (isOpen) setTab(initialTab) }, [isOpen, initialTab])
 
   // New PO form state
   const [poNumber, setPoNumber] = useState('')
@@ -124,6 +135,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   const [modalOrder, setModalOrder] = useState<any | null>(null)
   const [modalSupplierName, setModalSupplierName] = useState('')
   const [modalLoadingId, setModalLoadingId] = useState<string | null>(null)
+  // A customer order opened from a customer PO (OrderDetailModal loads it by id)
+  const [customerOrderId, setCustomerOrderId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isOpen) return
@@ -139,14 +152,15 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
     if (tab !== 'existing' || !isOpen || fetchedRef.current) return
     fetchedRef.current = true
     loadPos()
-  }, [tab, isOpen, supplierId])
+  }, [tab, isOpen, supplierId, customerId])
 
   async function loadPos() {
     setPosLoading(true)
     setPosErr(null)
     const base = API_BASE
     try {
-      const r = await fetch(`${base}/.netlify/functions/purchase-orders?supplier_id=${supplierId}`, {
+      const query = isCustomer ? `po_type=inbound&customer_id=${customerId}` : `supplier_id=${supplierId}`
+      const r = await fetch(`${base}/.netlify/functions/purchase-orders?${query}`, {
         cache: 'no-store',
         headers: getAuthHeaders(),
       })
@@ -223,7 +237,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
     if (!poNumber.trim()) { alert('PO number is required'); return }
     if (!issueDate) { alert('Issue date is required'); return }
     if (mode === 'total_only' && !parseAmount(totalOnlyStr)) { alert('Total amount is required'); return }
-    if (branch.missing) { alert(t('branchView.required')); return }
+    if (!isCustomer && branch.missing) { alert(t('branchView.required')); return }
 
     const validLines = mode === 'breakdown' ? lines.filter(l => l.qty && l.unit_price) : []
     const totalAmount = mode === 'total_only' ? parseAmount(totalOnlyStr) : breakdownTotal
@@ -235,8 +249,9 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         method: 'POST',
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({
-          branch_id: branch.branchId ?? undefined,
-          supplier_id: supplierId,
+          ...(isCustomer
+            ? { po_type: 'inbound', customer_id: customerId }
+            : { branch_id: branch.branchId ?? undefined, supplier_id: supplierId }),
           po_number: poNumber.trim(),
           issue_date: issueDate,
           exp_date: expDate || null,
@@ -253,7 +268,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || `Failed to save PO (${res.status})`)
+      if (!res.ok) throw new Error(data.error === 'PO_NUMBER_TAKEN' ? t('purchaseOrders.numberTaken') : (data.error || `Failed to save PO (${res.status})`))
       reset()
       onSaved()
       onClose()
@@ -342,7 +357,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || `Failed to update PO (${res.status})`)
+      if (!res.ok) throw new Error(data.error === 'PO_NUMBER_TAKEN' ? t('purchaseOrders.numberTaken') : (data.error || `Failed to update PO (${res.status})`))
       setEditingPoId(null)
       // Re-fetch to get updated remaining_amount, product names etc.
       await loadPos()
@@ -413,7 +428,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={handleClose} title={`Purchase Orders — ${supplierName}`}>
+      <Modal isOpen={isOpen} onClose={handleClose} title={`${t('tenantCustom.supplierDetailPurchaseOrders')} — ${partyName}`}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
 
           {/* Tab toggle */}
@@ -425,7 +440,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
           {/* ── New PO form ── */}
           {tab === 'new' && (
             <>
-              {branch.shown && <div style={{ marginTop: -12 }}><BranchField choice={branch} /></div>}
+              {branch.shown && !isCustomer && <div style={{ marginTop: -12 }}><BranchField choice={branch} /></div>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
                 <div>
                   <label>PO Number</label>
@@ -749,15 +764,18 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                                         {/* Linked supplier orders */}
                                         {po.linked_orders?.length > 0 && (
                                           <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Supply Orders</div>
+                                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{isCustomer ? t('purchaseOrders.linkedOrders') : 'Supply Orders'}</div>
                                             {po.linked_orders.map(so => {
                                               // From the lines' stage quantities, as on Supplier detail
-                                              const look = supplierStatusLook(so.derived_status)
+                                              // A customer order: delivered or not; a supply order: its stage
+                                              const look = isCustomer
+                                                ? { color: so.delivered ? 'var(--color-success)' : 'var(--text-secondary)', icon: so.delivered ? '✓' : '', key: so.delivered ? 'delivered' : 'notDelivered' }
+                                                : supplierStatusLook(so.derived_status)
                                               const isLoading = modalLoadingId === so.id
                                               return (
                                                 <div key={so.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 12 }}>
                                                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                                                    <button onClick={() => openOrderModal(so.id, supplierName)} disabled={isLoading} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--primary)', fontWeight: 600, fontSize: 12 }}>
+                                                    <button onClick={() => isCustomer ? setCustomerOrderId(so.id) : openOrderModal(so.id, partyName)} disabled={isLoading} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--primary)', fontWeight: 600, fontSize: 12 }}>
                                                       {isLoading ? '…' : `#${orderRef(so)}`}
                                                     </button>
                                                     {so.order_date && <span style={{ color: 'var(--text-secondary)' }}>{formatDate(so.order_date)}</span>}
@@ -803,6 +821,15 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         </div>
       </Modal>
 
+      {isCustomer && (
+        <OrderDetailModal
+          isOpen={!!customerOrderId}
+          onClose={() => setCustomerOrderId(null)}
+          order={customerOrderId ? { id: customerOrderId } as any : null}
+          customerName={customerName}
+          customerId={customerId}
+        />
+      )}
       {/* Stacked order modal — higher z-index so it renders on top of the PO modal */}
       <SupplierOrderDetailModal
         isOpen={!!modalOrder}

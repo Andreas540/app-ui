@@ -174,7 +174,8 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/124_customer_purchase_orders.sql` — purchase orders from customers: `purchase_orders.customer_id` (po_type 'inbound'), `order_items.purchase_order_id`, a type/customer check, the PO-number unique index split (per account for supplier POs, per customer for customer POs), and a trigger so a customer's POs follow the customer's branch. Additive. **Run AFTER the code is live**: the old code recreated the account-wide index on every PO request. Run step 1 (read only) first. Check: 2, 2, 0, 1, 1.
+- `db/117_account_merge.sql` (amended 2026-12-27) — the PO-number clash fix only touches supplier POs (a customer's PO number is the customer's own). Only `account_merge_preview()` and `account_merge()` change. Re-run the whole file. Check: `SELECT prosrc LIKE '%x.po_type = ''outbound''%' FROM pg_proc WHERE proname = 'account_merge'` → true.
 
 **Applied to production:**
 - Believed current through `db/123_search_with_every_account.sql`.

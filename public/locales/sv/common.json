@@ -1080,6 +1080,8 @@
     "noOrdersForCustomer": "Inga beställningar hittades för denna kund.",
     "chooseSelected": "Använd valda",
     "newSelection": "Nytt urval",
+    "poNumber_one": "Er inköpsorder",
+    "poNumber_other": "Era inköpsordrar",
     "invoiceDate": "Fakturadatum",
     "dueDate": "Förfallodatum",
     "estDeliveryDate": "Beräknat leveransdatum",
@@ -2805,5 +2807,22 @@
     "required": "Välj en filial.",
     "notAllowed": "Du kan inte spara till den filialen.",
     "customerNotInView": "Den här kunden har ingen historik i filialerna du tittar på. Välj en annan filial, eller alla, i filialväljaren."
+  },
+  "purchaseOrders": {
+    "searchPlaceholder": "Inköpsordernummer eller kund",
+    "includeDone": "Visa förbrukade och utgångna",
+    "noneFound": "Inga inköpsordrar från kunder hittades.",
+    "issued": "Utfärdad",
+    "expires": "Går ut",
+    "total": "Totalt",
+    "leftHeader": "Kvar",
+    "lineLabelShort": "Inköpsorder",
+    "lineLabel": "Inköpsorder (valfritt)",
+    "none": "— Ingen —",
+    "left": "{{amount}} kvar",
+    "overWarning": "Ordern tar inköpsordern över dess totalbelopp. Den kan ändå sparas.",
+    "confirmOver": "Ordern tar {{pos}} över totalbeloppet. Spara ändå?",
+    "numberTaken": "Det här PO-numret används redan",
+    "linkedOrders": "Ordrar"
   }
 }

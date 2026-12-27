@@ -44,6 +44,8 @@ export interface TenantConfig {
     customerDetailShowShareOrder: boolean
     customerDetailShowConversation: boolean
     customerDetailShowLog: boolean
+    /** Purchase Orders from this customer (db/124); shown by default. */
+    customerDetailShowPurchaseOrders: boolean
     /** Supplier Detail buttons (Tenant Admin > UI Settings > Supplier Detail); all shown by default. */
     supplierDetailShowNewOrder: boolean
     supplierDetailShowNewPayment: boolean
@@ -152,6 +154,7 @@ export const defaultConfig: TenantConfig = {
     customerDetailShowShareOrder: false,
     customerDetailShowConversation: true,
     customerDetailShowLog: false,
+    customerDetailShowPurchaseOrders: true,
     supplierDetailShowNewOrder: true,
     supplierDetailShowNewPayment: true,
     supplierDetailShowPurchaseOrders: true,

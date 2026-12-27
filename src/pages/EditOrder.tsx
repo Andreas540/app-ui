@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { CustomerPoField, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
 import { orderFormShown } from '../lib/orderFormFields'
 import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Person, type Product, type CardToken, getAuthHeaders } from '../lib/api'
@@ -15,7 +16,7 @@ import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
 
 type PartnerRef = { id: string; name: string }
-type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean }
+type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean; purchase_order_id?: string | null }
 
 function emptyLine(): Line {
   return { product_id: '', qtyStr: '', priceStr: '', covers_product_id: null, unit_identifier: '', historicalProductCost: null, unit_id: null, unit_serial: null, unit_condition: null }
@@ -125,7 +126,13 @@ export default function EditOrder() {
           unit_serial:          i.unit_serial ?? null,
           unit_condition:       i.unit_condition ?? null,
           stock_removed:        i.stock_removed === true,
+          purchase_order_id:    i.purchase_order_id ?? null,
         })))
+        // What this order already had on each PO: the server's "left" counts it.
+        const onPo: Record<string, number> = {}
+        for (const i of loadedItems) if (i.purchase_order_id) onPo[i.purchase_order_id] = (onPo[i.purchase_order_id] ?? 0) + Number(i.qty ?? 0) * Number(i.unit_price ?? 0)
+        setLoadedOnPo(onPo)
+        loadedCustomerRef.current = order.customer_id
 
         // Cost overrides
         if (order.product_cost != null) { setProductCostStr(fmtInput(order.product_cost)); setShowMoreFields(true) }
@@ -187,6 +194,18 @@ export default function EditOrder() {
 
   // ── Derived values ──────────────────────────────────────────────────────────
   const person = useMemo(() => people.find(p => p.id === customerId), [people, customerId])
+  // The customer's purchase orders (db/124); a partner has none.
+  const customerPos = useCustomerPos(person && person.type !== 'Partner' ? customerId : null)
+  const [loadedOnPo, setLoadedOnPo] = useState<Record<string, number>>({})
+  const loadedCustomerRef = useRef<string | null>(null)
+  // Another customer chosen: the lines lose the old customer's POs.
+  useEffect(() => {
+    if (!loadedCustomerRef.current || customerId === loadedCustomerRef.current) return
+    setLines(ls => ls.map(l => ({ ...l, purchase_order_id: null })))
+  }, [customerId])
+  const posOver = posOverTotal(customerPos,
+    lines.map(l => ({ purchase_order_id: l.purchase_order_id, amount: (parseAmount(l.qtyStr) || 0) * (parsePriceToNumber(l.priceStr) || 0) })),
+    customerId === loadedCustomerRef.current ? loadedOnPo : {})
   const isPartnerCustomer = (person as any)?.customer_type === 'Partner'
   const partner2Options   = useMemo(() => partners.filter(p => p.id !== partner1Id), [partners, partner1Id])
 
@@ -334,6 +353,11 @@ export default function EditOrder() {
       if (Number.isFinite(v) && v >= 0) shippingCostToSend = v
     }
 
+    if (posOver.size > 0) {
+      const names = customerPos.filter(p => posOver.has(p.id)).map(p => p.po_number).join(', ')
+      if (!confirm(t('purchaseOrders.confirmOver', { pos: names }))) return
+    }
+
     try {
       const base = API_BASE
       const res = await fetch(`${base}/api/order`, {
@@ -350,6 +374,7 @@ export default function EditOrder() {
             unit_identifier:   l.unit_id ? null : (l.unit_identifier?.trim() || null),
             unit_id:           l.unit_id ?? null,
             stock_removed:     earlyRemoval && !delivered && l.stock_removed === true && isStockRemovable(products.find(p => p.id === l.product_id)),
+            purchase_order_id: l.purchase_order_id || null,
           })),
           date:           orderDate,
           delivered,
@@ -660,6 +685,14 @@ export default function EditOrder() {
                   style={{ height: CONTROL_H }}
                 />
               </div>
+            )}
+            {!isCoverage && (
+              <CustomerPoField
+                pos={customerPos}
+                value={l.purchase_order_id}
+                onChange={id => setLines(ls => ls.map((x, k) => k === idx ? { ...x, purchase_order_id: id } : x))}
+                over={!!l.purchase_order_id && posOver.has(l.purchase_order_id)}
+              />
             )}
           </div>
         )

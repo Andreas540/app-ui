@@ -3,6 +3,7 @@
 import { resolveAuthz }        from './utils/auth.mjs'
 import { withErrorLogging }    from './utils/with-error-logging.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock, tickedProductIds } from './utils/order-stock.mjs'
+import { linkLinePo, validCustomerPoIds } from './utils/customer-po.mjs'
 
 export const handler = withErrorLogging('order', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -78,6 +79,9 @@ LIMIT 1
         oi.stock_removed,
         oi.unit_identifier,
         oi.unit_id,
+        -- The customer PO the line goes against (db/124; NULL before it ran)
+        to_jsonb(oi) ->> 'purchase_order_id' AS purchase_order_id,
+        (SELECT po.po_number FROM purchase_orders po WHERE po.id::text = to_jsonb(oi) ->> 'purchase_order_id') AS po_number,
         iu.serial_number AS unit_serial,
         iu.condition     AS unit_condition,
         p.name AS product_name,
@@ -350,6 +354,8 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
       WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id = ${id})
     `
     await sql`DELETE FROM order_items WHERE order_id = ${id}`
+    // Lines going against one of this customer's purchase orders (db/124)
+    const poOk = await validCustomerPoIds(sql, TENANT_ID, customer_id, itemList)
     for (const item of itemList) {
       const inserted = await sql`
         INSERT INTO order_items (order_id, product_id, qty, unit_price, product_cost, covers_product_id, covers_order_item_id, unit_identifier, unit_id, stock_removed)
@@ -367,6 +373,7 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
         )
         RETURNING id
       `
+      if (item.purchase_order_id && poOk.has(String(item.purchase_order_id))) await linkLinePo(sql, inserted[0]?.id, item.purchase_order_id)
       // Re-link the serialized unit to the new order_item row
       if (item.unit_id && inserted[0]?.id) {
         await sql`

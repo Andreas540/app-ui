@@ -46,6 +46,8 @@ type InvoiceData = {
     quantity: number
     unit_price: number
     amount: number
+    /** The customer PO the line goes against (db/124) */
+    po_number?: string | null
   }>
   companyInfo?: CompanyInfo | null
   logoDataUrl?: string | null
@@ -440,6 +442,15 @@ useEffect(() => {
 
                   <div style={{ fontWeight: 'bold', color: '#1a4d8f' }}>{t('invoice.invoiceDate')}</div>
                   <div style={{ textAlign: 'right' }}>{fmtDate(invoiceData.invoiceDate)}</div>
+
+                  {(() => {
+                    // The customer's PO number(s) the invoiced lines go against
+                    const poNumbers = [...new Set((invoiceData.orders ?? []).map(o => o.po_number).filter(Boolean))]
+                    return poNumbers.length > 0 && (<>
+                      <div style={{ fontWeight: 'bold', color: '#1a4d8f' }}>{t('invoice.poNumber', { count: poNumbers.length })}</div>
+                      <div style={{ textAlign: 'right' }}>{poNumbers.join(', ')}</div>
+                    </>)
+                  })()}
 
                   <div style={{ fontWeight: 'bold', color: '#1a4d8f' }}>{t('invoice.dueDate')}</div>
                   <div style={{ textAlign: 'right' }}>{fmtDate(invoiceData.dueDate)}</div>

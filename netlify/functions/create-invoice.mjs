@@ -58,7 +58,9 @@ async function getData(event) {
           oi.qty as quantity,
           oi.unit_price,
           (oi.qty * oi.unit_price) as amount,
-          o.order_date
+          o.order_date,
+          -- The customer PO the line goes against (db/124), printed on the invoice
+          (SELECT po.po_number FROM purchase_orders po WHERE po.id::text = to_jsonb(oi) ->> 'purchase_order_id') as po_number
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.id
         JOIN products p ON p.id = oi.product_id

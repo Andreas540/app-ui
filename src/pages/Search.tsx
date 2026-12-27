@@ -5,12 +5,14 @@ import SearchCustomerOrdersCard from '../components/SearchCustomerOrdersCard'
 import SearchProductsCard from '../components/SearchProductsCard'
 import SearchOrdersCard from '../components/SearchOrdersCard'
 import SearchCostsCard from '../components/SearchCostsCard'
+import SearchCustomerPosCard from '../components/SearchCustomerPosCard'
 
-type SearchType = 'customers' | 'customer_orders' | 'products' | 'supply_orders' | 'costs'
+type SearchType = 'customers' | 'customer_orders' | 'customer_pos' | 'products' | 'supply_orders' | 'costs'
 
 const OPTIONS: Array<{ value: SearchType; label: string }> = [
   { value: 'customers',       label: 'Customers' },
   { value: 'customer_orders', label: 'Customer Orders' },
+  { value: 'customer_pos',    label: 'Customer POs' },
   { value: 'products',        label: 'Products/Services' },
   { value: 'supply_orders',   label: 'Supply Orders' },
   { value: 'costs',           label: 'Costs' },
@@ -55,6 +57,7 @@ export default function Search() {
           initialCustomerId={initialCustomerId}
         />
       )}
+      {type === 'customer_pos'    && <SearchCustomerPosCard />}
       {type === 'products'        && <SearchProductsCard hideHeader defaultOpen />}
       {type === 'supply_orders'   && <SearchOrdersCard hideHeader defaultOpen />}
       {type === 'costs'           && <SearchCostsCard hideHeader defaultOpen />}

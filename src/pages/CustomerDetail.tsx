@@ -8,6 +8,7 @@ import { formatDate, todayYMD } from '../lib/time'
 import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
 import OrderDetailModal from '../components/OrderDetailModal'
+import PurchaseOrderModal from '../components/PurchaseOrderModal'
 import PaymentDetailModal from '../components/PaymentDetailModal'
 import CustomerLogModal from '../components/CustomerLogModal'
 import { useAuth } from '../contexts/AuthContext'
@@ -61,6 +62,8 @@ function PlatformShareIcon({ platform }: { platform: Platform }) {
 }
 
 export default function CustomerDetailPage() {
+  // Purchase orders from this customer (db/124)
+  const [showPoModal, setShowPoModal] = useState(false)
   const stripe = useBranchStripe()
   const { t, i18n } = useTranslation()
   const { t: ti } = useTranslation('info')
@@ -80,6 +83,7 @@ export default function CustomerDetailPage() {
   const cfgShowShareOrder      = tenantUi.customerDetailShowShareOrder
   const cfgShowConversation    = tenantUi.customerDetailShowConversation
   const cfgShowLog             = tenantUi.customerDetailShowLog
+  const cfgShowPurchaseOrders  = tenantUi.customerDetailShowPurchaseOrders !== false
   // --- Hooks (fixed, stable order) ---
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -1012,6 +1016,16 @@ export default function CustomerDetailPage() {
             </button>
           </Link>
         )}
+        {cfgShowPurchaseOrders && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setShowPoModal(true)}
+            style={{ height: 28, fontSize: 12, padding: '0 10px', borderRadius: 6, whiteSpace: 'nowrap' }}
+          >
+            {t('tenantCustom.supplierDetailPurchaseOrders')}
+          </button>
+        )}
         {/* Non-default buttons — Log, New Booking, then share buttons together (alphabetical) */}
         {cfgShowLog && (
           <button
@@ -1623,6 +1637,16 @@ export default function CustomerDetailPage() {
           </div>
         )}
       </div>
+
+      {data?.customer && (
+        <PurchaseOrderModal
+          isOpen={showPoModal}
+          onClose={() => setShowPoModal(false)}
+          customerId={data.customer.id}
+          customerName={data.customer.name}
+          onSaved={() => {}}
+        />
+      )}
 
             <OrderDetailModal
         isOpen={showOrderModal}

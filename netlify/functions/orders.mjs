@@ -3,6 +3,7 @@
 import { resolveAuthz } from './utils/auth.mjs'
 import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
+import { linkLinePo, validCustomerPoIds } from './utils/customer-po.mjs';
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -212,6 +213,7 @@ const TENANT_ID = authz.tenantId;
         covers_order_item_id: item.covers_order_item_id ?? null,
         unit_identifier: item.unit_identifier?.trim() || null,
         wantsRemoval: item.stock_removed === true,
+        purchase_order_id: item.purchase_order_id || null,
       });
     }
 
@@ -261,6 +263,8 @@ const TENANT_ID = authz.tenantId;
     // delivered_qty is set here (not via a later UPDATE) so the trigger on
     // order_items.delivered_qty doesn't fire — the manual warehouse_deliveries
     // insert below already handles inventory when delivered=true.
+    // Lines going against one of this customer's purchase orders (db/124)
+    const poOk = await validCustomerPoIds(sql, TENANT_ID, customer_id, validatedItems);
     for (const item of validatedItems) {
       const [oi] = await sql`
         INSERT INTO order_items (order_id, product_id, qty, unit_price, cost, unit_id, covers_product_id, covers_order_item_id, unit_identifier, delivered_qty, stock_removed)
@@ -276,6 +280,7 @@ const TENANT_ID = authz.tenantId;
         )
         RETURNING id
       `;
+      if (item.purchase_order_id && poOk.has(String(item.purchase_order_id))) await linkLinePo(sql, oi.id, item.purchase_order_id);
       // Claim the unit: set it Listed with this order_item_id
       if (item.unitId) {
         await sql`
