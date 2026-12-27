@@ -1674,6 +1674,11 @@ input.time-field--invalid { border-color: var(--color-error); }
 .branch-bar__option--all { border-bottom: 1px solid var(--border); margin-bottom: 4px; padding-bottom: 8px; }
 .branch-bar__only { height: 28px; padding: 0 10px; font-size: 12px; }
 
+/* Timeline: the label column on every row and on the date axis. Grows with the
+   screen (vw, the same for every row so the bars line up), within limits. */
+:root { --tl-label: clamp(140px, 30vw, 320px); }
+.tl-label { width: var(--tl-label); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+
 /* New User: branch access, one checkbox per branch */
 .create-user__branches { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; }
 .create-user__branch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }
