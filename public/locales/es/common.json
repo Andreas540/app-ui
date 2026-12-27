@@ -1331,6 +1331,8 @@
     "globalView": "🌐 Vista Global"
   },
   "createUser": {
+    "branchesLabel": "Acceso a sucursales",
+    "branchesHelp": "Ninguna marcada = todas las sucursales. Las páginas que tiene en cada sucursal se pueden ajustar después en Permisos.",
     "title": "Crear Nuevo Usuario",
     "emailRequired": "Correo *",
     "emailPlaceholder": "usuario@ejemplo.com",

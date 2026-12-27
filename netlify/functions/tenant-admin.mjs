@@ -690,7 +690,7 @@ async function handlePost(event) {
 
     // Create new user in tenant
     if (action === 'createUser') {
-      const { email, password, name, role, features } = body
+      const { email, password, name, role, features, branches } = body
 
       // Only for accounts a SuperAdmin has switched it on for (SuperAdmin → Special →
       // "Activate New User"; tenants.ui_config.special.createUserEnabled).
@@ -738,9 +738,20 @@ async function handlePost(event) {
       `
 
       const tenantFeatures = tenant[0]?.features || []
-      const validFeatures = Array.isArray(features) 
+      // Account Admin follows the role (utils/user-features.mjs): stored for an
+      // admin, never for a regular user.
+      const validFeatures = (Array.isArray(features)
         ? features.filter(f => tenantFeatures.includes(f))
         : tenantFeatures
+      ).filter(f => f !== 'tenant-admin')
+      if (role === 'tenant_admin' && tenantFeatures.includes('tenant-admin')) validFeatures.push('tenant-admin')
+      // Branches a regular user is limited to (none = every branch); only this
+      // account's branches. Account admins always span every branch.
+      const branchIds = role === 'tenant_user' && Array.isArray(branches) ? [...new Set(branches.map(String))] : []
+      if (branchIds.length) {
+        const own = await sql`SELECT id::text AS id FROM branches WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${branchIds}::uuid[])`
+        if (own.length !== branchIds.length) return cors(400, { error: 'Unknown branch' })
+      }
 
       // Hash password
       const bcrypt = await import('bcryptjs')
@@ -784,6 +795,12 @@ async function handlePost(event) {
         INSERT INTO tenant_memberships (user_id, tenant_id, role, features)
         VALUES (${newUserId}, ${tenantId}, ${role}, ${JSON.stringify(validFeatures)}::jsonb)
       `
+      for (const bid of branchIds) {
+        await sql`
+          INSERT INTO user_branches (tenant_id, user_id, branch_id, role)
+          VALUES (${tenantId}::uuid, ${newUserId}::uuid, ${bid}::uuid, 'member')
+        `
+      }
 
       return cors(201, { user: userResult[0] })
     }

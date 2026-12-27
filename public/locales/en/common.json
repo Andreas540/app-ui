@@ -1331,6 +1331,8 @@
     "globalView": "🌐 Global View"
   },
   "createUser": {
+    "branchesLabel": "Branch access",
+    "branchesHelp": "None ticked = every branch. Which pages they have in each branch can be set afterwards under Permissions.",
     "title": "Create New User",
     "emailRequired": "Email *",
     "emailPlaceholder": "user@example.com",

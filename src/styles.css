@@ -1669,6 +1669,10 @@ input.time-field--invalid { border-color: var(--color-error); }
 .branch-bar__option--all { border-bottom: 1px solid var(--border); margin-bottom: 4px; padding-bottom: 8px; }
 .branch-bar__only { height: 28px; padding: 0 10px; font-size: 12px; }
 
+/* New User: branch access, one checkbox per branch */
+.create-user__branches { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; }
+.create-user__branch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }
+
 /* Branches → Colour: name, swatch, colour select (theme colours only), saved note */
 .branch-color__row { display: grid; grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
 .branch-color__swatch { width: 14px; height: 14px; }

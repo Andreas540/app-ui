@@ -1,6 +1,6 @@
 import type { FeatureId, ModuleId } from './features'
 import { AVAILABLE_FEATURES } from './features'
-import { NAV_ITEMS } from './navItems'
+import { NAV_ITEMS, NAV_SECTIONS } from './navItems'
 
 export interface ModuleDef {
   id: ModuleId
@@ -21,7 +21,7 @@ function featuresForModule(moduleId: ModuleId): FeatureId[] {
     .map(f => f.id) as FeatureId[]
 }
 
-export const MODULES: ModuleDef[] = [
+const MODULE_LIST: ModuleDef[] = [
   {
     id: 'sales',
     name: 'Sales & Cash Flow',
@@ -87,6 +87,19 @@ export const MODULES: ModuleDef[] = [
     features: featuresForModule('admin'),
   },
 ]
+
+// Modules in the menu's order (NAV_SECTIONS: POS first, Admin last), so every
+// permission list (Tenant Admin users, SuperAdmin accounts and subscriptions) reads
+// like the menu. A module sits where its pages' menu section is; 'top' (Search) is
+// skipped, it heads the menu outside any section.
+const SECTION_ORDER = new Map<string, number>(NAV_SECTIONS.map((s, i) => [s.id, i]))
+function moduleRank(m: ModuleDef): number {
+  const sections = m.features
+    .map(f => NAV_ITEMS.find(n => n.id === f)?.section)
+    .filter((s): s is NonNullable<typeof s> => !!s && s !== 'top')
+  return Math.min(...sections.map(s => SECTION_ORDER.get(s) ?? 999), 999)
+}
+export const MODULES: ModuleDef[] = [...MODULE_LIST].sort((a, b) => moduleRank(a) - moduleRank(b))
 
 export function getModule(id: ModuleId): ModuleDef | undefined {
   return MODULES.find(m => m.id === id)
