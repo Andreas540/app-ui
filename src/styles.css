@@ -1679,6 +1679,31 @@ input.time-field--invalid { border-color: var(--color-error); }
 :root { --tl-label: clamp(140px, 30vw, 320px); }
 .tl-label { width: var(--tl-label); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
 
+/* Work log tab of the external employee page (components/WorkLogTab.tsx, db/125) */
+.worklog { display: grid; gap: 12px; margin-top: 8px; }
+.worklog__day { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.worklog__day input { flex: 1; min-width: 0; }
+.worklog__day button { height: var(--control-h); padding: 0 14px; flex-shrink: 0; }
+.worklog__task { border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 4px; min-width: 0; }
+.worklog__task--running { border-color: var(--primary); }
+.worklog__task textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.worklog__row { display: flex; gap: 10px; align-items: flex-end; min-width: 0; }
+.worklog__row > button { height: var(--control-h); padding: 0 16px; flex-shrink: 0; }
+.worklog__stop { background: var(--color-error); color: #fff; border-color: var(--color-error); }
+.worklog__clock { height: var(--control-h); display: flex; align-items: center; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--primary); }
+.worklog__check { display: flex; align-items: center; gap: 8px; height: var(--control-h); margin: 0; white-space: nowrap; }
+.worklog__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.worklog__add { justify-self: start; height: var(--control-h); padding: 0 18px; }
+.worklog__totals { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* Customer page > Time report (components/CustomerTimeReportModal.tsx) */
+.time-report__totals { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.time-report__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.time-report__table th, .time-report__table td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.time-report__table th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+.time-report__table .num { text-align: right; white-space: nowrap; }
+.time-report__nonbillable td { color: var(--text-secondary); }
+
 /* New User: branch access, one checkbox per branch */
 .create-user__branches { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; }
 .create-user__branch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }

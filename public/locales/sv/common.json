@@ -288,7 +288,8 @@
     "languageEn": "Engelska",
     "externalPages": "Anställdas sidor",
     "page_timeReporting": "Tidrapportering",
-    "page_pendingOrders": "Väntande ordrar"
+    "page_pendingOrders": "Väntande ordrar",
+    "page_workLog": "Arbetslogg"
   },
   "production": {
     "sectionTitle": "Produktion",
@@ -2824,5 +2825,27 @@
     "confirmOver": "Ordern tar {{pos}} över totalbeloppet. Spara ändå?",
     "numberTaken": "Det här PO-numret används redan",
     "linkedOrders": "Ordrar"
+  },
+  "timeReport": {
+    "title": "Tidrapport",
+    "period_month": "Denna månad",
+    "period_lastMonth": "Förra månaden",
+    "period_year": "I år",
+    "period_all": "Alla",
+    "period_custom": "Valfri",
+    "from": "Från",
+    "to": "Till",
+    "loadFailed": "Kunde inte hämta tidrapporten.",
+    "none": "Inget arbete loggat för perioden.",
+    "total": "Totalt",
+    "billable": "Debiterbart",
+    "date": "Datum",
+    "employee": "Vem",
+    "description": "Utfört arbete",
+    "hours": "Timmar",
+    "rate": "Timpris",
+    "amount": "Belopp",
+    "notBillable": "ej debiterbart",
+    "running": "klockan går"
   }
 }

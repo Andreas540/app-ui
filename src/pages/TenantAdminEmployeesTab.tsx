@@ -116,7 +116,7 @@ export default function TenantAdminEmployeesTab({ initialSubTab, branchOnly = fa
 
   // External employee pages every employee has unless unticked on their profile
   // (ui_config.ui.employeePages; exceptions in employees.external_pages, db/87).
-  const [empPages, setEmpPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false })
+  const [empPages, setEmpPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false, workLog: false })
   const [empPagesLoaded, setEmpPagesLoaded] = useState<EmployeePages | null>(null)
   const [empPagesSaving, setEmpPagesSaving] = useState(false)
   const [empPagesDone, setEmpPagesDone] = useState('')

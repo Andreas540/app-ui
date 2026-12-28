@@ -46,6 +46,8 @@ export interface TenantConfig {
     customerDetailShowLog: boolean
     /** Purchase Orders from this customer (db/124); shown by default. */
     customerDetailShowPurchaseOrders: boolean
+    /** Time report (Work log, db/125); shown while the Work log page is on for the account. */
+    customerDetailShowTimeReport: boolean
     /** Supplier Detail buttons (Tenant Admin > UI Settings > Supplier Detail); all shown by default. */
     supplierDetailShowNewOrder: boolean
     supplierDetailShowNewPayment: boolean
@@ -155,6 +157,7 @@ export const defaultConfig: TenantConfig = {
     customerDetailShowConversation: true,
     customerDetailShowLog: false,
     customerDetailShowPurchaseOrders: true,
+    customerDetailShowTimeReport: true,
     supplierDetailShowNewOrder: true,
     supplierDetailShowNewPayment: true,
     supplierDetailShowPurchaseOrders: true,
@@ -274,10 +277,10 @@ export type TimePagesLayout = 'separate' | 'sections' | 'combined'
 
 /** External employee pages (outside the app, opened from the employee's link).
  *  Mirrors netlify/functions/utils/employee-pages.mjs. */
-export type EmployeePage = 'timeReporting' | 'pendingOrders'
+export type EmployeePage = 'timeReporting' | 'pendingOrders' | 'workLog'
 export type EmployeePages = Record<EmployeePage, boolean>
-export const EMPLOYEE_PAGES: EmployeePage[] = ['timeReporting', 'pendingOrders']
-const EMPLOYEE_PAGES_BUILTIN: EmployeePages = { timeReporting: true, pendingOrders: false }
+export const EMPLOYEE_PAGES: EmployeePage[] = ['timeReporting', 'pendingOrders', 'workLog']
+const EMPLOYEE_PAGES_BUILTIN: EmployeePages = { timeReporting: true, pendingOrders: false, workLog: false }
 
 /** The tenant's default pages, from a ui_config object (or the cached one). */
 export function employeePageDefaultsFrom(ui: { employeePages?: Partial<EmployeePages> } | undefined): EmployeePages {
@@ -291,7 +294,7 @@ export function getEmployeePageDefaults(tenantId: string | null | undefined): Em
 }
 // What an employee has when the tenant has the page on and nothing is stored for
 // them: time reporting ticked, pending orders unticked (given per employee).
-const EMPLOYEE_PAGES_START: EmployeePages = { timeReporting: true, pendingOrders: false }
+const EMPLOYEE_PAGES_START: EmployeePages = { timeReporting: true, pendingOrders: false, workLog: false }
 
 /** An employee's pages: only pages the tenant has on (the master switch); within
  *  those, what is stored for the employee, else EMPLOYEE_PAGES_START. Pass {} for

@@ -288,7 +288,8 @@
     "languageEn": "English",
     "externalPages": "Employee pages",
     "page_timeReporting": "Time reporting",
-    "page_pendingOrders": "Pending orders"
+    "page_pendingOrders": "Pending orders",
+    "page_workLog": "Work log"
   },
   "production": {
     "sectionTitle": "Production",
@@ -2813,5 +2814,27 @@
     "confirmOver": "The order takes {{pos}} past its total. Save anyway?",
     "numberTaken": "This PO number is already used",
     "linkedOrders": "Orders"
+  },
+  "timeReport": {
+    "title": "Time report",
+    "period_month": "This month",
+    "period_lastMonth": "Last month",
+    "period_year": "This year",
+    "period_all": "All",
+    "period_custom": "Custom",
+    "from": "From",
+    "to": "To",
+    "loadFailed": "Could not load the time report.",
+    "none": "No work logged for this period.",
+    "total": "Total",
+    "billable": "Billable",
+    "date": "Date",
+    "employee": "Who",
+    "description": "What was done",
+    "hours": "Hours",
+    "rate": "Rate",
+    "amount": "Amount",
+    "notBillable": "not billable",
+    "running": "clock running"
   }
 }

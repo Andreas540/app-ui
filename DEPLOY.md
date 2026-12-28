@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/125_work_logs.sql` — the Work log: new table `work_logs` (tasks per customer: date, description, minutes / running clock, billable, rate) and a trigger so a customer's logs follow the customer's branch. Additive. The Work log page is off for every account until turned on, so order with the code doesn't matter; run it first anyway. Check: `SELECT to_regclass('work_logs') IS NOT NULL, (SELECT count(*) FROM pg_trigger WHERE tgname = 'customer_work_logs_follow_branch' AND NOT tgisinternal)` → true, 1.
 
 **Applied to production:**
 - Believed current through `db/124_customer_purchase_orders.sql`.
