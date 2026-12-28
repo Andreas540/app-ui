@@ -17,10 +17,11 @@
 
 // Mirrored for display in src/lib/tenantConfig.ts (getEmployeePageDefaults).
 
-export const EMPLOYEE_PAGES = ['timeReporting', 'pendingOrders']
-const BUILTIN = { timeReporting: true, pendingOrders: false }
+// workLog (db/125): tasks per customer, off by default and given per employee.
+export const EMPLOYEE_PAGES = ['timeReporting', 'pendingOrders', 'workLog']
+const BUILTIN = { timeReporting: true, pendingOrders: false, workLog: false }
 // What an employee has when the tenant has the page on and nothing is stored for them.
-const EMPLOYEE_START = { timeReporting: true, pendingOrders: false }
+const EMPLOYEE_START = { timeReporting: true, pendingOrders: false, workLog: false }
 
 export function tenantPageDefaults(uiConfig) {
   const s = uiConfig?.ui?.employeePages || {}

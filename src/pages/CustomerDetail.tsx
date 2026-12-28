@@ -9,10 +9,11 @@ import { useLocale } from '../contexts/LocaleContext'
 import { DateInput } from '../components/DateInput'
 import OrderDetailModal from '../components/OrderDetailModal'
 import PurchaseOrderModal from '../components/PurchaseOrderModal'
+import CustomerTimeReportModal from '../components/CustomerTimeReportModal'
 import PaymentDetailModal from '../components/PaymentDetailModal'
 import CustomerLogModal from '../components/CustomerLogModal'
 import { useAuth } from '../contexts/AuthContext'
-import { getTenantConfig } from '../lib/tenantConfig'
+import { getTenantConfig, getEmployeePageDefaults } from '../lib/tenantConfig'
 import { COUNTRIES } from '../lib/countries'
 import { useCurrency } from '../lib/useCurrency'
 import PrintDialog from '../components/PrintDialog'
@@ -64,6 +65,8 @@ function PlatformShareIcon({ platform }: { platform: Platform }) {
 export default function CustomerDetailPage() {
   // Purchase orders from this customer (db/124)
   const [showPoModal, setShowPoModal] = useState(false)
+  // Work logged for this customer (db/125)
+  const [showTimeReport, setShowTimeReport] = useState(false)
   const stripe = useBranchStripe()
   const { t, i18n } = useTranslation()
   const { t: ti } = useTranslation('info')
@@ -84,6 +87,8 @@ export default function CustomerDetailPage() {
   const cfgShowConversation    = tenantUi.customerDetailShowConversation
   const cfgShowLog             = tenantUi.customerDetailShowLog
   const cfgShowPurchaseOrders  = tenantUi.customerDetailShowPurchaseOrders !== false
+  // Only while the account has the Work log page on (Tenant Admin > Employees > Other)
+  const cfgShowTimeReport      = tenantUi.customerDetailShowTimeReport !== false && getEmployeePageDefaults(user?.tenantId).workLog
   // --- Hooks (fixed, stable order) ---
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -1026,6 +1031,16 @@ export default function CustomerDetailPage() {
             {t('tenantCustom.supplierDetailPurchaseOrders')}
           </button>
         )}
+        {cfgShowTimeReport && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setShowTimeReport(true)}
+            style={{ height: 28, fontSize: 12, padding: '0 10px', borderRadius: 6, whiteSpace: 'nowrap' }}
+          >
+            {t('timeReport.title')}
+          </button>
+        )}
         {/* Non-default buttons — Log, New Booking, then share buttons together (alphabetical) */}
         {cfgShowLog && (
           <button
@@ -1638,6 +1653,14 @@ export default function CustomerDetailPage() {
         )}
       </div>
 
+      {data?.customer && showTimeReport && (
+        <CustomerTimeReportModal
+          isOpen
+          onClose={() => setShowTimeReport(false)}
+          customerId={data.customer.id}
+          customerName={data.customer.name}
+        />
+      )}
       {data?.customer && (
         <PurchaseOrderModal
           isOpen={showPoModal}

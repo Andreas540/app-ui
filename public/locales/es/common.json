@@ -288,7 +288,8 @@
     "languageEn": "Inglés",
     "externalPages": "Páginas del empleado",
     "page_timeReporting": "Registro de horas",
-    "page_pendingOrders": "Órdenes pendientes"
+    "page_pendingOrders": "Órdenes pendientes",
+    "page_workLog": "Registro de trabajo"
   },
   "production": {
     "sectionTitle": "Producción",
@@ -2824,5 +2825,27 @@
     "confirmOver": "El pedido supera el total de {{pos}}. ¿Guardar de todos modos?",
     "numberTaken": "Este número de orden de compra ya se usa",
     "linkedOrders": "Pedidos"
+  },
+  "timeReport": {
+    "title": "Informe de horas",
+    "period_month": "Este mes",
+    "period_lastMonth": "Mes pasado",
+    "period_year": "Este año",
+    "period_all": "Todo",
+    "period_custom": "Personalizado",
+    "from": "Desde",
+    "to": "Hasta",
+    "loadFailed": "No se pudo cargar el informe de horas.",
+    "none": "No hay trabajo registrado en este periodo.",
+    "total": "Total",
+    "billable": "Facturable",
+    "date": "Fecha",
+    "employee": "Quién",
+    "description": "Qué se hizo",
+    "hours": "Horas",
+    "rate": "Tarifa",
+    "amount": "Importe",
+    "notBillable": "no facturable",
+    "running": "reloj en marcha"
   }
 }

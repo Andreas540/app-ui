@@ -5,6 +5,7 @@ import { todayYMD, formatLongDate, clockMinutes, formatShiftEnd } from '../lib/t
 import { RefreshIcon } from '../components/RefreshIcon'
 import PendingOrdersList from '../components/PendingOrdersList'
 import { API_BASE } from '../lib/apiBase'
+import WorkLogTab from '../components/WorkLogTab'
 
 type Employee = {
   id: string
@@ -21,8 +22,16 @@ type Employee = {
   /** The language the page opens in (the employee's, set in Employees). */
   language: Language | null
   /** The external pages this employee has (Tenant Admin → Employees → Other). */
-  pages: { timeReporting: boolean; pendingOrders: boolean }
+  pages: { timeReporting: boolean; pendingOrders: boolean; workLog: boolean }
 }
+
+// The page's tabs, in order, and the employee page each needs (Work log: db/125).
+type Tab = 'time' | 'orders' | 'work'
+const TAB_PAGE: Record<Tab, keyof Employee['pages']> = { time: 'timeReporting', orders: 'pendingOrders', work: 'workLog' }
+const TABS: Tab[] = ['time', 'orders', 'work']
+const allowedTabs = (emp: Employee) => TABS.filter(x => emp.pages[TAB_PAGE[x]])
+/** The tab to show: the wanted one if this person has it, else their first. */
+const tabFor = (emp: Employee, wanted: Tab): Tab => allowedTabs(emp).includes(wanted) ? wanted : (allowedTabs(emp)[0] ?? 'time')
 
 type BreakOptions = {
   /** Start Break / End Break: the employee's two taps decide the length. */
@@ -71,6 +80,7 @@ const translations = {
     timeEntry: 'Time Entry',
     tabTimeReporting: 'Time reporting',
     tabPendingOrders: 'Pending orders',
+    tabWorkLog: 'Work log',
     byCustomer: 'By customer',
     byProduct: 'By product',
     colCustomer: 'Customer',
@@ -131,6 +141,7 @@ const translations = {
     timeEntry: 'Registro de Tiempo',
     tabTimeReporting: 'Registro de horas',
     tabPendingOrders: 'Órdenes pendientes',
+    tabWorkLog: 'Registro de trabajo',
     byCustomer: 'Por cliente',
     byProduct: 'Por producto',
     colCustomer: 'Cliente',
@@ -279,9 +290,13 @@ export default function TimeEntrySimple() {
   const t = translations[lang]
   // Tab and listing survive a reload (e.g. the automatic one after a deploy).
   // sessionStorage: this browser tab only.
-  const [tab, setTab] = useState<'time' | 'orders'>(() =>
-    sessionStorage.getItem('employeePageTab') === 'orders' ? 'orders' : 'time')
+  const [tab, setTab] = useState<Tab>(() => {
+    const saved = sessionStorage.getItem('employeePageTab')
+    return saved === 'orders' || saved === 'work' ? saved : 'time'
+  })
   useEffect(() => { sessionStorage.setItem('employeePageTab', tab) }, [tab])
+  // Bumped on a tab tap, so the Work log reloads its day
+  const [workLogKey, setWorkLogKey] = useState(0)
   // Pending orders tab: one row per customer and product still to deliver
   const [pendingRows, setPendingRows] = useState<{ customer: string; product: string; qty: number }[] | null>(null)
   const [pendingFailed, setPendingFailed] = useState(false)
@@ -380,6 +395,7 @@ export default function TimeEntrySimple() {
       pages: {
         timeReporting: me.pages ? me.pages.timeReporting === true : true,
         pendingOrders: me.pages?.pendingOrders === true,
+        workLog: me.pages?.workLog === true,
       },
     }
   }
@@ -409,8 +425,7 @@ export default function TimeEntrySimple() {
         const emp = await fetchMe()
         setEmployee(emp)
         if (emp.language) setLang(emp.language)
-        if (!emp.pages.timeReporting) setTab('orders')
-        else if (!emp.pages.pendingOrders) setTab('time')
+        setTab(prev => tabFor(emp, prev))
 
         // Clean URL (remove token) without needing a manual reload
         navigate('/time-entry-simple', { replace: true })
@@ -427,8 +442,7 @@ export default function TimeEntrySimple() {
       const emp = await fetchMe()
       setEmployee(emp)
       if (emp.language) setLang(emp.language)
-      if (!emp.pages.timeReporting) setTab('orders')
-      else if (!emp.pages.pendingOrders) setTab('time')
+      setTab(prev => tabFor(emp, prev))
 
       if (emp.pages.timeReporting) await loadTodayEntry()
     } catch (e: any) {
@@ -476,12 +490,10 @@ export default function TimeEntrySimple() {
     const emp = toEmployee(me)
     // Same pages: keep the employee object, so nothing on screen reloads.
     setEmployee(prev =>
-      prev && prev.pages.timeReporting === emp.pages.timeReporting && prev.pages.pendingOrders === emp.pages.pendingOrders
+      prev && TABS.every(x => prev.pages[TAB_PAGE[x]] === emp.pages[TAB_PAGE[x]])
         ? prev
         : emp)
-    setTab(prev => ((prev === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders)
-      ? prev
-      : (emp.pages.timeReporting ? 'time' : 'orders')))
+    setTab(prev => tabFor(emp, prev))
     // Fresh data for the tab on screen, quietly (the loaders show no loading
     // state), so e.g. "Pending" turns into "Approved" by itself.
     if (tab === 'time' && emp.pages.timeReporting) {
@@ -493,7 +505,7 @@ export default function TimeEntrySimple() {
   // Opening the Pending orders tab (or a tab tap, which renews the employee)
   // loads its list.
   useEffect(() => {
-    if (employee?.pages.pendingOrders && (tab === 'orders' || !employee.pages.timeReporting)) loadPendingOrders()
+    if (employee && tabFor(employee, tab) === 'orders') loadPendingOrders()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, employee])
 
@@ -516,14 +528,14 @@ export default function TimeEntrySimple() {
   // reloads that tab. A page taken away since the page was opened disappears; a
   // deactivated employee gets the no-session screen; the tab's data is fresh.
   // Tapping the open tab refreshes it too.
-  async function openTab(next: 'time' | 'orders') {
+  async function openTab(next: Tab) {
     setTab(next)
     if (await reloadIfNewVersion()) return
     try {
       const emp = await fetchMe()
-      const allowed = next === 'time' ? emp.pages.timeReporting : emp.pages.pendingOrders
-      const target = allowed ? next : (emp.pages.timeReporting ? 'time' : 'orders')
+      const target = tabFor(emp, next)
       setTab(target)
+      if (target === 'work') setWorkLogKey(k => k + 1)
       // New employee object: the effect on [employee] reloads the week's entries.
       setEmployee(emp)
       if (target === 'time' && emp.pages.timeReporting) await loadTodayEntry()
@@ -868,14 +880,17 @@ const to = toLocalYMD(toDate)
   if (err) return <div className="card page-narrow"><p style={{ color: 'var(--color-error)' }}>{t.error} {err}</p></div>
   if (!employee) return <div className="card page-narrow"><p>{t.employeeNotFound}</p></div>
 
-  const showTime = employee.pages.timeReporting && tab === 'time'
-  const showOrders = employee.pages.pendingOrders && (tab === 'orders' || !employee.pages.timeReporting)
-  const bothPages = employee.pages.timeReporting && employee.pages.pendingOrders
+  const tabs = allowedTabs(employee)
+  const current = tabFor(employee, tab)
+  const showTime = tabs.length > 0 && current === 'time'
+  const showOrders = current === 'orders'
+  const showWork = current === 'work'
+  const tabLabel: Record<Tab, string> = { time: t.tabTimeReporting, orders: t.tabPendingOrders, work: t.tabWorkLog }
 
   return (
     <div className="card page-narrow">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-  <h3 style={{ margin: 0 }}>{showOrders ? t.tabPendingOrders : t.timeEntry}</h3>
+  <h3 style={{ margin: 0 }}>{showOrders ? t.tabPendingOrders : showWork ? t.tabWorkLog : t.timeEntry}</h3>
   <div style={{ display: 'flex', gap: 6 }}>
     {/* Refresh button: the same icon and button as Time reporting in the app */}
     <button
@@ -923,20 +938,21 @@ const to = toLocalYMD(toDate)
   </div>
 </div>
 
-      {bothPages && (
+      {tabs.length > 1 && (
         <div className="seg-bar seg-bar--fill" style={{ marginBottom: 8 }}>
-          <button type="button" className={`seg${tab === 'time' ? ' active' : ''}`} onClick={() => openTab('time')}>
-            {t.tabTimeReporting}
-          </button>
-          <button type="button" className={`seg${tab === 'orders' ? ' active' : ''}`} onClick={() => openTab('orders')}>
-            {t.tabPendingOrders}
-          </button>
+          {tabs.map(x => (
+            <button key={x} type="button" className={`seg${current === x ? ' active' : ''}`} onClick={() => openTab(x)}>
+              {tabLabel[x]}
+            </button>
+          ))}
         </div>
       )}
 
-      {!employee.pages.timeReporting && !employee.pages.pendingOrders && (
+      {tabs.length === 0 && (
         <p style={{ color: 'var(--text-secondary)' }}>{t.noPages}</p>
       )}
+
+      {showWork && <WorkLogTab key={workLogKey} lang={lang} />}
 
       {showOrders && (<>
         {pendingViews.byCustomer && pendingViews.byProduct && (

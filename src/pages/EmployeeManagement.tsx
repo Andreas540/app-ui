@@ -88,7 +88,7 @@ export default function EmployeeManagement() {
   const [savingJobTitle, setSavingJobTitle] = useState(false)
   const [active, setActive] = useState(true)
   const [language, setLanguage] = useState<EmployeeLanguage>('es')
-  const [pages, setPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false })
+  const [pages, setPages] = useState<EmployeePages>({ timeReporting: true, pendingOrders: false, workLog: false })
   // Pages the tenant has turned on (Tenant Admin → Employees → Other); only these
   // can be given or taken away per employee.
   const tenantPageDefaults = getEmployeePageDefaults(user?.tenantId)
