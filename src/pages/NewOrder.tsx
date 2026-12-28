@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { CustomerPoField, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
 import { orderFormShown } from '../lib/orderFormFields'
 import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Person, type Product, getAuthHeaders } from '../lib/api'
@@ -35,6 +36,8 @@ type Line = {
   unit_identifier: string
   /** "Removed from inventory" before delivery (db/85) */
   stock_removed?: boolean
+  /** The customer PO the line goes against (db/124) */
+  purchase_order_id?: string | null
 }
 
 type PrevOrderItem = {
@@ -361,6 +364,11 @@ export default function NewOrder() {
   }
 
   const person = useMemo(() => people.find(p => p.id === entityId), [people, entityId])
+  // The customer's purchase orders (db/124); a partner has none. Another customer: lines lose theirs.
+  const customerPos = useCustomerPos(person && person.type !== 'Partner' ? entityId : null)
+  useEffect(() => { setLines(ls => ls.some(l => l.purchase_order_id) ? ls.map(l => ({ ...l, purchase_order_id: null })) : ls) }, [entityId])
+  // POs this order takes past their total: a warning on those lines, and a question on save
+  const posOver = posOverTotal(customerPos, lines.map(l => ({ purchase_order_id: l.purchase_order_id, amount: (lineQty(l) || 0) * (linePrice(l) || 0) })))
   // Branch field: shown with several branches in view, pre-filled with the customer's
   const branch = useBranchChoice({ customerBranchId: person?.branch_id ?? null })
 
@@ -753,6 +761,15 @@ export default function NewOrder() {
               </div>
             )}
 
+            {!isCoverage && (
+              <CustomerPoField
+                pos={customerPos}
+                value={l.purchase_order_id}
+                onChange={id => updateLine(idx, { purchase_order_id: id })}
+                over={!!l.purchase_order_id && posOver.has(l.purchase_order_id)}
+              />
+            )}
+
             {/* Add / Remove links */}
             {allowMultipleRows && (
               <div style={{ marginTop: 6, display: 'flex', gap: 16 }}>
@@ -931,6 +948,10 @@ export default function NewOrder() {
           if (shippingCostStr.trim()) { const p = parseAmount(shippingCostStr); if (Number.isFinite(p) && p >= 0) shippingCostToSend = p }
 
           if (branch.missing) { alert(t('branchView.required')); return }
+          if (posOver.size > 0) {
+            const names = customerPos.filter(p => posOver.has(p.id)).map(p => p.po_number).join(', ')
+            if (!confirm(t('purchaseOrders.confirmOver', { pos: names }))) return
+          }
 
           try {
             const base = API_BASE
@@ -956,6 +977,7 @@ export default function NewOrder() {
                 covers_order_item_id: l.covers_order_item_id || null,
                 unit_identifier: l.unit_identifier?.trim() || null,
                 stock_removed: earlyRemoval && !delivered && l.stock_removed === true && isStockRemovable(products.find(p => p.id === l.product_id)),
+                purchase_order_id: l.purchase_order_id || null,
               })),
             }
 

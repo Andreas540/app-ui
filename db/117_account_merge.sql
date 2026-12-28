@@ -173,8 +173,11 @@ BEGIN
                      AND EXISTS (SELECT 1 FROM partners x WHERE x.tenant_id::text = p_into::text AND x.name = p.name)),
       'suppliers', (SELECT COALESCE(jsonb_agg(s.name), '[]') FROM suppliers s WHERE s.tenant_id::text = p_from::text
                       AND EXISTS (SELECT 1 FROM suppliers x WHERE x.tenant_id::text = p_into::text AND lower(x.name) = lower(s.name))),
+      -- Only POs to suppliers: a customer's PO number is the customer's own, unique
+      -- per customer (db/124), and never clashes or changes. (po_outbound_only)
       'po_numbers', (SELECT COALESCE(jsonb_agg(po.po_number), '[]') FROM purchase_orders po WHERE po.tenant_id::text = p_from::text
-                       AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id::text = p_into::text AND x.po_number = po.po_number)),
+                       AND po.po_type = 'outbound'
+                       AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id::text = p_into::text AND x.po_type = 'outbound' AND x.po_number = po.po_number)),
       'categories_joined', (SELECT count(*) FROM product_categories c WHERE c.tenant_id::text = p_from::text
                               AND EXISTS (SELECT 1 FROM product_categories x WHERE x.tenant_id::text = p_into::text
                                             AND x.name = c.name AND x.category_type = c.category_type)),
@@ -268,7 +271,8 @@ BEGIN
   UPDATE suppliers s SET name = s.name || ' (' || f.name || ')'
    WHERE s.tenant_id::text = p_from::text AND EXISTS (SELECT 1 FROM suppliers x WHERE x.tenant_id::text = p_into::text AND lower(x.name) = lower(s.name));
   UPDATE purchase_orders po SET po_number = po.po_number || '-' || v_suffix
-   WHERE po.tenant_id::text = p_from::text AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id::text = p_into::text AND x.po_number = po.po_number);
+   WHERE po.tenant_id::text = p_from::text AND po.po_type = 'outbound'
+     AND EXISTS (SELECT 1 FROM purchase_orders x WHERE x.tenant_id::text = p_into::text AND x.po_type = 'outbound' AND x.po_number = po.po_number);
 
   -- b) Fingerprints of every row of both accounts (account id and updated_at left
   --    out: the one changes by design, the other is stamped by any update).
@@ -475,5 +479,6 @@ $$;
 --             'time_entry_breaks_entry_fk', 'user_branches_branch_fk') AND condeferrable) AS deferrable_now,
 --          (SELECT prosrc LIKE '%code_suffix%' FROM pg_proc WHERE proname = 'account_merge') AS suffix_in_place,
 --          (SELECT prosrc LIKE '%receiving_only_pinned%' FROM pg_proc WHERE proname = 'account_merge') AS receiving_users_pinned,
---          (SELECT prosrc LIKE '%employee_suffix_kept%' FROM pg_proc WHERE proname = 'account_merge') AS employee_suffix_kept;
---   -- expect: true, 2, 5, 3, true, true, true
+--          (SELECT prosrc LIKE '%employee_suffix_kept%' FROM pg_proc WHERE proname = 'account_merge') AS employee_suffix_kept,
+--          (SELECT prosrc LIKE '%x.po_type = ''outbound''%' FROM pg_proc WHERE proname = 'account_merge') AS po_outbound_only;
+--   -- expect: true, 2, 5, 3, true, true, true, true

@@ -1080,6 +1080,8 @@
     "noOrdersForCustomer": "No orders found for this customer.",
     "chooseSelected": "Choose selected",
     "newSelection": "New selection",
+    "poNumber_one": "PO number",
+    "poNumber_other": "PO numbers",
     "invoiceDate": "Invoice date",
     "dueDate": "Due date",
     "estDeliveryDate": "Est. delivery date",
@@ -2794,5 +2796,22 @@
     "required": "Choose a branch.",
     "notAllowed": "You can't save to that branch.",
     "customerNotInView": "This customer has no history in the branches you're viewing. Choose another branch, or all branches, in the branch selector."
+  },
+  "purchaseOrders": {
+    "searchPlaceholder": "PO number or customer",
+    "includeDone": "Include used-up and expired",
+    "noneFound": "No customer POs found.",
+    "issued": "Issued",
+    "expires": "Expires",
+    "total": "Total",
+    "leftHeader": "Left",
+    "lineLabelShort": "PO",
+    "lineLabel": "Purchase order (optional)",
+    "none": "— None —",
+    "left": "{{amount}} left",
+    "overWarning": "This order takes the PO past its total. It can still be saved.",
+    "confirmOver": "The order takes {{pos}} past its total. Save anyway?",
+    "numberTaken": "This PO number is already used",
+    "linkedOrders": "Orders"
   }
 }

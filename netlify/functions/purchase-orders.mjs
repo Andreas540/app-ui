@@ -36,10 +36,9 @@ async function migrate(sql) {
       created_at    TIMESTAMPTZ DEFAULT now()
     )
   `.catch(() => {})
-  await sql`
-    CREATE UNIQUE INDEX IF NOT EXISTS purchase_orders_tenant_po_number
-      ON purchase_orders (tenant_id, po_number)
-  `.catch(() => {})
+  // PO numbers are unique per account for supplier POs and per customer for customer
+  // POs (db/124, which replaced the account-wide index). Not recreated here: it would
+  // put the old index back after db/124 removed it.
   await sql`
     CREATE TABLE IF NOT EXISTS purchase_order_items (
       id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -68,6 +67,10 @@ async function list(event) {
   const supplierId = event.queryStringParameters?.supplier_id
   // Only the branches in view (null = all)
   const ids = await branchesInView(sql, authz, event)
+  // Customer POs (db/124) have their own list; without po_type, supplier POs as before.
+  if (event.queryStringParameters?.po_type === 'inbound') {
+    return listInbound(sql, authz, ids, event.queryStringParameters?.customer_id || null)
+  }
 
   const pos = await sql`
     SELECT
@@ -165,6 +168,7 @@ async function list(event) {
     LEFT JOIN products p ON p.id = poi.product_id AND p.tenant_id = po.tenant_id
     WHERE po.tenant_id = ${authz.tenantId}
       AND ${branchIn(sql, ids, 'po.branch_id')}
+      AND po.po_type = 'outbound'
       ${supplierId ? sql`AND po.supplier_id = ${supplierId}` : sql``}
     GROUP BY po.id, s.name
     ORDER BY po.created_at DESC
@@ -175,6 +179,90 @@ async function list(event) {
       ...so, derived_status: deriveSupplierOrderStatus(stage_qty ?? {}),
     }))
   }
+  return cors(200, { purchase_orders: pos })
+}
+
+// Purchase orders FROM customers (po_type 'inbound', db/124). "Used" is what order
+// lines tied to the PO come to (qty x price), the way supplier POs count supply
+// order lines. Same shape as the supplier list, so the same modal shows both.
+async function listInbound(sql, authz, ids, customerId) {
+  const pos = await sql`
+    SELECT
+      po.id, po.po_number, po.po_type, po.customer_id, c.name AS customer_name,
+      po.issue_date, po.exp_date,
+      po.notes, po.total_amount, po.doc_name, po.created_at,
+      COALESCE(
+        po.total_amount - (
+          SELECT COALESCE(SUM(oi.qty * oi.unit_price), 0)
+          FROM order_items oi WHERE oi.purchase_order_id = po.id
+        ),
+        po.total_amount
+      ) AS remaining_amount,
+      COALESCE(
+        json_agg(
+          json_build_object(
+            'id',         poi.id,
+            'product_id', poi.product_id,
+            'product_name', p.name,
+            'variant',    p.variant,
+            'variant_2',  p.variant_2,
+            'match_mode', poi.match_mode,
+            'qty',        poi.qty,
+            'unit_price', poi.unit_price,
+            'item_total', poi.qty * poi.unit_price,
+            'consumed', (
+              CASE WHEN poi.match_mode = 'product' THEN (
+                SELECT COALESCE(SUM(oi2.qty * oi2.unit_price), 0)
+                FROM order_items oi2
+                JOIN products p_link ON p_link.id = oi2.product_id
+                WHERE oi2.purchase_order_id = po.id AND p_link.name = p.name
+              )
+              ELSE (
+                SELECT COALESCE(SUM(oi2.qty * oi2.unit_price), 0)
+                FROM order_items oi2
+                WHERE oi2.purchase_order_id = po.id AND oi2.product_id = poi.product_id
+              )
+              END
+            )
+          ) ORDER BY poi.created_at
+        ) FILTER (WHERE poi.id IS NOT NULL),
+        '[]'::json
+      ) AS items,
+      (
+        SELECT COALESCE(json_agg(ord_row ORDER BY ord_row.order_date DESC), '[]'::json)
+        FROM (
+          SELECT
+            o.id,
+            o.order_no, order_ref(o.branch_id, o.order_no) AS order_ref,
+            o.order_date::text,
+            o.delivered,
+            COALESCE((SELECT SUM(t.qty * t.unit_price) FROM order_items t WHERE t.order_id = o.id), 0)::numeric(12,2) AS total,
+            COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.order_id = o.id AND pm.tenant_id = po.tenant_id), 0)::numeric(12,2) AS paid_amount,
+            (
+              SELECT string_agg(label, ', ' ORDER BY label)
+              FROM (
+                SELECT DISTINCT CONCAT_WS(' · ', p2.name, NULLIF(p2.variant, ''), NULLIF(p2.variant_2, '')) AS label
+                FROM order_items oi3 JOIN products p2 ON p2.id = oi3.product_id
+                WHERE oi3.order_id = o.id
+              ) pl
+            ) AS products
+          FROM orders o
+          -- Orders with at least one line on this PO, each listed once
+          WHERE o.tenant_id = po.tenant_id
+            AND o.id IN (SELECT oi.order_id FROM order_items oi WHERE oi.purchase_order_id = po.id)
+        ) ord_row
+      ) AS linked_orders
+    FROM purchase_orders po
+    LEFT JOIN customers c ON c.id = po.customer_id AND c.tenant_id = po.tenant_id
+    LEFT JOIN purchase_order_items poi ON poi.po_id = po.id
+    LEFT JOIN products p ON p.id = poi.product_id AND p.tenant_id = po.tenant_id
+    WHERE po.tenant_id = ${authz.tenantId}
+      AND po.po_type = 'inbound'
+      AND ${branchIn(sql, ids, 'po.branch_id')}
+      ${customerId ? sql`AND po.customer_id = ${customerId}::uuid` : sql``}
+    GROUP BY po.id, c.name
+    ORDER BY po.created_at DESC
+  `
   return cors(200, { purchase_orders: pos })
 }
 
@@ -212,7 +300,9 @@ async function create(event) {
   if (authz.error) return cors(403, { error: authz.error })
 
   const body = JSON.parse(event.body || '{}')
-  const { supplier_id, po_number, issue_date, exp_date, notes, total_amount, doc_data, doc_name, items } = body
+  const { supplier_id, customer_id, po_number, issue_date, exp_date, notes, total_amount, doc_data, doc_name, items } = body
+  // A PO from a customer (db/124), or one to a supplier as before.
+  const inbound = body.po_type === 'inbound'
 
   if (!po_number?.trim()) return cors(400, { error: 'po_number is required' })
   if (!issue_date)         return cors(400, { error: 'issue_date is required' })
@@ -221,18 +311,29 @@ async function create(event) {
   await sql`ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS doc_data TEXT`.catch(() => {})
   await sql`ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS doc_name TEXT`.catch(() => {})
 
-  // The PO's branch: the form's, else the branch in view.
-  const branch = await branchForCreate(sql, authz, event, body.branch_id)
-  if (branch.error) return cors(branch.status, { error: branch.error })
+  // The PO's branch. A customer's PO is that customer's branch's, so it follows the
+  // customer (and moves with them); a supplier PO: the form's, else the branch in view.
+  let branchId
+  if (inbound) {
+    if (!customer_id) return cors(400, { error: 'customer_id is required' })
+    const [c] = await sql`SELECT branch_id FROM customers WHERE id = ${customer_id}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+    if (!c) return cors(404, { error: 'Customer not found' })
+    branchId = c.branch_id
+  } else {
+    const branch = await branchForCreate(sql, authz, event, body.branch_id)
+    if (branch.error) return cors(branch.status, { error: branch.error })
+    branchId = branch.branchId
+  }
 
   const [po] = await sql`
-    INSERT INTO purchase_orders (tenant_id, branch_id, po_number, po_type, supplier_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
+    INSERT INTO purchase_orders (tenant_id, branch_id, po_number, po_type, supplier_id, customer_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
     VALUES (
       ${authz.tenantId},
-      ${branch.branchId},
+      ${branchId},
       ${po_number.trim()},
-      'outbound',
-      ${supplier_id || null},
+      ${inbound ? 'inbound' : 'outbound'},
+      ${inbound ? null : (supplier_id || null)},
+      ${inbound ? customer_id : null},
       ${issue_date},
       ${exp_date || null},
       ${notes?.trim() || null},
@@ -241,7 +342,11 @@ async function create(event) {
       ${doc_name || null}
     )
     RETURNING id, po_number
-  `
+  `.catch(e => {
+    if (e?.code === '23505') return [{ duplicate: true }]
+    throw e
+  })
+  if (po.duplicate) return cors(409, { error: 'PO_NUMBER_TAKEN' })
 
   if (Array.isArray(items) && items.length > 0) {
     for (const item of items) {
@@ -277,15 +382,24 @@ async function update(event) {
   if (!po_number?.trim()) return cors(400, { error: 'po_number is required' })
   if (!issue_date) return cors(400, { error: 'issue_date is required' })
 
-  await sql`
-    UPDATE purchase_orders SET
-      po_number    = ${po_number.trim()},
-      issue_date   = ${issue_date},
-      exp_date     = ${exp_date || null},
-      notes        = ${notes?.trim() || null},
-      total_amount = ${total_amount != null ? Number(total_amount) : null}
-    WHERE id = ${id} AND tenant_id = ${authz.tenantId}
-  `
+  // The PO must be this account's: its lines are replaced below by PO id alone.
+  const own = await sql`SELECT 1 FROM purchase_orders WHERE id = ${id}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+  if (own.length === 0) return cors(404, { error: 'PO not found' })
+
+  try {
+    await sql`
+      UPDATE purchase_orders SET
+        po_number    = ${po_number.trim()},
+        issue_date   = ${issue_date},
+        exp_date     = ${exp_date || null},
+        notes        = ${notes?.trim() || null},
+        total_amount = ${total_amount != null ? Number(total_amount) : null}
+      WHERE id = ${id} AND tenant_id = ${authz.tenantId}
+    `
+  } catch (e) {
+    if (e?.code === '23505') return cors(409, { error: 'PO_NUMBER_TAKEN' })
+    throw e
+  }
 
   // Replace items: delete existing, re-insert
   await sql`DELETE FROM purchase_order_items WHERE po_id = ${id}`
