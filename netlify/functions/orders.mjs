@@ -5,6 +5,7 @@ import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
 import { linkLinePo, validCustomerPoIds } from './utils/customer-po.mjs';
 import { customerProjectId } from './utils/project.mjs';
+import { setLineText } from './utils/line-text.mjs';
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -215,7 +216,20 @@ const TENANT_ID = authz.tenantId;
         unit_identifier: item.unit_identifier?.trim() || null,
         wantsRemoval: item.stock_removed === true,
         purchase_order_id: item.purchase_order_id || null,
+        line_text: item.line_text || null,
       });
+    }
+
+    // Billing work log tasks (db/128, the customer's Time report): the tasks become
+    // this order's lines and are marked billed with it. Refused before anything is
+    // saved unless every task is this customer's, billable, not billed, clock stopped.
+    const workLogIds = Array.isArray(body.work_log_ids) ? [...new Set(body.work_log_ids.map(String))] : [];
+    if (workLogIds.length) {
+      const [chk] = await sql`
+        SELECT count(*)::int AS n FROM work_logs
+         WHERE tenant_id = ${TENANT_ID}::uuid AND customer_id = ${customer_id}::uuid AND id = ANY(${workLogIds}::uuid[])
+           AND billable AND order_id IS NULL AND timer_started_at IS NULL`;
+      if (chk.n !== workLogIds.length) return cors(409, { error: 'WORK_LOG_NOT_BILLABLE' });
     }
 
     // "Removed from inventory" (db/85): only when the tenant enabled it, the order is
@@ -286,6 +300,7 @@ const TENANT_ID = authz.tenantId;
         RETURNING id
       `;
       if (item.purchase_order_id && poOk.has(String(item.purchase_order_id))) await linkLinePo(sql, oi.id, item.purchase_order_id);
+      if (item.line_text) await setLineText(sql, oi.id, item.line_text);
       // Claim the unit: set it Listed with this order_item_id
       if (item.unitId) {
         await sql`
@@ -381,6 +396,13 @@ if (BLANCO_CUSTOMER_IDS.includes(customer_id)) {
     }
 
     await syncOrderStock(sql, orderId, validatedItems.filter(i => i.stockRemoved).map(i => i.product_id));
+
+    // The billed tasks (checked above). Only those still unbilled, so two clicks
+    // never mark a task on two orders.
+    if (workLogIds.length) {
+      await sql`UPDATE work_logs SET order_id = ${orderId}, updated_at = now()
+                 WHERE tenant_id = ${TENANT_ID}::uuid AND id = ANY(${workLogIds}::uuid[]) AND order_id IS NULL`;
+    }
 
     return cors(201, { ok: true, order_no: orderNo, order_ref: orderRef, order_id: orderId });
   } catch (e) {

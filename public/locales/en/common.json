@@ -665,7 +665,8 @@
     "coverageExpired": "Expired {{days}} days ago (based on order date)",
     "stockRemoved": "Remove from inventory",
     "stockRemovedStatus": "Removed from inventory",
-    "dueDate": "Delivery due date (optional)"
+    "dueDate": "Delivery due date (optional)",
+    "lineText": "Text on the invoice"
   },
   "warehouse": {
     "title": "Adjust Inventory",
@@ -2840,7 +2841,20 @@
     "rate": "Rate",
     "amount": "Amount",
     "notBillable": "not billable",
-    "running": "clock running"
+    "running": "clock running",
+    "billHours": "Bill hours",
+    "billCreated": "Order {{orders}} created.",
+    "toInvoice": "Create invoice →",
+    "billedOn": "billed, order {{order}}",
+    "cannotBill": "Tasks with a running clock, no time or no rate cannot be billed yet.",
+    "noService": "Hours are billed as a service, and this account has none yet.",
+    "service": "Service",
+    "chooseService": "Choose service…",
+    "showTasks": "Show tasks on the invoice (one line per task, with date and description)",
+    "createOrder": "Create order",
+    "notBillableNow": "Some of these tasks were billed or changed meanwhile. The list has been refreshed; please try again.",
+    "billFailed": "Could not create the order.",
+    "newService": "Create a service →"
   },
   "projects": {
     "title": "Projects",

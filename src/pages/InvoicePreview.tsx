@@ -46,6 +46,8 @@ type InvoiceData = {
     quantity: number
     unit_price: number
     amount: number
+    /** A billed task's date and description (db/128), under the product name */
+    line_text?: string | null
     /** The customer PO the line goes against (db/124) */
     po_number?: string | null
   }>
@@ -583,7 +585,7 @@ useEffect(() => {
                   </div>
                   {(invoiceData.orders || []).map((o, i) => (
                     <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 100px 120px 140px', gap: 16, padding: '12px 0', fontSize: 14, borderBottom: '1px solid #eee' }}>
-                      <div>{o.product}</div>
+                      <div>{o.product}{o.line_text && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{o.line_text}</div>}</div>
                       <div style={{ textAlign: 'right' }}>{o.quantity}</div>
                       <div style={{ textAlign: 'right' }}>{fmtMoney(o.unit_price)}</div>
                       <div style={{ textAlign: 'right' }}>{fmtMoney(o.amount)}</div>

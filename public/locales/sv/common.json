@@ -665,7 +665,8 @@
     "coverageExpired": "Gick ut för {{days}} dagar sedan (baserat på orderdatum)",
     "stockRemoved": "Ta bort från lager",
     "stockRemovedStatus": "Borttagen från lager",
-    "dueDate": "Leverans senast (valfritt)"
+    "dueDate": "Leverans senast (valfritt)",
+    "lineText": "Text på fakturan"
   },
   "warehouse": {
     "title": "Justera inventarie",
@@ -2851,7 +2852,20 @@
     "rate": "Timpris",
     "amount": "Belopp",
     "notBillable": "ej debiterbart",
-    "running": "klockan går"
+    "running": "klockan går",
+    "billHours": "Fakturera timmar",
+    "billCreated": "Order {{orders}} skapad.",
+    "toInvoice": "Skapa faktura →",
+    "billedOn": "fakturerad, order {{order}}",
+    "cannotBill": "Uppgifter med klocka igång, utan tid eller utan timpris kan inte faktureras än.",
+    "noService": "Timmar faktureras som en tjänst, och kontot har ingen än.",
+    "service": "Tjänst",
+    "chooseService": "Välj tjänst…",
+    "showTasks": "Visa uppgifterna på fakturan (en rad per uppgift, med datum och beskrivning)",
+    "createOrder": "Skapa order",
+    "notBillableNow": "Några av uppgifterna har fakturerats eller ändrats under tiden. Listan har uppdaterats; försök igen.",
+    "billFailed": "Kunde inte skapa ordern.",
+    "newService": "Skapa en tjänst →"
   },
   "projects": {
     "title": "Projekt",

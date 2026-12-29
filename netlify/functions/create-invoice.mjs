@@ -59,6 +59,8 @@ async function getData(event) {
           oi.unit_price,
           (oi.qty * oi.unit_price) as amount,
           o.order_date,
+          -- The line's own text (db/128): a billed task's date and description
+          to_jsonb(oi) ->> 'line_text' as line_text,
           -- The customer PO the line goes against (db/124), printed on the invoice
           (SELECT po.po_number FROM purchase_orders po WHERE po.id::text = to_jsonb(oi) ->> 'purchase_order_id') as po_number
         FROM orders o
@@ -67,7 +69,8 @@ async function getData(event) {
         WHERE o.customer_id = ${customerId}
           AND o.tenant_id = ${TENANT_ID}
         ORDER BY o.order_date DESC, o.id DESC
-        LIMIT 20
+        -- Lines, newest orders first; enough for an order of billed tasks
+        LIMIT 200
       `;
     }
 

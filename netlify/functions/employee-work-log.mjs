@@ -95,7 +95,8 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
         sql`
           SELECT w.id::text AS id, w.customer_id::text AS customer_id, w.project_id::text AS project_id, w.description, w.minutes,
                  w.timer_started_at, w.billable, w.rate::float8 AS rate,
-                 EXTRACT(EPOCH FROM (now() - w.timer_started_at))::int AS running_seconds
+                 EXTRACT(EPOCH FROM (now() - w.timer_started_at))::int AS running_seconds,
+                 (to_jsonb(w) ->> 'order_id') IS NOT NULL AS billed
             FROM work_logs w
            WHERE w.tenant_id = ${TENANT_ID}::uuid AND w.employee_id = ${EMPLOYEE_ID}::uuid AND w.work_date = ${date}::date
            ORDER BY w.created_at`,
@@ -117,7 +118,7 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
     // The task must be this person's own
     const ownTask = async (id) => {
       if (!id) return null
-      const [w] = await sql`SELECT id, work_date, customer_id FROM work_logs WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid AND employee_id = ${EMPLOYEE_ID}::uuid`
+      const [w] = await sql`SELECT id, work_date, customer_id, to_jsonb(work_logs) ->> 'order_id' AS order_id FROM work_logs WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid AND employee_id = ${EMPLOYEE_ID}::uuid`
       return w ?? null
     }
 
@@ -142,6 +143,8 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
 
     const task = await ownTask(body.id)
     if (!task) return cors(404, { error: 'Task not found' }, event)
+    // A billed task (db/128) is on an order: it no longer changes here.
+    if (task.order_id) return cors(409, { error: 'TASK_BILLED' }, event)
 
     if (action === 'update') {
       const sets = []

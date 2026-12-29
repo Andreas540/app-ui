@@ -32,6 +32,8 @@ type Order = {
   unit_price: number
   amount: number
   order_date: string
+  /** A billed task's date and description (db/128) */
+  line_text?: string | null
 }
 
 type UnregLine = {
@@ -737,7 +739,7 @@ const res = await fetch(`${base}/api/create-invoice`, {
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 80px', gap: 12, marginBottom: 4 }}>
                                 <div style={{ whiteSpace: 'nowrap' }}>{formatDate(order.order_date)}</div>
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{order.product}</div>
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{order.product}{order.line_text && <div className="helper">{order.line_text}</div>}</div>
                                 <div style={{ textAlign: 'right', fontWeight: 500 }}>{fmtMoney(order.amount)}</div>
                               </div>
                               <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 80px', gap: 12 }}>
@@ -759,7 +761,7 @@ const res = await fetch(`${base}/api/create-invoice`, {
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 80px', gap: 12, marginBottom: 4 }}>
                                     <div style={{ whiteSpace: 'nowrap' }}>{formatDate(order.order_date)}</div>
-                                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{order.product}</div>
+                                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{order.product}{order.line_text && <div className="helper">{order.line_text}</div>}</div>
                                     <div style={{ textAlign: 'right', fontWeight: 500 }}>{fmtMoney(order.amount)}</div>
                                   </div>
                                   <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 80px', gap: 12 }}>
