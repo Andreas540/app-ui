@@ -130,7 +130,11 @@ export default function TenantAdminCustomerSettingsTab({ initialSubTab }: { init
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'deleteCustomer', customerId: deleteTarget.id }),
       })
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed to delete') }
+      if (!res.ok) {
+        const d = await res.json()
+        if (d.error === 'CUSTOMER_HAS_RECORDS') throw new Error(t('customers.deleteHasRecords', { pos: d.pos, workLogs: d.work_logs, projects: d.projects }))
+        throw new Error(d.error || 'Failed to delete')
+      }
       setShowHideCustomers(prev => prev.filter(c => c.id !== deleteTarget.id))
       setHiddenIds(prev => { const n = new Set(prev); n.delete(deleteTarget.id); return n })
       setDeleteTarget(null)

@@ -1,6 +1,7 @@
 // src/components/WorkLogTab.tsx
 // The Work log tab of the external employee page (db/125): what this person did for
-// which customer on a day. Each task: customer, a free description, time (a
+// which customer on a day. Each task: customer, its project if the customer has
+// projects (db/126), a free description, time (a
 // start/stop clock or typed hours), billable or not, and a rate. A record of work
 // done; nothing here reaches Time approval, payroll or salary.
 //
@@ -11,9 +12,11 @@ import { useEffect, useRef, useState } from 'react'
 import { API_BASE } from '../lib/apiBase'
 
 type Customer = { id: string; name: string }
+type Project = { id: string; customer_id: string; name: string; code: string | null; status: 'open' | 'closed' }
 type Entry = {
   id: string
   customer_id: string
+  project_id: string | null
   description: string | null
   minutes: number
   billable: boolean
@@ -27,6 +30,7 @@ const STR = {
   en: {
     date: 'Date', today: 'Today', prev: 'Previous day', next: 'Next day',
     customer: 'Customer', chooseCustomer: 'Choose customer…', description: 'What was done',
+    project: 'Project', noProject: 'No project', closed: 'closed',
     hours: 'Hours', start: 'Start', stop: 'Stop', running: 'Running',
     billable: 'Billable', rate: 'Rate / hour', amount: 'Amount',
     addTask: '+ Add task', remove: 'Remove', confirmRemove: 'Remove this task?',
@@ -38,6 +42,7 @@ const STR = {
   es: {
     date: 'Fecha', today: 'Hoy', prev: 'Día anterior', next: 'Día siguiente',
     customer: 'Cliente', chooseCustomer: 'Elige cliente…', description: 'Qué se hizo',
+    project: 'Proyecto', noProject: 'Sin proyecto', closed: 'cerrado',
     hours: 'Horas', start: 'Iniciar', stop: 'Detener', running: 'En curso',
     billable: 'Facturable', rate: 'Tarifa / hora', amount: 'Importe',
     addTask: '+ Añadir tarea', remove: 'Quitar', confirmRemove: '¿Quitar esta tarea?',
@@ -84,6 +89,7 @@ export default function WorkLogTab({ lang }: { lang: 'en' | 'es' }) {
   const [today, setToday] = useState<string | null>(null)
   const [date, setDate] = useState<string | null>(null)
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
   const [entries, setEntries] = useState<Entry[]>([])
   const [lastRates, setLastRates] = useState<Record<string, number>>({})
   const [failed, setFailed] = useState(false)
@@ -99,6 +105,7 @@ export default function WorkLogTab({ lang }: { lang: 'en' | 'es' }) {
       const data = await call('GET', d ? `?date=${d}` : '')
       setToday(data.today); setDate(data.date)
       setCustomers(data.customers ?? [])
+      setProjects(data.projects ?? [])
       setLastRates(data.lastRates ?? {})
       const list: Entry[] = data.entries ?? []
       const now = Date.now()
@@ -155,6 +162,7 @@ export default function WorkLogTab({ lang }: { lang: 'en' | 'es' }) {
 
       {entries.map(e => (
         <TaskCard key={e.id} e={e} t={t} customers={customers}
+          projects={projects.filter(p => p.customer_id === e.customer_id && (p.status === 'open' || p.id === e.project_id))}
           runningSeconds={runningSeconds(e)} minutesNow={minutesNow(e)}
           onChange={patch => act({ action: 'update', id: e.id, ...patch })}
           onStart={() => act({ action: 'start', id: e.id })}
@@ -194,10 +202,12 @@ export default function WorkLogTab({ lang }: { lang: 'en' | 'es' }) {
   )
 }
 
-function TaskCard({ e, t, customers, runningSeconds, minutesNow, onChange, onStart, onStop, onRemove, money }: {
+function TaskCard({ e, t, customers, projects, runningSeconds, minutesNow, onChange, onStart, onStop, onRemove, money }: {
   e: Entry
   t: typeof STR.en
   customers: Customer[]
+  /** The task's customer's projects that can be chosen */
+  projects: Project[]
   runningSeconds: number
   minutesNow: number
   onChange: (patch: object) => void
@@ -224,6 +234,19 @@ function TaskCard({ e, t, customers, runningSeconds, minutesNow, onChange, onSta
           </select>
         </div>
       </div>
+      {projects.length > 0 && (
+        <>
+          <label style={{ marginTop: 8 }}>{t.project}</label>
+          <select value={e.project_id ?? ''} onChange={ev => onChange({ project_id: ev.target.value || null })}>
+            <option value="">{t.noProject}</option>
+            {projects.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.code ? `${p.code} · ` : ''}{p.name}{p.status === 'closed' ? ` (${t.closed})` : ''}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <label style={{ marginTop: 8 }}>{t.description}</label>
       <textarea rows={2} value={desc} onChange={ev => setDesc(ev.target.value)}
         onBlur={() => { if (desc !== (e.description ?? '')) onChange({ description: desc }) }} />

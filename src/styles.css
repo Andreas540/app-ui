@@ -2005,3 +2005,12 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 
 /* SuperAdmin: an account merged into another (db/117) */
 .tenant-merged { font-size: 12px; margin-top: 2px; color: var(--muted); font-style: italic; }
+
+/* Customer page > Projects (CustomerProjectsModal) */
+.projects__add { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+.projects__add > button { height: 44px; }
+.projects__list { display: flex; flex-direction: column; }
+.projects__item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.projects__item--closed .projects__head { opacity: 0.6; }
+.projects__actions { display: flex; gap: 16px; margin-top: 4px; flex-wrap: wrap; }
+.time-report__project { display: block; font-weight: 600; }

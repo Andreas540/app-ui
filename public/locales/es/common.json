@@ -524,7 +524,11 @@
     "shareBookingLine2": "Tu cliente no tendrá acceso a tu aplicación, solo a la página de reservas.",
     "shareBookingCustomizeText": "Puedes personalizar los servicios disponibles, precios y disponibilidad para este cliente",
     "bookingLinkError": "No se pudo generar el enlace de reserva. Asegúrate de que la URL de la página de reservas esté configurada en Admin de cuenta → Reservas.",
-    "shareOrderMissingPrices": "Los siguientes productos necesitan un precio para ser visibles en la página de pedidos:"
+    "shareOrderMissingPrices": "Los siguientes productos necesitan un precio para ser visibles en la página de pedidos:",
+    "mergeClash": "No se pueden fusionar los clientes: el cliente que conservas ya tiene estos.",
+    "mergeClashPo": "Orden de compra",
+    "mergeClashProject": "Proyecto",
+    "deleteHasRecords": "Este cliente tiene órdenes de compra ({{pos}}), tareas del registro de trabajo ({{workLogs}}) o proyectos ({{projects}}) y no se puede eliminar. Oculta el cliente en su lugar."
   },
   "customerDetail": {
     "editCustomer": "Editar cliente",
@@ -2847,5 +2851,25 @@
     "amount": "Importe",
     "notBillable": "no facturable",
     "running": "reloj en marcha"
+  },
+  "projects": {
+    "title": "Proyectos",
+    "field": "Proyecto",
+    "none": "Sin proyecto",
+    "closed": "cerrado",
+    "name": "Nombre",
+    "code": "Código (opcional)",
+    "add": "Añadir",
+    "loadFailed": "No se pudieron cargar los proyectos.",
+    "none_yet": "Aún no hay proyectos.",
+    "usage": "{{orders}} pedidos · {{tasks}} tareas · {{hours}} h",
+    "close": "Cerrar",
+    "reopen": "Reabrir",
+    "remove": "Quitar",
+    "confirmRemove": "¿Quitar el proyecto {{name}}?",
+    "nameTaken": "Este cliente ya tiene un proyecto con ese nombre.",
+    "inUse": "Hay pedidos o tareas asociados a este proyecto. Ciérralo en su lugar.",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
+    "help": "Los pedidos y las tareas del registro de trabajo pueden asociarse a un proyecto abierto. Un proyecto cerrado se mantiene en sus registros, pero no se ofrece para nuevos."
   }
 }

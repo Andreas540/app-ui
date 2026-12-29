@@ -125,6 +125,12 @@ export default function MergeCustomer() {
         }),
       })
       const data = await res.json()
+      if (res.status === 409 && data.error === 'MERGE_CLASH') {
+        // The winner already has a PO number or project name the other customer uses
+        const names = (data.clashes ?? []).map((c: { kind: string; name: string }) =>
+          `${c.kind === 'po' ? t('customers.mergeClashPo') : t('customers.mergeClashProject')}: ${c.name}`).join('\n')
+        throw new Error(`${t('customers.mergeClash')}\n\n${names}`)
+      }
       if (!res.ok) throw new Error(data.error || 'Merge failed')
       nav(`/customers/${winningId}`)
     } catch (e: any) {
