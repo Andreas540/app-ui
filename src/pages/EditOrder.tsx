@@ -17,7 +17,7 @@ import { API_BASE } from '../lib/apiBase'
 import { orderRef } from '../lib/orderRef'
 
 type PartnerRef = { id: string; name: string }
-type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean; purchase_order_id?: string | null }
+type Line = { product_id: string; qtyStr: string; priceStr: string; covers_product_id: string | null; unit_identifier: string; historicalProductCost: number | null; unit_id: number | null; unit_serial: string | null; unit_condition: string | null; stock_removed?: boolean; purchase_order_id?: string | null; line_text?: string | null }
 
 function emptyLine(): Line {
   return { product_id: '', qtyStr: '', priceStr: '', covers_product_id: null, unit_identifier: '', historicalProductCost: null, unit_id: null, unit_serial: null, unit_condition: null }
@@ -132,6 +132,7 @@ export default function EditOrder() {
           unit_condition:       i.unit_condition ?? null,
           stock_removed:        i.stock_removed === true,
           purchase_order_id:    i.purchase_order_id ?? null,
+          line_text:            i.line_text ?? null,
         })))
         // What this order already had on each PO: the server's "left" counts it.
         const onPo: Record<string, number> = {}
@@ -389,6 +390,7 @@ export default function EditOrder() {
             unit_id:           l.unit_id ?? null,
             stock_removed:     earlyRemoval && !delivered && l.stock_removed === true && isStockRemovable(products.find(p => p.id === l.product_id)),
             purchase_order_id: l.purchase_order_id || null,
+            line_text:         l.line_text || null,
           })),
           date:           orderDate,
           delivered,
@@ -710,6 +712,15 @@ export default function EditOrder() {
                 onChange={(id, poProject) => { setLines(ls => ls.map((x, k) => k === idx ? { ...x, purchase_order_id: id } : x)); if (poProject && !projectId) setProjectId(poProject) }}
                 over={!!l.purchase_order_id && posOver.has(l.purchase_order_id)}
               />
+            )}
+            {/* A billed work log task's text, printed on the invoice (db/128) */}
+            {l.line_text != null && (
+              <div style={{ marginTop: 8 }}>
+                <label>{t('orders.lineText')}</label>
+                <input type="text" value={l.line_text}
+                  onChange={e => setLines(ls => ls.map((x, k) => k === idx ? { ...x, line_text: e.target.value } : x))}
+                  style={{ height: CONTROL_H }} />
+              </div>
             )}
           </div>
         )

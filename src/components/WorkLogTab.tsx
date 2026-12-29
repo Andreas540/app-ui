@@ -24,13 +24,15 @@ type Entry = {
   /** Seconds the clock has run, when it is running (from the server at load) */
   running_seconds: number | null
   timer_started_at: string | null
+  /** On an order (billed from the customer's Time report): read only here */
+  billed: boolean
 }
 
 const STR = {
   en: {
     date: 'Date', today: 'Today', prev: 'Previous day', next: 'Next day',
     customer: 'Customer', chooseCustomer: 'Choose customer…', description: 'What was done',
-    project: 'Project', noProject: 'No project', closed: 'closed',
+    project: 'Project', noProject: 'No project', closed: 'closed', billed: 'Billed — no longer changes here',
     hours: 'Hours', start: 'Start', stop: 'Stop', running: 'Running',
     billable: 'Billable', rate: 'Rate / hour', amount: 'Amount',
     addTask: '+ Add task', remove: 'Remove', confirmRemove: 'Remove this task?',
@@ -42,7 +44,7 @@ const STR = {
   es: {
     date: 'Fecha', today: 'Hoy', prev: 'Día anterior', next: 'Día siguiente',
     customer: 'Cliente', chooseCustomer: 'Elige cliente…', description: 'Qué se hizo',
-    project: 'Proyecto', noProject: 'Sin proyecto', closed: 'cerrado',
+    project: 'Proyecto', noProject: 'Sin proyecto', closed: 'cerrado', billed: 'Facturada — ya no se cambia aquí',
     hours: 'Horas', start: 'Iniciar', stop: 'Detener', running: 'En curso',
     billable: 'Facturable', rate: 'Tarifa / hora', amount: 'Importe',
     addTask: '+ Añadir tarea', remove: 'Quitar', confirmRemove: '¿Quitar esta tarea?',
@@ -226,6 +228,8 @@ function TaskCard({ e, t, customers, projects, runningSeconds, minutesNow, onCha
 
   return (
     <div className={`worklog__task${running ? ' worklog__task--running' : ''}`}>
+      {e.billed && <p className="helper worklog__billed">{t.billed}</p>}
+      <fieldset className="worklog__fields" disabled={e.billed}>
       <div className="worklog__row">
         <div style={{ flex: 1, minWidth: 0 }}>
           <label>{t.customer}</label>
@@ -290,8 +294,9 @@ function TaskCard({ e, t, customers, projects, runningSeconds, minutesNow, onCha
 
       <div className="worklog__foot">
         {amount != null ? <span className="helper">{t.amount}: <b>{money(amount)}</b></span> : <span />}
-        <button type="button" className="link-btn helper" onClick={onRemove}>{t.remove}</button>
+        {!e.billed && <button type="button" className="link-btn helper" onClick={onRemove}>{t.remove}</button>}
       </div>
+      </fieldset>
     </div>
   )
 }

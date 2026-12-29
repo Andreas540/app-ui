@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/128_work_log_billing.sql` — billing work log tasks: `order_items.line_text` (a line's text on the invoice) and `work_logs.order_id` (the order a task was billed on; ON DELETE SET NULL). Additive. **Run before the code** (orders, order edit and the invoice read the columns). Check: 2. Applied to staging 2026-12-29 (2).
 
 **Applied to production:**
 - Believed current through `db/127_po_project.sql`.

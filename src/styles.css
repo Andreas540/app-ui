@@ -2014,3 +2014,13 @@ button.btn-danger { background: var(--danger); border-color: var(--danger); }
 .projects__item--closed .projects__head { opacity: 0.6; }
 .projects__actions { display: flex; gap: 16px; margin-top: 4px; flex-wrap: wrap; }
 .time-report__project { display: block; font-weight: 600; }
+.worklog__fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.worklog__fields:disabled { opacity: 0.75; }
+.worklog__billed { margin: 0 0 6px; font-weight: 600; }
+/* Time report > Bill hours (db/128) */
+.time-report__bill { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.time-report__group { width: 100%; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.time-report__task { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; cursor: pointer; }
+.time-report__task-text { flex: 1; min-width: 0; }
+.time-report__group-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 8px; }
+.time-report__created { margin-bottom: 12px; font-size: 14px; color: var(--color-success); }

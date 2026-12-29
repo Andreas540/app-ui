@@ -5,6 +5,7 @@ import { withErrorLogging }    from './utils/with-error-logging.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock, tickedProductIds } from './utils/order-stock.mjs'
 import { linkLinePo, validCustomerPoIds } from './utils/customer-po.mjs'
 import { customerProjectId } from './utils/project.mjs'
+import { setLineText } from './utils/line-text.mjs'
 
 export const handler = withErrorLogging('order', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -81,6 +82,8 @@ LIMIT 1
         oi.stock_removed,
         oi.unit_identifier,
         oi.unit_id,
+        -- The line's own text, printed on the invoice (db/128; NULL before it ran)
+        to_jsonb(oi) ->> 'line_text' AS line_text,
         -- The customer PO the line goes against (db/124; NULL before it ran)
         to_jsonb(oi) ->> 'purchase_order_id' AS purchase_order_id,
         (SELECT po.po_number FROM purchase_orders po WHERE po.id::text = to_jsonb(oi) ->> 'purchase_order_id') AS po_number,
@@ -385,6 +388,7 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
         RETURNING id
       `
       if (item.purchase_order_id && poOk.has(String(item.purchase_order_id))) await linkLinePo(sql, inserted[0]?.id, item.purchase_order_id)
+      if (item.line_text) await setLineText(sql, inserted[0]?.id, item.line_text)
       // Re-link the serialized unit to the new order_item row
       if (item.unit_id && inserted[0]?.id) {
         await sql`

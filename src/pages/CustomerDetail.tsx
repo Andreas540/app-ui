@@ -1680,6 +1680,8 @@ export default function CustomerDetailPage() {
           onClose={() => setShowTimeReport(false)}
           customerId={data.customer.id}
           customerName={data.customer.name}
+          customerBranchId={(data.customer as any).branch_id ?? null}
+          onBilled={() => { if (id) fetchCustomerDetail(id).then(setData).catch(() => {}) }}
         />
       )}
       {data?.customer && (

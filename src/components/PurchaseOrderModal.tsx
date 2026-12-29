@@ -151,11 +151,13 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   useEffect(() => {
     if (!isOpen) return
     fetchBootstrap().then(({ products: all }) => {
+      // Supplier POs: products. A customer's PO may also cover services (hours billed
+      // from the work log, db/128).
       setProducts(all.filter(p =>
-        (p.category ?? 'product') === 'product' && p.product_kind !== 'addon'
+        ((p.category ?? 'product') === 'product' || (isCustomer && p.category === 'service')) && p.product_kind !== 'addon'
       ))
     }).catch(() => {})
-  }, [isOpen])
+  }, [isOpen, isCustomer])
 
   // Lazy-fetch existing POs when tab switches to 'existing'
   useEffect(() => {

@@ -4,7 +4,9 @@
 // external employee page), for the customer's Time report. Read only.
 //
 //   GET ?customer_id=…&from=YYYY-MM-DD&to=YYYY-MM-DD   (from/to optional)
-//   → { entries: [{ id, work_date, employee_name, project_name, description, minutes, running, billable, rate }] }
+//   → { entries: [{ id, work_date, employee_name, project_id, project_name, description, minutes, running,
+//                   billable, rate, order_id, order_ref }] }
+// order_id: the order the task was billed on (db/128), else null.
 // A running clock counts up to now. Only the branches in view.
 
 import { resolveAuthz } from './utils/auth.mjs'
@@ -33,7 +35,9 @@ export const handler = withErrorLogging('work-logs', async (event) => {
 
   const entries = await sql`
     SELECT w.id::text AS id, w.work_date::text AS work_date, e.name AS employee_name,
-           p.name AS project_name, p.code AS project_code,
+           w.project_id::text AS project_id, p.name AS project_name, p.code AS project_code,
+           to_jsonb(w) ->> 'order_id' AS order_id,
+           (SELECT order_ref(o.branch_id, o.order_no) FROM orders o WHERE o.id::text = to_jsonb(w) ->> 'order_id') AS order_ref,
            w.description, w.billable, w.rate::float8 AS rate,
            (w.timer_started_at IS NOT NULL) AS running,
            (w.minutes + CASE WHEN w.timer_started_at IS NULL THEN 0
