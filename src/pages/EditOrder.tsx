@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CustomerPoField, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
+import { CustomerPoField, poFitsProject, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
 import { orderFormShown } from '../lib/orderFormFields'
 import { ProjectField, useCustomerProjects } from '../components/ProjectField'
 import { useLocale } from '../contexts/LocaleContext'
@@ -209,6 +209,12 @@ export default function EditOrder() {
     setLines(ls => ls.map(l => ({ ...l, purchase_order_id: null })))
     setProjectId(null)
   }, [customerId])
+  // Another project: lines lose POs of another project (db/127)
+  useEffect(() => {
+    setLines(ls => ls.some(l => { const po = customerPos.find(p => p.id === l.purchase_order_id); return po && !poFitsProject(po, projectId) })
+      ? ls.map(l => { const po = customerPos.find(p => p.id === l.purchase_order_id); return po && !poFitsProject(po, projectId) ? { ...l, purchase_order_id: null } : l })
+      : ls)
+  }, [projectId, customerPos])
   // The customer's projects (db/126)
   const customerProjects = useCustomerProjects(shownField.project && person && person.type !== 'Partner' ? customerId : null)
   const posOver = posOverTotal(customerPos,
@@ -700,7 +706,8 @@ export default function EditOrder() {
               <CustomerPoField
                 pos={customerPos}
                 value={l.purchase_order_id}
-                onChange={id => setLines(ls => ls.map((x, k) => k === idx ? { ...x, purchase_order_id: id } : x))}
+                projectId={projectId}
+                onChange={(id, poProject) => { setLines(ls => ls.map((x, k) => k === idx ? { ...x, purchase_order_id: id } : x)); if (poProject && !projectId) setProjectId(poProject) }}
                 over={!!l.purchase_order_id && posOver.has(l.purchase_order_id)}
               />
             )}

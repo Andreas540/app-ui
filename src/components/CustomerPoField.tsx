@@ -4,6 +4,11 @@
 // supplier. Shown only when the customer has a PO that is open (not used up, not
 // expired) or already chosen on the line. Going over a PO is allowed, with a warning
 // (Andreas, 2026-12-27).
+//
+// A PO for a project (db/127) only takes orders for that project: with a project on
+// the order, only its POs and POs without a project are offered. Without one, all are
+// offered, and choosing a project's PO puts the order on that project (the page does
+// that through onChange's second argument).
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +24,8 @@ export type CustomerPo = {
   exp_date: string | null
   total_amount: number | null
   remaining_amount: number | null
+  project_id: string | null
+  project_name: string | null
 }
 
 /** The customer's POs (all of them; the field narrows to open ones). */
@@ -33,6 +40,7 @@ export function useCustomerPos(customerId: string | null | undefined): CustomerP
         id: p.id, po_number: p.po_number, exp_date: p.exp_date,
         total_amount: p.total_amount == null ? null : Number(p.total_amount),
         remaining_amount: p.remaining_amount == null ? null : Number(p.remaining_amount),
+        project_id: p.project_id ?? null, project_name: p.project_name ?? null,
       }))) })
       .catch(() => { if (alive) setPos([]) })
     return () => { alive = false }
@@ -61,10 +69,16 @@ export function posOverTotal(
   return over
 }
 
-export function CustomerPoField({ pos, value, onChange, over }: {
+/** A PO this order's lines can go against, given the order's project. */
+export const poFitsProject = (po: CustomerPo, projectId: string | null) => !po.project_id || !projectId || po.project_id === projectId
+
+export function CustomerPoField({ pos, value, onChange, over, projectId = null }: {
   pos: CustomerPo[]
   value: string | null | undefined
-  onChange: (id: string | null) => void
+  /** The chosen PO, and its project when it has one */
+  onChange: (id: string | null, projectId: string | null) => void
+  /** The order's project */
+  projectId?: string | null
   /** This line's PO is taken past its total by this order */
   over: boolean
 }) {
@@ -73,16 +87,19 @@ export function CustomerPoField({ pos, value, onChange, over }: {
   const { timezone } = useLocale()
   const today = todayYMD(timezone)
   const open = pos.filter(p => p.id === value
-    || ((p.remaining_amount == null || p.remaining_amount > 0) && (!p.exp_date || p.exp_date >= today)))
+    || ((p.remaining_amount == null || p.remaining_amount > 0) && (!p.exp_date || p.exp_date >= today) && poFitsProject(p, projectId)))
   if (open.length === 0) return null
   return (
     <div style={{ marginTop: 8 }}>
       <label>{t('purchaseOrders.lineLabel')}</label>
-      <select value={value ?? ''} onChange={e => onChange(e.target.value || null)}>
+      <select value={value ?? ''} onChange={e => {
+        const id = e.target.value || null
+        onChange(id, pos.find(p => p.id === id)?.project_id ?? null)
+      }}>
         <option value="">{t('purchaseOrders.none')}</option>
         {open.map(p => (
           <option key={p.id} value={p.id}>
-            {p.po_number}{p.remaining_amount != null ? ` — ${t('purchaseOrders.left', { amount: fmtMoney(p.remaining_amount) })}` : ''}
+            {p.po_number}{p.project_name ? ` · ${p.project_name}` : ''}{p.remaining_amount != null ? ` — ${t('purchaseOrders.left', { amount: fmtMoney(p.remaining_amount) })}` : ''}
           </option>
         ))}
       </select>

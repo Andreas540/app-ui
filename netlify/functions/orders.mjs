@@ -269,7 +269,7 @@ const TENANT_ID = authz.tenantId;
     // order_items.delivered_qty doesn't fire — the manual warehouse_deliveries
     // insert below already handles inventory when delivered=true.
     // Lines going against one of this customer's purchase orders (db/124)
-    const poOk = await validCustomerPoIds(sql, TENANT_ID, customer_id, validatedItems);
+    const poOk = await validCustomerPoIds(sql, TENANT_ID, customer_id, validatedItems, projectId);
     for (const item of validatedItems) {
       const [oi] = await sql`
         INSERT INTO order_items (order_id, product_id, qty, unit_price, cost, unit_id, covers_product_id, covers_order_item_id, unit_identifier, delivered_qty, stock_removed)

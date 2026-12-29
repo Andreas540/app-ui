@@ -15,6 +15,7 @@ import { API_BASE } from '../lib/apiBase'
 import { BranchField, useBranchChoice } from './BranchField'
 import { branchErrorKey } from '../lib/branchView'
 import { orderRef } from '../lib/orderRef'
+import { ProjectField, projectLabel, useCustomerProjects } from './ProjectField'
 
 // POs to a supplier (supplierId), or from a customer (customerId, db/124): the same
 // modal, list and form for both.
@@ -79,6 +80,10 @@ type PurchaseOrder = {
   total_amount: number | null
   remaining_amount: number | null
   doc_name: string | null
+  /** A customer PO's project (db/127) */
+  project_id?: string | null
+  project_name?: string | null
+  project_code?: string | null
   items: POItem[]
   linked_orders: LinkedOrder[]
 }
@@ -101,6 +106,9 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   const [issueDate, setIssueDate] = useState(todayYMD(timezone))
   const [expDate, setExpDate] = useState('')
   const [notes, setNotes] = useState('')
+  // A customer PO can be for one of the customer's projects (db/127)
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [editProjectId, setEditProjectId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('breakdown')
   const [totalOnlyStr, setTotalOnlyStr] = useState('')
   const [lines, setLines] = useState<LineItem[]>([blankLine()])
@@ -109,6 +117,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
   const [saving, setSaving] = useState(false)
   // Branch field on a new PO: empty and required with several branches in view
   const branch = useBranchChoice()
+  // The customer's projects, while the modal is open (db/127)
+  const projects = useCustomerProjects(isOpen && isCustomer ? customerId : null)
   const [products, setProducts] = useState<any[]>([])
 
   // Existing POs state
@@ -180,6 +190,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
     setIssueDate(todayYMD(timezone))
     setExpDate('')
     setNotes('')
+    setProjectId(null)
     setMode('breakdown')
     setTotalOnlyStr('')
     setLines([blankLine()])
@@ -250,7 +261,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         headers: { ...getAuthHeaders(), 'content-type': 'application/json' },
         body: JSON.stringify({
           ...(isCustomer
-            ? { po_type: 'inbound', customer_id: customerId }
+            ? { po_type: 'inbound', customer_id: customerId, project_id: projectId }
             : { branch_id: branch.branchId ?? undefined, supplier_id: supplierId }),
           po_number: poNumber.trim(),
           issue_date: issueDate,
@@ -313,6 +324,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
     setEditIssueDate(po.issue_date)
     setEditExpDate(po.exp_date ?? '')
     setEditNotes(po.notes ?? '')
+    setEditProjectId(po.project_id ?? null)
     if (po.items.length === 0) {
       setEditMode('total_only')
       setEditTotalStr(po.total_amount != null ? String(po.total_amount) : '')
@@ -347,6 +359,7 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
           issue_date: editIssueDate,
           exp_date: editExpDate || null,
           notes: editNotes.trim() || null,
+          ...(isCustomer ? { project_id: editProjectId } : {}),
           total_amount: totalAmount || null,
           items: validLines.map(l => ({
             product_id: l.product_id || null,
@@ -357,7 +370,9 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error === 'PO_NUMBER_TAKEN' ? t('purchaseOrders.numberTaken') : (data.error || `Failed to update PO (${res.status})`))
+      if (!res.ok) throw new Error(data.error === 'PO_NUMBER_TAKEN' ? t('purchaseOrders.numberTaken')
+        : data.error === 'PO_PROJECT_CONFLICT' ? t('purchaseOrders.projectConflict')
+        : (data.error || `Failed to update PO (${res.status})`))
       setEditingPoId(null)
       // Re-fetch to get updated remaining_amount, product names etc.
       await loadPos()
@@ -543,6 +558,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                 </div>
               </div>
 
+              {isCustomer && <ProjectField flush projects={projects} value={projectId} onChange={setProjectId} height={CONTROL_H} />}
+
               <div>
                 <label>{t('notesOptional')}</label>
                 <input type="text" placeholder="Internal notes..." value={notes} onChange={e => setNotes(e.target.value)} style={{ height: CONTROL_H }} />
@@ -602,7 +619,10 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                               }}
                               style={{ borderBottom: isExpanded ? 'none' : '1px solid var(--border)', cursor: 'pointer' }}
                             >
-                              <td style={{ padding: '7px 8px 7px 0', fontWeight: 600 }}>{po.po_number}</td>
+                              <td style={{ padding: '7px 8px 7px 0', fontWeight: 600 }}>
+                                {po.po_number}
+                                {po.project_name && <div className="helper" style={{ fontWeight: 400 }}>{projectLabel({ name: po.project_name, code: po.project_code ?? null })}</div>}
+                              </td>
                               <td style={{ padding: '7px 8px', color: 'var(--text-secondary)' }}>{formatDate(po.issue_date)}</td>
                               <td style={{ padding: '7px 8px', color: 'var(--text-secondary)' }}>{po.exp_date ? formatDate(po.exp_date) : '—'}</td>
                               <td style={{ padding: '7px 0 7px 8px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
@@ -693,6 +713,8 @@ export default function PurchaseOrderModal({ isOpen, onClose, supplierId, suppli
                                             </>
                                           )}
                                         </div>
+
+                                        {isCustomer && <ProjectField flush projects={projects} value={editProjectId} onChange={setEditProjectId} height={EDIT_H} />}
 
                                         <div>
                                           <label style={{ fontSize: 12 }}>Notes</label>

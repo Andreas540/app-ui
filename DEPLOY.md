@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/127_po_project.sql` — a customer PO can be for a project: `purchase_orders.project_id` (optional) and a check that only customer POs have one. A PO with a project only takes lines of orders for that project. Additive. Needs db/126. **Run before the code** (the PO list reads the column). Check: 1, 1. Applied to staging 2026-12-29 (1, 1).
 
 **Applied to production:**
 - Believed current through `db/126_projects.sql`.

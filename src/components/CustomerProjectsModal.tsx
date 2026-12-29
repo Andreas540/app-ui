@@ -9,7 +9,7 @@ import Modal from './Modal'
 import { getAuthHeaders } from '../lib/api'
 import { API_BASE } from '../lib/apiBase'
 
-type Project = { id: string; name: string; code: string | null; status: 'open' | 'closed'; orders: number; tasks: number; minutes: number }
+type Project = { id: string; name: string; code: string | null; status: 'open' | 'closed'; orders: number; tasks: number; minutes: number; pos: number }
 
 const fmtHours = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
 
@@ -82,7 +82,7 @@ export default function CustomerProjectsModal({ isOpen, onClose, customerId, cus
         : (
           <div className="projects__list">
             {projects.map(p => {
-              const used = p.orders + p.tasks > 0
+              const used = p.orders + p.tasks + p.pos > 0
               return (
                 <div key={p.id} className={`projects__item${p.status === 'closed' ? ' projects__item--closed' : ''}`}>
                   {editing === p.id ? (
@@ -108,7 +108,7 @@ export default function CustomerProjectsModal({ isOpen, onClose, customerId, cus
                         {p.status === 'closed' && <span className="helper"> · {t('projects.closed')}</span>}
                       </div>
                       <div className="helper">
-                        {t('projects.usage', { orders: p.orders, tasks: p.tasks, hours: fmtHours(p.minutes) })}
+                        {t('projects.usage', { orders: p.orders, pos: p.pos, tasks: p.tasks, hours: fmtHours(p.minutes) })}
                       </div>
                       <div className="projects__actions">
                         <button type="button" className="link-btn" disabled={busy}

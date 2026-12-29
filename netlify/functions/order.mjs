@@ -365,7 +365,8 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
     `
     await sql`DELETE FROM order_items WHERE order_id = ${id}`
     // Lines going against one of this customer's purchase orders (db/124)
-    const poOk = await validCustomerPoIds(sql, TENANT_ID, customer_id, itemList)
+    const [cur] = await sql`SELECT to_jsonb(o) ->> 'project_id' AS project_id FROM orders o WHERE o.tenant_id = ${TENANT_ID} AND o.id = ${id}`
+    const poOk = await validCustomerPoIds(sql, TENANT_ID, customer_id, itemList, cur?.project_id ?? null)
     for (const item of itemList) {
       const inserted = await sql`
         INSERT INTO order_items (order_id, product_id, qty, unit_price, product_cost, covers_product_id, covers_order_item_id, unit_identifier, unit_id, stock_removed)

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CustomerPoField, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
+import { CustomerPoField, poFitsProject, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
 import { orderFormShown } from '../lib/orderFormFields'
 import { ProjectField, useCustomerProjects } from '../components/ProjectField'
 import { useLocale } from '../contexts/LocaleContext'
@@ -372,6 +372,12 @@ export default function NewOrder() {
   // The customer's projects (db/126); another customer: the order loses the old one's.
   const customerProjects = useCustomerProjects(shownField.project && person && person.type !== 'Partner' ? entityId : null)
   useEffect(() => { setProjectId(null) }, [entityId])
+  // Another project: lines lose POs of another project (db/127)
+  useEffect(() => {
+    setLines(ls => ls.some(l => { const po = customerPos.find(p => p.id === l.purchase_order_id); return po && !poFitsProject(po, projectId) })
+      ? ls.map(l => { const po = customerPos.find(p => p.id === l.purchase_order_id); return po && !poFitsProject(po, projectId) ? { ...l, purchase_order_id: null } : l })
+      : ls)
+  }, [projectId, customerPos])
   // POs this order takes past their total: a warning on those lines, and a question on save
   const posOver = posOverTotal(customerPos, lines.map(l => ({ purchase_order_id: l.purchase_order_id, amount: (lineQty(l) || 0) * (linePrice(l) || 0) })))
   // Branch field: shown with several branches in view, pre-filled with the customer's
@@ -770,7 +776,8 @@ export default function NewOrder() {
               <CustomerPoField
                 pos={customerPos}
                 value={l.purchase_order_id}
-                onChange={id => updateLine(idx, { purchase_order_id: id })}
+                projectId={projectId}
+                onChange={(id, poProject) => { updateLine(idx, { purchase_order_id: id }); if (poProject && !projectId) setProjectId(poProject) }}
                 over={!!l.purchase_order_id && posOver.has(l.purchase_order_id)}
               />
             )}
@@ -971,7 +978,8 @@ export default function NewOrder() {
               due_date: dueDate || null,
               discount: 0,
               notes: notes.trim() || undefined,
-              project_id: shownField.project && projectId ? projectId : undefined,
+              // Also when the field is hidden: a project's PO puts the order on it
+              project_id: projectId || undefined,
               product_cost: productCostToSend,
               shipping_cost: shippingCostToSend,
               exclude_from_revenue: excludeFromRevenue || undefined,

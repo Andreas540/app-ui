@@ -4,6 +4,7 @@ import { resolveAuthz } from './utils/auth.mjs'
 import { branchesInView, branchIn } from './utils/scope.mjs'
 import { branchForCreate } from './utils/scope.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { customerProjectId } from './utils/project.mjs'
 import { deriveSupplierOrderStatus } from './utils/supplier-order-status.mjs'
 
 export const handler = withErrorLogging('purchase-orders', async (event) => {
@@ -189,6 +190,7 @@ async function listInbound(sql, authz, ids, customerId) {
   const pos = await sql`
     SELECT
       po.id, po.po_number, po.po_type, po.customer_id, c.name AS customer_name,
+      po.project_id, pr.name AS project_name, pr.code AS project_code,
       po.issue_date, po.exp_date,
       po.notes, po.total_amount, po.doc_name, po.created_at,
       COALESCE(
@@ -254,13 +256,14 @@ async function listInbound(sql, authz, ids, customerId) {
       ) AS linked_orders
     FROM purchase_orders po
     LEFT JOIN customers c ON c.id = po.customer_id AND c.tenant_id = po.tenant_id
+    LEFT JOIN projects pr ON pr.id = po.project_id
     LEFT JOIN purchase_order_items poi ON poi.po_id = po.id
     LEFT JOIN products p ON p.id = poi.product_id AND p.tenant_id = po.tenant_id
     WHERE po.tenant_id = ${authz.tenantId}
       AND po.po_type = 'inbound'
       AND ${branchIn(sql, ids, 'po.branch_id')}
       ${customerId ? sql`AND po.customer_id = ${customerId}::uuid` : sql``}
-    GROUP BY po.id, c.name
+    GROUP BY po.id, c.name, pr.name, pr.code
     ORDER BY po.created_at DESC
   `
   return cors(200, { purchase_orders: pos })
@@ -325,8 +328,11 @@ async function create(event) {
     branchId = branch.branchId
   }
 
+  // A customer PO may be for one of the customer's projects (db/127)
+  const projectId = inbound ? await customerProjectId(sql, authz.tenantId, customer_id, body.project_id) : null
+
   const [po] = await sql`
-    INSERT INTO purchase_orders (tenant_id, branch_id, po_number, po_type, supplier_id, customer_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name)
+    INSERT INTO purchase_orders (tenant_id, branch_id, po_number, po_type, supplier_id, customer_id, issue_date, exp_date, notes, total_amount, doc_data, doc_name, project_id)
     VALUES (
       ${authz.tenantId},
       ${branchId},
@@ -339,7 +345,8 @@ async function create(event) {
       ${notes?.trim() || null},
       ${total_amount != null ? Number(total_amount) : null},
       ${doc_data || null},
-      ${doc_name || null}
+      ${doc_name || null},
+      ${projectId}
     )
     RETURNING id, po_number
   `.catch(e => {
@@ -383,8 +390,21 @@ async function update(event) {
   if (!issue_date) return cors(400, { error: 'issue_date is required' })
 
   // The PO must be this account's: its lines are replaced below by PO id alone.
-  const own = await sql`SELECT 1 FROM purchase_orders WHERE id = ${id}::uuid AND tenant_id = ${authz.tenantId}::uuid`
+  const own = await sql`SELECT customer_id::text AS customer_id, po_type FROM purchase_orders WHERE id = ${id}::uuid AND tenant_id = ${authz.tenantId}::uuid`
   if (own.length === 0) return cors(404, { error: 'PO not found' })
+
+  // A customer PO's project (db/127), when sent. Refused while lines of orders for
+  // another project (or none) are on the PO: they would no longer belong on it.
+  let newProject
+  if (own[0].po_type === 'inbound' && Object.prototype.hasOwnProperty.call(body, 'project_id')) {
+    newProject = await customerProjectId(sql, authz.tenantId, own[0].customer_id, body.project_id)
+    if (newProject) {
+      const [x] = await sql`
+        SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id = oi.order_id
+         WHERE oi.purchase_order_id = ${id}::uuid AND o.project_id IS DISTINCT FROM ${newProject}::uuid`
+      if (x.n > 0) return cors(409, { error: 'PO_PROJECT_CONFLICT' })
+    }
+  }
 
   try {
     await sql`
@@ -399,6 +419,9 @@ async function update(event) {
   } catch (e) {
     if (e?.code === '23505') return cors(409, { error: 'PO_NUMBER_TAKEN' })
     throw e
+  }
+  if (newProject !== undefined) {
+    await sql`UPDATE purchase_orders SET project_id = ${newProject} WHERE id = ${id}::uuid`
   }
 
   // Replace items: delete existing, re-insert
