@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import SearchCustomerPosCard from './SearchCustomerPosCard'
 import { useBranchStripe } from './BranchTag'
 import { getAuthHeaders } from '../lib/api'
 import { deliveryVisual } from '../lib/delivery'
@@ -37,16 +38,20 @@ interface Props {
   initialDelivery?: DeliveryFilter
   /** Scroll the card into view on mount — used when a link opens it. */
   scrollIntoView?: boolean
+  /** The tab shown first: the orders unless asked otherwise (as Supply Orders). */
+  initialTab?: 'orders' | 'pos'
 }
 
 export type DeliveryFilter = 'all' | 'delivered' | 'not_delivered'
 
-export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHeader = false, initialProductId, initialCustomerId, initialDelivery, scrollIntoView = false }: Props) {
+export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHeader = false, initialProductId, initialCustomerId, initialDelivery, scrollIntoView = false, initialTab = 'orders' }: Props) {
   const stripe = useBranchStripe()
   const { t } = useTranslation()
   const { fmtMoney } = useCurrency()
 
   const [open, setOpen] = useState(defaultOpen || hideHeader || !!initialProductId || !!initialCustomerId || !!initialDelivery)
+  // Customer Orders | Purchase Orders (the customers' POs, db/124), as Supply Orders has
+  const [tab, setTab] = useState<'orders' | 'pos'>(initialTab)
   const fetchedRef = useRef(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -182,6 +187,11 @@ export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHead
 
       {open && (
         <div style={{ marginTop: 14 }}>
+          <div className="seg-bar" style={{ marginBottom: 14 }}>
+            <button type="button" className={`seg${tab === 'orders' ? ' active' : ''}`} onClick={() => setTab('orders')}>{t('orderSearch.tabOrders')}</button>
+            <button type="button" className={`seg${tab === 'pos' ? ' active' : ''}`} onClick={() => setTab('pos')}>{t('tenantCustom.supplierDetailPurchaseOrders')}</button>
+          </div>
+          {tab === 'pos' ? <SearchCustomerPosCard /> : (<>
           {/* Search fields */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
             <div style={{ gridColumn: '1 / -1' }}>
@@ -325,6 +335,7 @@ export default function SearchCustomerOrdersCard({ defaultOpen = false, hideHead
               </div>
             )
           })()}
+          </>)}
         </div>
       )}
 

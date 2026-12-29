@@ -2629,7 +2629,8 @@
     "colProducts": "Productos",
     "colTotal": "Total",
     "colBalance": "Saldo",
-    "showingLast50": "Mostrando los últimos 50 pedidos — usa la búsqueda para encontrar pedidos anteriores."
+    "showingLast50": "Mostrando los últimos 50 pedidos — usa la búsqueda para encontrar pedidos anteriores.",
+    "tabOrders": "Pedidos de clientes"
   },
   "customerPrint": {
     "owedByCustomer": "Adeudado por el cliente",

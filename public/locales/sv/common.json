@@ -2629,7 +2629,8 @@
     "colProducts": "Produkter",
     "colTotal": "Totalt",
     "colBalance": "Saldo",
-    "showingLast50": "Visar de senaste 50 ordrarna — använd sökningen för att hitta äldre."
+    "showingLast50": "Visar de senaste 50 ordrarna — använd sökningen för att hitta äldre.",
+    "tabOrders": "Kundordrar"
   },
   "customerPrint": {
     "owedByCustomer": "Kundens skuld",
