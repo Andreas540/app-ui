@@ -48,6 +48,7 @@ export interface TenantConfig {
     customerDetailShowPurchaseOrders: boolean
     /** Time report (Work log, db/125); shown while the Work log page is on for the account. */
     customerDetailShowTimeReport: boolean
+    customerDetailShowProjects: boolean
     /** Supplier Detail buttons (Tenant Admin > UI Settings > Supplier Detail); all shown by default. */
     supplierDetailShowNewOrder: boolean
     supplierDetailShowNewPayment: boolean
@@ -158,6 +159,7 @@ export const defaultConfig: TenantConfig = {
     customerDetailShowLog: false,
     customerDetailShowPurchaseOrders: true,
     customerDetailShowTimeReport: true,
+    customerDetailShowProjects: true,
     supplierDetailShowNewOrder: true,
     supplierDetailShowNewPayment: true,
     supplierDetailShowPurchaseOrders: true,

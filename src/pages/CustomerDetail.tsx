@@ -10,6 +10,7 @@ import { DateInput } from '../components/DateInput'
 import OrderDetailModal from '../components/OrderDetailModal'
 import PurchaseOrderModal from '../components/PurchaseOrderModal'
 import CustomerTimeReportModal from '../components/CustomerTimeReportModal'
+import CustomerProjectsModal from '../components/CustomerProjectsModal'
 import PaymentDetailModal from '../components/PaymentDetailModal'
 import CustomerLogModal from '../components/CustomerLogModal'
 import { useAuth } from '../contexts/AuthContext'
@@ -67,6 +68,7 @@ export default function CustomerDetailPage() {
   const [showPoModal, setShowPoModal] = useState(false)
   // Work logged for this customer (db/125)
   const [showTimeReport, setShowTimeReport] = useState(false)
+  const [showProjects, setShowProjects] = useState(false)
   const stripe = useBranchStripe()
   const { t, i18n } = useTranslation()
   const { t: ti } = useTranslation('info')
@@ -87,6 +89,7 @@ export default function CustomerDetailPage() {
   const cfgShowConversation    = tenantUi.customerDetailShowConversation
   const cfgShowLog             = tenantUi.customerDetailShowLog
   const cfgShowPurchaseOrders  = tenantUi.customerDetailShowPurchaseOrders !== false
+  const cfgShowProjects        = tenantUi.customerDetailShowProjects !== false
   // Only while the account has the Work log page on (Tenant Admin > Employees > Other)
   const cfgShowTimeReport      = tenantUi.customerDetailShowTimeReport !== false && getEmployeePageDefaults(user?.tenantId).workLog
   // --- Hooks (fixed, stable order) ---
@@ -1021,6 +1024,16 @@ export default function CustomerDetailPage() {
             </button>
           </Link>
         )}
+        {cfgShowProjects && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setShowProjects(true)}
+            style={{ height: 28, fontSize: 12, padding: '0 10px', borderRadius: 6, whiteSpace: 'nowrap' }}
+          >
+            {t('projects.title')}
+          </button>
+        )}
         {cfgShowPurchaseOrders && (
           <button
             type="button"
@@ -1653,6 +1666,14 @@ export default function CustomerDetailPage() {
         )}
       </div>
 
+      {data?.customer && showProjects && (
+        <CustomerProjectsModal
+          isOpen
+          onClose={() => setShowProjects(false)}
+          customerId={data.customer.id}
+          customerName={data.customer.name}
+        />
+      )}
       {data?.customer && showTimeReport && (
         <CustomerTimeReportModal
           isOpen

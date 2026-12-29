@@ -4,6 +4,7 @@ import { resolveAuthz }        from './utils/auth.mjs'
 import { withErrorLogging }    from './utils/with-error-logging.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock, tickedProductIds } from './utils/order-stock.mjs'
 import { linkLinePo, validCustomerPoIds } from './utils/customer-po.mjs'
+import { customerProjectId } from './utils/project.mjs'
 
 export const handler = withErrorLogging('order', async (event) => {
   if (event.httpMethod === 'OPTIONS') return cors(204, {})
@@ -39,6 +40,7 @@ const TENANT_ID = authz.tenantId
         o.delivery_status,
         o.delivered_at,
         o.due_date,
+        to_jsonb(o) ->> 'project_id' AS project_id,
         o.notes,
         o.customer_id,
         o.product_cost,
@@ -338,6 +340,14 @@ if (!DATABASE_URL) return cors(500, { error: 'DATABASE_URL missing' })
     // this endpoint never clear it.
     if (Object.prototype.hasOwnProperty.call(body, 'due_date')) {
       await sql`UPDATE orders SET due_date = ${body.due_date || null} WHERE tenant_id = ${TENANT_ID} AND id = ${id}`
+    }
+
+    // The customer's project (db/126): only when the caller sends it. A project of
+    // another customer counts as none.
+    if (Object.prototype.hasOwnProperty.call(body, 'project_id')) {
+      const [own] = await sql`SELECT customer_id::text AS customer_id FROM orders WHERE tenant_id = ${TENANT_ID} AND id = ${id}`
+      const projectId = await customerProjectId(sql, TENANT_ID, own?.customer_id, body.project_id)
+      await sql`UPDATE orders SET project_id = ${projectId} WHERE tenant_id = ${TENANT_ID} AND id = ${id}`
     }
 
     // "Removed from inventory" (db/85): products ticked before this edit must be

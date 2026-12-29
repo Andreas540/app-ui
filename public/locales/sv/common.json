@@ -524,7 +524,11 @@
     "shareBookingLine2": "Din kund har inte tillgång till appen, endast bokningssidan.",
     "shareBookingCustomizeText": "Du kan anpassa tillgängliga tjänster, priser och tillgänglighet för den här kunden",
     "bookingLinkError": "Kunde inte generera bokningslänk. Kontrollera att en bokningssidans URL är konfigurerad i Kontoadmin → Bokning.",
-    "shareOrderMissingPrices": "Följande produkter behöver ett pris för att visas på beställningssidan:"
+    "shareOrderMissingPrices": "Följande produkter behöver ett pris för att visas på beställningssidan:",
+    "mergeClash": "Kunderna kan inte slås ihop: kunden du behåller har redan dessa.",
+    "mergeClashPo": "Inköpsorder",
+    "mergeClashProject": "Projekt",
+    "deleteHasRecords": "Kunden har inköpsordrar ({{pos}}), uppgifter i arbetsloggen ({{workLogs}}) eller projekt ({{projects}}) och kan inte tas bort. Dölj kunden i stället."
   },
   "customerDetail": {
     "editCustomer": "Redigera kund",
@@ -2847,5 +2851,25 @@
     "amount": "Belopp",
     "notBillable": "ej debiterbart",
     "running": "klockan går"
+  },
+  "projects": {
+    "title": "Projekt",
+    "field": "Projekt",
+    "none": "Inget projekt",
+    "closed": "stängt",
+    "name": "Namn",
+    "code": "Kod (valfri)",
+    "add": "Lägg till",
+    "loadFailed": "Kunde inte hämta projekten.",
+    "none_yet": "Inga projekt än.",
+    "usage": "{{orders}} ordrar · {{tasks}} uppgifter · {{hours}} h",
+    "close": "Stäng",
+    "reopen": "Öppna igen",
+    "remove": "Ta bort",
+    "confirmRemove": "Ta bort projektet {{name}}?",
+    "nameTaken": "Kunden har redan ett projekt med det namnet.",
+    "inUse": "Ordrar eller uppgifter är kopplade till projektet. Stäng det i stället.",
+    "saveFailed": "Kunde inte spara. Försök igen.",
+    "help": "Ordrar och uppgifter i arbetsloggen kan kopplas till ett öppet projekt. Ett stängt projekt finns kvar på sina poster men erbjuds inte för nya."
   }
 }

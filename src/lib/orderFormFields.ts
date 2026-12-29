@@ -12,6 +12,7 @@ export const ORDER_FORM_FIELDS = [
   { key: 'price_last_time', labelKey: 'orders.priceLastTime' }, // New order only
   { key: 'unit_identifier', labelKey: 'orders.unitIdentifier' },
   { key: 'due_date',        labelKey: 'orders.dueDate' },
+  { key: 'project',         labelKey: 'projects.field' },   // shown only when the customer has a project
 ] as const
 
 export function orderFormFieldDefaults(): Record<string, boolean> {
@@ -25,5 +26,6 @@ export function orderFormShown(tenantId: string | null | undefined): Record<(typ
     price_last_time: fields.price_last_time !== false,
     unit_identifier: fields.unit_identifier !== false,
     due_date: fields.due_date !== false,
+    project: fields.project !== false,
   }
 }

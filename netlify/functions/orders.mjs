@@ -4,6 +4,7 @@ import { resolveAuthz } from './utils/auth.mjs'
 import { branchForCreate, branchesInView, branchIn } from './utils/scope.mjs'
 import { earlyRemovalEnabled, removableProductIds, syncOrderStock } from './utils/order-stock.mjs'
 import { linkLinePo, validCustomerPoIds } from './utils/customer-po.mjs';
+import { customerProjectId } from './utils/project.mjs';
 
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return cors(204, {});
@@ -256,6 +257,10 @@ const TENANT_ID = authz.tenantId;
       RETURNING id, order_no, order_ref(branch_id, order_no) AS order_ref
     `;
     const orderId = hdr[0].id;
+    // The customer's project this order is for (db/126): a separate update, so orders
+    // without one never touch the column.
+    const projectId = await customerProjectId(sql, TENANT_ID, customer_id, body.project_id);
+    if (projectId) await sql`UPDATE orders SET project_id = ${projectId}::uuid WHERE id = ${orderId}`;
     const orderNo = Number(hdr[0].order_no);
     const orderRef = hdr[0].order_ref ?? String(orderNo);
 

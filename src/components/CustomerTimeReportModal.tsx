@@ -15,6 +15,7 @@ import { useLocale } from '../contexts/LocaleContext'
 
 type Entry = {
   id: string; work_date: string; employee_name: string | null; description: string | null
+  project_name: string | null; project_code: string | null
   minutes: number; running: boolean; billable: boolean; rate: number | null
 }
 type Period = 'month' | 'lastMonth' | 'year' | 'all' | 'custom'
@@ -108,6 +109,7 @@ export default function CustomerTimeReportModal({ isOpen, onClose, customerId, c
                     <td>{formatDate(e.work_date)}</td>
                     <td>{e.employee_name ?? '—'}</td>
                     <td>
+                      {e.project_name && <span className="time-report__project">{e.project_code ? `${e.project_code} · ` : ''}{e.project_name}</span>}
                       {e.description || '—'}
                       {!e.billable && <span className="helper"> · {t('timeReport.notBillable')}</span>}
                       {e.running && <span className="helper"> · {t('timeReport.running')}</span>}

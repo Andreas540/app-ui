@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CustomerPoField, posOverTotal, useCustomerPos } from '../components/CustomerPoField'
 import { orderFormShown } from '../lib/orderFormFields'
+import { ProjectField, useCustomerProjects } from '../components/ProjectField'
 import { useLocale } from '../contexts/LocaleContext'
 import { fetchBootstrap, type Person, type Product, type CardToken, getAuthHeaders } from '../lib/api'
 import { buildGroupOptions, optLabel } from '../lib/productOptions'
@@ -63,6 +64,8 @@ export default function EditOrder() {
   // Delivery due date (promised to the customer); a reminder only, empty = none
   const [dueDate, setDueDate] = useState<string>('')
   const [notes, setNotes]             = useState('')
+  const [projectId, setProjectId]     = useState<string | null>(null)
+  const loadedProjectRef = useRef<string | null>(null)
   const [paidAmount, setPaidAmount]   = useState(0)
 
   // Line items
@@ -109,6 +112,8 @@ export default function EditOrder() {
         setDeliveredAt(order.delivered_at || todayYMD(timezone))
         setDueDate(order.due_date ? String(order.due_date).slice(0, 10) : '')
         setNotes(order.notes || '')
+        setProjectId(order.project_id ?? null)
+        loadedProjectRef.current = order.project_id ?? null
         setPaidAmount(Number(order.paid_amount) || 0)
 
         // Load all items — fall back to legacy single-item fields on order row
@@ -202,7 +207,10 @@ export default function EditOrder() {
   useEffect(() => {
     if (!loadedCustomerRef.current || customerId === loadedCustomerRef.current) return
     setLines(ls => ls.map(l => ({ ...l, purchase_order_id: null })))
+    setProjectId(null)
   }, [customerId])
+  // The customer's projects (db/126)
+  const customerProjects = useCustomerProjects(shownField.project && person && person.type !== 'Partner' ? customerId : null)
   const posOver = posOverTotal(customerPos,
     lines.map(l => ({ purchase_order_id: l.purchase_order_id, amount: (parseAmount(l.qtyStr) || 0) * (parsePriceToNumber(l.priceStr) || 0) })),
     customerId === loadedCustomerRef.current ? loadedOnPo : {})
@@ -380,6 +388,8 @@ export default function EditOrder() {
           delivered,
           delivered_at:   delivered ? deliveredAt : null,
           due_date:       dueDate || null,
+          // Only when changed, so hiding the field never clears a project
+          ...(projectId !== loadedProjectRef.current ? { project_id: projectId } : {}),
           notes:          notes.trim() || undefined,
           product_cost:   productCostToSend,
           shipping_cost:  shippingCostToSend,
@@ -782,6 +792,8 @@ export default function EditOrder() {
           ))}
         </>
       )}
+
+      {shownField.project && <ProjectField projects={customerProjects} value={projectId} onChange={setProjectId} height={CONTROL_H} />}
 
       {/* Notes */}
       <div style={{ marginTop: 12 }}>

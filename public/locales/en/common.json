@@ -524,7 +524,11 @@
     "shareBookingLine2": "Your customer will not have access to your app, only the booking page.",
     "shareBookingCustomizeText": "You can customize available services, prices and availability for this customer",
     "bookingLinkError": "Could not generate booking link. Make sure a booking page URL is configured in Account Admin → Booking.",
-    "shareOrderMissingPrices": "The following products need a price to be visible on the order page:"
+    "shareOrderMissingPrices": "The following products need a price to be visible on the order page:",
+    "mergeClash": "The customers cannot be merged: the customer you keep already has these.",
+    "mergeClashPo": "Purchase order",
+    "mergeClashProject": "Project",
+    "deleteHasRecords": "This customer has purchase orders ({{pos}}), work log tasks ({{workLogs}}) or projects ({{projects}}) and cannot be deleted. Hide the customer instead."
   },
   "customerDetail": {
     "editCustomer": "Edit customer",
@@ -2836,5 +2840,25 @@
     "amount": "Amount",
     "notBillable": "not billable",
     "running": "clock running"
+  },
+  "projects": {
+    "title": "Projects",
+    "field": "Project",
+    "none": "No project",
+    "closed": "closed",
+    "name": "Name",
+    "code": "Code (optional)",
+    "add": "Add",
+    "loadFailed": "Could not load the projects.",
+    "none_yet": "No projects yet.",
+    "usage": "{{orders}} orders · {{tasks}} tasks · {{hours}} h",
+    "close": "Close",
+    "reopen": "Reopen",
+    "remove": "Remove",
+    "confirmRemove": "Remove the project {{name}}?",
+    "nameTaken": "This customer already has a project with that name.",
+    "inUse": "Orders or tasks are marked for this project. Close it instead.",
+    "saveFailed": "Could not save. Please try again.",
+    "help": "Orders and work log tasks can be marked for an open project. A closed project stays on its records but is not offered for new ones."
   }
 }

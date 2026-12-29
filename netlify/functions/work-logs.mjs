@@ -4,7 +4,7 @@
 // external employee page), for the customer's Time report. Read only.
 //
 //   GET ?customer_id=…&from=YYYY-MM-DD&to=YYYY-MM-DD   (from/to optional)
-//   → { entries: [{ id, work_date, employee_name, description, minutes, running, billable, rate }] }
+//   → { entries: [{ id, work_date, employee_name, project_name, description, minutes, running, billable, rate }] }
 // A running clock counts up to now. Only the branches in view.
 
 import { resolveAuthz } from './utils/auth.mjs'
@@ -33,12 +33,14 @@ export const handler = withErrorLogging('work-logs', async (event) => {
 
   const entries = await sql`
     SELECT w.id::text AS id, w.work_date::text AS work_date, e.name AS employee_name,
+           p.name AS project_name, p.code AS project_code,
            w.description, w.billable, w.rate::float8 AS rate,
            (w.timer_started_at IS NOT NULL) AS running,
            (w.minutes + CASE WHEN w.timer_started_at IS NULL THEN 0
               ELSE FLOOR(EXTRACT(EPOCH FROM (now() - w.timer_started_at)) / 60)::int END) AS minutes
       FROM work_logs w
       JOIN employees e ON e.id = w.employee_id
+      LEFT JOIN projects p ON p.id = w.project_id
      WHERE w.tenant_id = ${authz.tenantId}::uuid
        AND w.customer_id = ${q.customer_id}::uuid
        AND ${branchIn(sql, ids, 'w.branch_id')}

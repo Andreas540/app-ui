@@ -9,14 +9,17 @@
 // Work log page on for them — checked on every request by getAuthContext. Only the
 // employee's own tasks; customers of the employee's branch (all, without a branch).
 //
-//   GET  ?date=YYYY-MM-DD            → { today, customers, entries, lastRates }
-//   POST { action: 'create', work_date, customer_id, description?, minutes?, billable?, rate?, start? }
-//   POST { action: 'update', id, customer_id?, description?, minutes?, billable?, rate? }
+//   GET  ?date=YYYY-MM-DD            → { today, customers, projects, entries, lastRates }
+//   POST { action: 'create', work_date, customer_id, project_id?, description?, minutes?, billable?, rate?, start? }
+//   POST { action: 'update', id, customer_id?, project_id?, description?, minutes?, billable?, rate? }
+// A task's project is one of its customer's projects (db/126); another customer
+// clears it.
 //   POST { action: 'start' | 'stop' | 'delete', id }
 // One clock at a time: starting a task's clock stops any other running one.
 
 import { getAuthContext } from './utils/employee-auth.mjs'
 import { withErrorLogging } from './utils/with-error-logging.mjs'
+import { customerProjectId } from './utils/project.mjs'
 
 const MAX_MINUTES = 24 * 60
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
@@ -72,15 +75,25 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
     if (event.httpMethod === 'GET') {
       const [{ today }] = await sql`SELECT (now() AT TIME ZONE ${ctx.timezone || 'UTC'})::date::text AS today`
       const date = isDate(event.queryStringParameters?.date) ? event.queryStringParameters.date : today
-      const [customers, entries, rates] = await Promise.all([
+      const [customers, projects, entries, rates] = await Promise.all([
         sql`
           SELECT c.id::text AS id, c.name FROM customers c
            WHERE c.tenant_id = ${TENANT_ID}::uuid
              AND (${empBranch}::uuid IS NULL OR c.branch_id = ${empBranch}::uuid)
              AND NOT EXISTS (SELECT 1 FROM tenant_hidden_customers h WHERE h.tenant_id = c.tenant_id AND h.customer_id = c.id)
            ORDER BY lower(c.name)`,
+        // The projects of those customers: open ones, and closed ones on this day's tasks
         sql`
-          SELECT w.id::text AS id, w.customer_id::text AS customer_id, w.description, w.minutes,
+          SELECT p.id::text AS id, p.customer_id::text AS customer_id, p.name, p.code, p.status
+            FROM projects p
+            JOIN customers c ON c.id = p.customer_id AND c.tenant_id = p.tenant_id
+           WHERE p.tenant_id = ${TENANT_ID}::uuid
+             AND (${empBranch}::uuid IS NULL OR c.branch_id = ${empBranch}::uuid)
+             AND (p.status = 'open' OR EXISTS (SELECT 1 FROM work_logs w WHERE w.project_id = p.id
+                    AND w.employee_id = ${EMPLOYEE_ID}::uuid AND w.work_date = ${date}::date))
+           ORDER BY lower(p.name)`,
+        sql`
+          SELECT w.id::text AS id, w.customer_id::text AS customer_id, w.project_id::text AS project_id, w.description, w.minutes,
                  w.timer_started_at, w.billable, w.rate::float8 AS rate,
                  EXTRACT(EPOCH FROM (now() - w.timer_started_at))::int AS running_seconds
             FROM work_logs w
@@ -94,7 +107,7 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
            ORDER BY customer_id, created_at DESC`,
       ])
       return cors(200, {
-        today, date, customers, entries,
+        today, date, customers, projects, entries,
         lastRates: Object.fromEntries(rates.map(r => [r.customer_id, r.rate])),
       }, event)
     }
@@ -104,7 +117,7 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
     // The task must be this person's own
     const ownTask = async (id) => {
       if (!id) return null
-      const [w] = await sql`SELECT id, work_date FROM work_logs WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid AND employee_id = ${EMPLOYEE_ID}::uuid`
+      const [w] = await sql`SELECT id, work_date, customer_id FROM work_logs WHERE id = ${id}::uuid AND tenant_id = ${TENANT_ID}::uuid AND employee_id = ${EMPLOYEE_ID}::uuid`
       return w ?? null
     }
 
@@ -116,10 +129,11 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
       if (minutes === null) return cors(400, { error: 'invalid minutes' }, event)
       const rate = cleanRate(body.rate)
       if (rate === undefined) return cors(400, { error: 'invalid rate' }, event)
+      const projectId = await customerProjectId(sql, TENANT_ID, c.id, body.project_id)
       if (body.start === true) await stopRunning()
       const [w] = await sql`
-        INSERT INTO work_logs (tenant_id, branch_id, employee_id, customer_id, work_date, description, minutes, timer_started_at, billable, rate)
-        VALUES (${TENANT_ID}::uuid, ${c.branch_id}, ${EMPLOYEE_ID}::uuid, ${c.id}, ${body.work_date}::date,
+        INSERT INTO work_logs (tenant_id, branch_id, employee_id, customer_id, project_id, work_date, description, minutes, timer_started_at, billable, rate)
+        VALUES (${TENANT_ID}::uuid, ${c.branch_id}, ${EMPLOYEE_ID}::uuid, ${c.id}, ${projectId}, ${body.work_date}::date,
                 ${String(body.description ?? '').trim() || null}, ${minutes},
                 ${body.start === true ? sql`now()` : null}, ${body.billable !== false}, ${rate})
         RETURNING id::text AS id`
@@ -134,8 +148,13 @@ export const handler = withErrorLogging('employee-work-log', async (event) => {
       if (body.customer_id !== undefined) {
         const c = await customerOk(body.customer_id)
         if (!c) return cors(400, { error: 'CUSTOMER_REQUIRED' }, event)
-        await sql`UPDATE work_logs SET customer_id = ${c.id}, branch_id = ${c.branch_id}, updated_at = now() WHERE id = ${task.id}`
+        // A project of the old customer does not come along
+        const keep = await customerProjectId(sql, TENANT_ID, c.id, body.project_id !== undefined ? body.project_id : null)
+        await sql`UPDATE work_logs SET customer_id = ${c.id}, branch_id = ${c.branch_id}, project_id = ${keep}, updated_at = now() WHERE id = ${task.id}`
         sets.push('customer')
+      } else if (body.project_id !== undefined) {
+        const projectId = await customerProjectId(sql, TENANT_ID, task.customer_id, body.project_id)
+        await sql`UPDATE work_logs SET project_id = ${projectId}, updated_at = now() WHERE id = ${task.id}`
       }
       if (body.description !== undefined) {
         await sql`UPDATE work_logs SET description = ${String(body.description ?? '').trim() || null}, updated_at = now() WHERE id = ${task.id}`

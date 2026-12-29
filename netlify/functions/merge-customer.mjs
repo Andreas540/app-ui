@@ -52,6 +52,24 @@ async function mergeCustomers(event) {
       : null
     if (sc !== null && !Number.isFinite(sc)) return cors(400, { error: 'Invalid shipping_cost' })
 
+    // 0. The losing customer's POs (db/124) and projects (db/126) move to the winner.
+    //    Refused before anything changes when one would clash with the winner's own:
+    //    a PO number or project name the winner already has.
+    const clashes = await sql`
+      SELECT 'po' AS kind, l.po_number AS name FROM purchase_orders l
+        JOIN purchase_orders w ON w.tenant_id = l.tenant_id AND w.customer_id = ${winning_id}::uuid
+                              AND w.po_type = 'inbound' AND w.po_number = l.po_number
+       WHERE l.tenant_id = ${TENANT_ID} AND l.customer_id = ${losing_id}::uuid AND l.po_type = 'inbound'
+      UNION ALL
+      SELECT 'project', l.name FROM projects l
+        JOIN projects w ON w.tenant_id = l.tenant_id AND w.customer_id = ${winning_id}::uuid
+                       AND lower(btrim(w.name)) = lower(btrim(l.name))
+       WHERE l.tenant_id = ${TENANT_ID} AND l.customer_id = ${losing_id}::uuid
+    `
+    if (clashes.length) {
+      return cors(409, { error: 'MERGE_CLASH', clashes })
+    }
+
     // 1. Update the winning customer with the merged/edited data
     await sql`
       UPDATE customers SET
@@ -78,6 +96,13 @@ async function mergeCustomers(event) {
     await sql`UPDATE booking_participants SET customer_id = ${winning_id} WHERE tenant_id = ${TENANT_ID} AND customer_id = ${losing_id}`
     await sql`UPDATE booking_customer_links SET customer_id = ${winning_id} WHERE customer_id = ${losing_id}`
     await sql`UPDATE message_jobs SET customer_id = ${winning_id} WHERE customer_id = ${losing_id}`
+    // POs, work logs and projects belong to their customer's branch: the winner's
+    const [{ branch_id: winBranch }] = await sql`SELECT branch_id FROM customers WHERE id = ${winning_id}::uuid`
+    await sql`UPDATE purchase_order_items SET branch_id = ${winBranch}
+               WHERE po_id IN (SELECT id FROM purchase_orders WHERE tenant_id = ${TENANT_ID} AND customer_id = ${losing_id}::uuid AND po_type = 'inbound')`
+    await sql`UPDATE purchase_orders SET customer_id = ${winning_id}, branch_id = ${winBranch} WHERE tenant_id = ${TENANT_ID} AND customer_id = ${losing_id}`
+    await sql`UPDATE projects  SET customer_id = ${winning_id}, branch_id = ${winBranch} WHERE tenant_id = ${TENANT_ID} AND customer_id = ${losing_id}`
+    await sql`UPDATE work_logs SET customer_id = ${winning_id}, branch_id = ${winBranch} WHERE tenant_id = ${TENANT_ID} AND customer_id = ${losing_id}`
 
     // shipping_cost_history: keep winner's history, discard loser's
     await sql`DELETE FROM shipping_cost_history WHERE tenant_id = ${TENANT_ID} AND customer_id = ${losing_id}`

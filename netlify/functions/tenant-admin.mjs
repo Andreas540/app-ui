@@ -1445,6 +1445,13 @@ if (action === 'toggleUserStatus') {
       // Verify customer belongs to this tenant
       const owns = await sql`SELECT id FROM customers WHERE id = ${customerId}::uuid AND tenant_id = ${tenantId}::uuid LIMIT 1`
       if (!owns.length) return cors(404, { error: 'Customer not found' })
+      // A customer with purchase orders, work logs or projects (their own history) is
+      // not deleted: checked before anything is removed, so a refusal leaves it whole.
+      const [dep] = await sql`
+        SELECT (SELECT count(*) FROM purchase_orders WHERE customer_id = ${customerId}::uuid)::int AS pos,
+               (SELECT count(*) FROM work_logs       WHERE customer_id = ${customerId}::uuid)::int AS work_logs,
+               (SELECT count(*) FROM projects        WHERE customer_id = ${customerId}::uuid)::int AS projects`
+      if (dep.pos + dep.work_logs + dep.projects > 0) return cors(409, { error: 'CUSTOMER_HAS_RECORDS', ...dep })
       // Cascade in order — FK constraints on orders/payments are RESTRICT so must delete those first.
       // Nullable booking FK fields are set to NULL to avoid cascading into complex booking trees.
       // Delete booking dependents first (all RESTRICT), then bookings themselves

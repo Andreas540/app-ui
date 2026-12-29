@@ -174,7 +174,7 @@ files.
 ## Migration log
 
 **Pending for production:**
-- None.
+- `db/126_projects.sql` — projects per customer: new table `projects`, `orders.project_id` and `work_logs.project_id` (both optional), a trigger so a customer's projects follow the customer's branch, and the work log branch reference (db/125) made checkable at commit like every other branch reference, so the account merge can move work logs. Additive, no column dropped or renamed. **Run before the code** (the Projects button, customer merge and customer delete read the new table). Step 1 (read only): `SELECT condeferrable FROM pg_constraint WHERE conname = 'work_logs_branch_fk'` → false. Check: true, 2, 1, true (see the file). Applied to staging 2026-12-29 (step 1: false; check true, 2, 1, true).
 
 **Applied to production:**
 - Believed current through `db/125_work_logs.sql`.
