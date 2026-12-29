@@ -28,17 +28,19 @@ export function useCustomerProjects(customerId: string | null | undefined): Cust
 
 export const projectLabel = (p: { name: string; code: string | null }) => p.code ? `${p.code} · ${p.name}` : p.name
 
-export function ProjectField({ projects, value, onChange, height }: {
+export function ProjectField({ projects, value, onChange, height, flush = false }: {
   projects: CustomerProject[]
   value: string | null
   onChange: (id: string | null) => void
   height?: number
+  /** No top margin (inside a layout that spaces its fields) */
+  flush?: boolean
 }) {
   const { t } = useTranslation()
   const offered = projects.filter(p => p.status === 'open' || p.id === value)
   if (offered.length === 0) return null
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={flush ? undefined : { marginTop: 12 }}>
       <label>{t('projects.field')}</label>
       <select value={value ?? ''} onChange={e => onChange(e.target.value || null)} style={height ? { height } : undefined}>
         <option value="">{t('projects.none')}</option>

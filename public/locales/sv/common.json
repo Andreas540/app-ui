@@ -2828,7 +2828,8 @@
     "overWarning": "Ordern tar inköpsordern över dess totalbelopp. Den kan ändå sparas.",
     "confirmOver": "Ordern tar {{pos}} över totalbeloppet. Spara ändå?",
     "numberTaken": "Det här PO-numret används redan",
-    "linkedOrders": "Ordrar"
+    "linkedOrders": "Ordrar",
+    "projectConflict": "Ordrar för ett annat projekt, eller utan projekt, ligger på inköpsordern. Ta bort dem från den först, eller låt inköpsordern vara utan projekt."
   },
   "timeReport": {
     "title": "Tidrapport",
@@ -2862,13 +2863,13 @@
     "add": "Lägg till",
     "loadFailed": "Kunde inte hämta projekten.",
     "none_yet": "Inga projekt än.",
-    "usage": "{{orders}} ordrar · {{tasks}} uppgifter · {{hours}} h",
+    "usage": "{{orders}} ordrar · {{pos}} inköpsordrar · {{tasks}} uppgifter · {{hours}} h",
     "close": "Stäng",
     "reopen": "Öppna igen",
     "remove": "Ta bort",
     "confirmRemove": "Ta bort projektet {{name}}?",
     "nameTaken": "Kunden har redan ett projekt med det namnet.",
-    "inUse": "Ordrar eller uppgifter är kopplade till projektet. Stäng det i stället.",
+    "inUse": "Ordrar, inköpsordrar eller uppgifter är kopplade till projektet. Stäng det i stället.",
     "saveFailed": "Kunde inte spara. Försök igen.",
     "help": "Ordrar och uppgifter i arbetsloggen kan kopplas till ett öppet projekt. Ett stängt projekt finns kvar på sina poster men erbjuds inte för nya."
   }

@@ -2828,7 +2828,8 @@
     "overWarning": "Este pedido supera el total de la orden de compra. Aun así se puede guardar.",
     "confirmOver": "El pedido supera el total de {{pos}}. ¿Guardar de todos modos?",
     "numberTaken": "Este número de orden de compra ya se usa",
-    "linkedOrders": "Pedidos"
+    "linkedOrders": "Pedidos",
+    "projectConflict": "Esta orden de compra tiene pedidos de otro proyecto, o sin proyecto. Quítalos primero, o deja la orden de compra sin proyecto."
   },
   "timeReport": {
     "title": "Informe de horas",
@@ -2862,13 +2863,13 @@
     "add": "Añadir",
     "loadFailed": "No se pudieron cargar los proyectos.",
     "none_yet": "Aún no hay proyectos.",
-    "usage": "{{orders}} pedidos · {{tasks}} tareas · {{hours}} h",
+    "usage": "{{orders}} pedidos · {{pos}} órdenes de compra · {{tasks}} tareas · {{hours}} h",
     "close": "Cerrar",
     "reopen": "Reabrir",
     "remove": "Quitar",
     "confirmRemove": "¿Quitar el proyecto {{name}}?",
     "nameTaken": "Este cliente ya tiene un proyecto con ese nombre.",
-    "inUse": "Hay pedidos o tareas asociados a este proyecto. Ciérralo en su lugar.",
+    "inUse": "Hay pedidos, órdenes de compra o tareas asociados a este proyecto. Ciérralo en su lugar.",
     "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "help": "Los pedidos y las tareas del registro de trabajo pueden asociarse a un proyecto abierto. Un proyecto cerrado se mantiene en sus registros, pero no se ofrece para nuevos."
   }

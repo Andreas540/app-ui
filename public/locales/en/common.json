@@ -2817,7 +2817,8 @@
     "overWarning": "This order takes the PO past its total. It can still be saved.",
     "confirmOver": "The order takes {{pos}} past its total. Save anyway?",
     "numberTaken": "This PO number is already used",
-    "linkedOrders": "Orders"
+    "linkedOrders": "Orders",
+    "projectConflict": "Orders of another project, or of none, are on this purchase order. Take them off it first, or leave the PO without a project."
   },
   "timeReport": {
     "title": "Time report",
@@ -2851,13 +2852,13 @@
     "add": "Add",
     "loadFailed": "Could not load the projects.",
     "none_yet": "No projects yet.",
-    "usage": "{{orders}} orders · {{tasks}} tasks · {{hours}} h",
+    "usage": "{{orders}} orders · {{pos}} POs · {{tasks}} tasks · {{hours}} h",
     "close": "Close",
     "reopen": "Reopen",
     "remove": "Remove",
     "confirmRemove": "Remove the project {{name}}?",
     "nameTaken": "This customer already has a project with that name.",
-    "inUse": "Orders or tasks are marked for this project. Close it instead.",
+    "inUse": "Orders, purchase orders or tasks are marked for this project. Close it instead.",
     "saveFailed": "Could not save. Please try again.",
     "help": "Orders and work log tasks can be marked for an open project. A closed project stays on its records but is not offered for new ones."
   }
