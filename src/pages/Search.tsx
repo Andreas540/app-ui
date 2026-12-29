@@ -5,14 +5,12 @@ import SearchCustomerOrdersCard from '../components/SearchCustomerOrdersCard'
 import SearchProductsCard from '../components/SearchProductsCard'
 import SearchOrdersCard from '../components/SearchOrdersCard'
 import SearchCostsCard from '../components/SearchCostsCard'
-import SearchCustomerPosCard from '../components/SearchCustomerPosCard'
 
-type SearchType = 'customers' | 'customer_orders' | 'customer_pos' | 'products' | 'supply_orders' | 'costs'
+type SearchType = 'customers' | 'customer_orders' | 'products' | 'supply_orders' | 'costs'
 
 const OPTIONS: Array<{ value: SearchType; label: string }> = [
   { value: 'customers',       label: 'Customers' },
   { value: 'customer_orders', label: 'Customer Orders' },
-  { value: 'customer_pos',    label: 'Customer POs' },
   { value: 'products',        label: 'Products/Services' },
   { value: 'supply_orders',   label: 'Supply Orders' },
   { value: 'costs',           label: 'Costs' },
@@ -20,7 +18,9 @@ const OPTIONS: Array<{ value: SearchType; label: string }> = [
 
 export default function Search() {
   const [searchParams] = useSearchParams()
-  const initialType = (searchParams.get('type') as SearchType) ?? 'customers'
+  // Customer POs are a tab of Customer Orders (an old ?type=customer_pos link opens it)
+  const rawType = searchParams.get('type')
+  const initialType = (rawType === 'customer_pos' ? 'customer_orders' : rawType as SearchType) ?? 'customers'
   const initialProductId  = searchParams.get('product_id')  ?? undefined
   const initialCustomerId = searchParams.get('customer_id') ?? undefined
 
@@ -55,9 +55,9 @@ export default function Search() {
           defaultOpen
           initialProductId={initialProductId}
           initialCustomerId={initialCustomerId}
+          initialTab={rawType === 'customer_pos' ? 'pos' : 'orders'}
         />
       )}
-      {type === 'customer_pos'    && <SearchCustomerPosCard />}
       {type === 'products'        && <SearchProductsCard hideHeader defaultOpen />}
       {type === 'supply_orders'   && <SearchOrdersCard hideHeader defaultOpen />}
       {type === 'costs'           && <SearchCostsCard hideHeader defaultOpen />}

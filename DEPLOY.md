@@ -174,10 +174,11 @@ files.
 ## Migration log
 
 **Pending for production:**
-- `db/128_work_log_billing.sql` — billing work log tasks: `order_items.line_text` (a line's text on the invoice) and `work_logs.order_id` (the order a task was billed on; ON DELETE SET NULL). Additive. **Run before the code** (orders, order edit and the invoice read the columns). Check: 2. Applied to staging 2026-12-29 (2).
+- None.
 
 **Applied to production:**
-- Believed current through `db/127_po_project.sql`.
+- Believed current through `db/128_work_log_billing.sql`.
+- `db/128_work_log_billing.sql` — billing work log tasks: `order_items.line_text` (a line's text on the invoice) and `work_logs.order_id` (the order a task was billed on; ON DELETE SET NULL). Additive. **Run before the code** (orders, order edit and the invoice read the columns). Check: 2. Applied to staging 2026-12-29 (2). Applied to production 2026-12-29 (2).
 - `db/127_po_project.sql` — a customer PO can be for a project: `purchase_orders.project_id` (optional) and a check that only customer POs have one. A PO with a project only takes lines of orders for that project. Additive. Needs db/126. **Run before the code** (the PO list reads the column). Check: 1, 1. Applied to staging 2026-12-29 (1, 1). Applied to production 2026-12-29 (1, 1).
 - `db/126_projects.sql` — projects per customer: new table `projects`, `orders.project_id` and `work_logs.project_id` (both optional), a trigger so a customer's projects follow the customer's branch, and the work log branch reference (db/125) made checkable at commit like every other branch reference, so the account merge can move work logs. Additive, no column dropped or renamed. **Run before the code** (the Projects button, customer merge and customer delete read the new table). Step 1 (read only): `SELECT condeferrable FROM pg_constraint WHERE conname = 'work_logs_branch_fk'` → false. Check: true, 2, 1, true (see the file). Applied to staging 2026-12-29 (step 1: false; check true, 2, 1, true). Applied to production 2026-12-29 (step 1: false; check true, 2, 1, true).
 - `db/125_work_logs.sql` — the Work log: new table `work_logs` (tasks per customer: date, description, minutes / running clock, billable, rate) and a trigger so a customer's logs follow the customer's branch. Additive. The Work log page is off for every account until turned on, so order with the code doesn't matter; run it first anyway. Check: `SELECT to_regclass('work_logs') IS NOT NULL, (SELECT count(*) FROM pg_trigger WHERE tgname = 'customer_work_logs_follow_branch' AND NOT tgisinternal)` → true, 1. Applied to staging 2026-12-27 (true, 1). Applied to production 2026-12-27 (true, 1).
